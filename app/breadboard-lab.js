@@ -2,6 +2,13 @@
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./breadboard-model'),require('./breadboard-render'),require('./assembly-guide'),require('./free-model'));else root.BreadboardLab=factory(root.BreadboardModel,root.BreadboardRender,root.AssemblyGuide,root.FreeModel);})(typeof globalThis!=='undefined'?globalThis:this,function(B,R,A,M){
  'use strict';const esc=R.esc,short=h=>h?.split(':')[1]||'',phases=['Componenti','Alimentazioni e GND','Segnale','Sonde'];
  const sheetNotes={
+  'half-adder':[
+   'A banco spento, collega i pin 14 e 11 a +5 V e i pin 7, 5 e 9 a GND.',
+   'Unisci i pin 8, 13 e 10 per C̅, i pin 2 e 4 per S e i pin 12 e 3 per C.',
+   'Collega RPU da +5 V a P (pin 6) e RPD da Q (pin 1) a GND. Le fasce di D1 e D2 puntano verso A e B. Le fasce di D3 e D4 puntano verso Q.',
+   'Collega il pull-down di S a GND. Se monti gli indicatori, inserisci 2,2 kΩ in serie a ciascun LED, con i catodi a GND.',
+   'Controlla pin 14 e 7, polarità e cortocircuiti. Accendi con A e B a GND, poi prova i quattro stati applicando 0 V o +5 V a ciascun ingresso.'
+  ],
   'cmos-nor':[
    'Figura 9 (1). Alimenta il CD4007UB fra pin 14 (+5 V) e 7 (GND). A è sul pin 6, B sul 3. Unisci 13 a 1 e porta 5 a GND. Y è al collegamento fra 2, 4 e 8.',
    'Usa le due uscite variabili in continua per A e B. Registra Y per 00, 01, 10 e 11 e indica quali transistor conducono.'

@@ -1,4 +1,4 @@
-/* Appendix 1 of SchedaEsperienze2026, parte 3. Circuits use the shared free solver. */
+/* Appendix 1 and extra lessons. Circuits use the shared free solver. */
 (function(root,factory){
   if(typeof module==='object'&&module.exports)module.exports=factory(require('./free-model'),require('./bench-model'),require('./measurements'));
   else root.ExtraExperiments=factory(root.FreeModel,root.BenchModel,root.LabMeasurements);
@@ -10,7 +10,8 @@
     {id:'cmos-nand',type:'cmos-nand',group:'extra',step:'A1.2',page:'10',name:'Porta NAND CMOS',short:'NAND',description:'Monta il secondo circuito della figura 9. Confronta la tabella di verità con quella del primo circuito.'},
     {id:'precision-rectifier',type:'precision-rectifier',group:'extra',step:'A2',page:'10–11',name:'Raddrizzatore di precisione',short:'|V|',description:'Misura V₁, OUT, V₂ e Vₒ′ nelle due semionde con il TL082 e due diodi.'},
     {id:'bridge-rectifier',type:'bridge-rectifier',group:'extra',step:'A3',page:'11',name:'Ponte a diodi',short:'4D',description:'Segui i percorsi di conduzione e ricostruisci la tensione Vᴮ − Vᴬ ai capi del carico.'},
-    {id:'common-source',type:'common-source',group:'extra',step:'A4',page:'12–13',name:'Amplificatore Common Source',short:'CS',description:'Dimensiona la polarizzazione, misura guadagno e resistenze e confronta il circuito con e senza bypass di source.'}
+    {id:'common-source',type:'common-source',group:'extra',step:'A4',page:'12–13',name:'Amplificatore Common Source',short:'CS',description:'Dimensiona la polarizzazione, misura guadagno e resistenze e confronta il circuito con e senza bypass di source.'},
+    {id:'half-adder',type:'half-adder',group:'extra-lessons',name:'Sommatore binario a 1 bit',short:'Σ',description:'Verifica la somma S e il riporto C con un CD4007UB e quattro diodi 1N4148.'}
   ];
   const isLogic=type=>['cmos-nor','cmos-nand'].includes(type);
   const is=type=>CATALOG.some(entry=>entry.type===type);
@@ -19,6 +20,7 @@
   const logicPresets=[['00','A = 0 · B = 0'],['01','A = 0 · B = 1'],['10','A = 1 · B = 0'],['11','A = 1 · B = 1'],['logic','Tutte le combinazioni nel tempo']];
   const PRESETS={
     'cmos-nor':logicPresets,'cmos-nand':logicPresets,
+    'half-adder':[...logicPresets.slice(0,4),['logic','Due onde quadre · 50 Hz e 100 Hz']],
     'precision-rectifier':[['output','OUT · 10 Vpp a 1 kHz'],['v2','Sonda CH2 su V₂'],['aux','Sonda CH2 su Vₒ′']],
     'bridge-rectifier':[['diodes','Quattro diodi · 5 Hz'],['leds','Quattro LED · 5 Hz'],['diodes-fast','Quattro diodi · 10 Hz']],
     'common-source':[['bias','Punto di lavoro · generatore a 0 V'],['gain','Guadagno · 150 mVpp a 10 kHz'],['rin','Resistenza d’ingresso · aggiungi Rᵢ'],['rout','Resistenza d’uscita · aggiungi Rᴸ'],['unbypassed','Guadagno · senza C₃'],['bode','Bode · con C₃']]
@@ -44,6 +46,9 @@
     }
   };
   function presetHint(type,key){
+    if(type==='half-adder')return key==='logic'
+      ?'Confronta A, B, C e S negli intervalli di 5 ms. Misura C al pin 12 e S ai pin 2–4, con le clip di massa su GND.'
+      :'Imposta gli ingressi a 0 V o +5 V e misura C e S rispetto a GND. Leggi il risultato in ordine C, S.';
     if(isLogic(type))return 'Alimenta il CD4007UB a +5 V. Con il multimetro misura Y rispetto a GND per A/B = 00, 01, 10 e 11. Spiega quali MOS conducono in ogni stato.';
     return HINTS[type]?.[key]||'';
   }
@@ -56,6 +61,14 @@
   }
 
   function defaults(p){
+    if(p.type==='half-adder')return Object.assign(p,{
+      VDD:5,pKp:4.4e-4,pVto:1.4,pLambda:.02,wave1:dc(),wave2:dc(),
+      RPU:47e3,RPD:47e3,RSpd:47e3,RC:2200,RS:2200,adderLEDs:true,
+      bench:Bench.config({sourceIds:['V1','V2'],channels:[
+        {enabled:true,target:'M5:d',kind:'probe10',coupling:'dc',length:1},
+        {enabled:true,target:'output',kind:'probe10',coupling:'dc',length:1}
+      ]})
+    });
     if(isLogic(p.type))return Object.assign(p,{VDD:5,pKp:8e-4,pVto:1.4,pLambda:.02,wave1:dc(),wave2:dc()});
     if(p.type==='precision-rectifier')return Object.assign(p,{R1a:22e3,R1b:22e3,R1c:22e3,R1d:22e3,R2:11e3,wave1:wave('sine',10,1000),bench:probes()});
     if(p.type==='bridge-rectifier')return Object.assign(p,{R1:2200,bridgeLED:false,ledIs:1.5e-20,ledN:2,wave1:wave('sine',10,5),bench:probes()});
@@ -64,13 +77,15 @@
   }
 
   function normalizeTime(p){
-    if(p.type==='common-source'&&p.bench?.channels){
-      const absent=new Set([!p.bypass&&'C3',!p.inputResistor&&'Ri',!p.externalLoad&&'RL']);
+    if(p.bench?.channels&&(p.type==='common-source'||p.type==='half-adder')){
+      const absent=new Set(p.type==='common-source'?[!p.bypass&&'C3',!p.inputResistor&&'Ri',!p.externalLoad&&'RL']
+        :p.adderLEDs?[]:['RC','RS','LEDC','LEDS']);
       for(const [i,ch] of p.bench.channels.entries())if(absent.has(ch.target.split(':')[0]))ch.target=i?'output':'input';
     }
     if(!p.autoTime)return p;
-    const rates=[p.wave1,...(isLogic(p.type)?[p.wave2]:[])].filter(w=>['sine','square','triangle'].includes(w.kind)).map(w=>w.frequency);
-    p.duration=rates.length?Math.min(100,4/Math.min(...rates)):.02;
+    const adder=p.type==='half-adder';
+    const rates=[p.wave1,...(isLogic(p.type)||adder?[p.wave2]:[])].filter(w=>['sine','square','triangle'].includes(w.kind)).map(w=>w.frequency);
+    p.duration=rates.length?Math.min(100,(adder?1:4)/Math.min(...rates)):.02;
     return p;
   }
 
@@ -79,7 +94,10 @@
     const c=(key,label)=>[key,label,'cap',1e-12,1,key];
     const vdd=['VDD','Alimentazione Vᴅᴅ','V',.1,20,'VDD'];
     const diode=[['diodeIs','Corrente di saturazione Iₛ','smallCurrent',1e-20,1e-3,'D1'],['diodeN','Fattore di idealità n','',.5,4,'D1']];
-    if(isLogic(p.type))return [vdd,['pKp','Parametro kₚ','conductanceFactor',1e-9,1,'M2'],['pVto','Modulo della soglia |VTP|','V',.01,20,'M2'],['pLambda','Modulazione di canale λₚ','V⁻¹',0,1,'M2']];
+    const pmos=[['pKp','Parametro kₚ','conductanceFactor',1e-9,1,'M2'],['pVto','Modulo della soglia |VTP|','V',.01,20,'M2'],['pLambda','Modulazione di canale λₚ','V⁻¹',0,1,'M2']];
+    if(p.type==='half-adder')return [vdd,r('RPU','Pull-up di P · RPU'),r('RPD','Pull-down di Q · RPD'),r('RSpd','Pull-down di S · RSpd'),
+      ...(p.adderLEDs?[r('RC','Resistenza del LED di C'),r('RS','Resistenza del LED di S')]:[]),...diode,...pmos];
+    if(isLogic(p.type))return [vdd,...pmos];
     if(p.type==='precision-rectifier')return [...['R1a','R1b','R1c','R1d','R2'].map(key=>r(key,'Resistenza '+key)),...diode];
     if(p.type==='bridge-rectifier')return [r('R1','Carico R'),...(p.bridgeLED?[
       ['ledIs','Corrente di saturazione del LED','smallCurrent',1e-20,1e-3,'D1'],['ledN','Fattore di idealità del LED','',.5,4,'D1']
@@ -90,6 +108,7 @@
   }
 
   function switches(type){
+    if(type==='half-adder')return [['adderLEDs','Collega i LED di C e S']];
     if(type==='bridge-rectifier')return [['bridgeLED','Usa quattro LED']];
     if(type==='common-source')return [['inputResistor','Inserisci Rᵢ in serie al generatore'],['externalLoad','Inserisci Rᴸ in parallelo all’uscita'],['bypass','Inserisci il bypass C₃']];
     return [];
@@ -97,10 +116,11 @@
 
   function applyPreset(p,key){
     p.autoTime=true;
-    if(isLogic(p.type)){
+    if(isLogic(p.type)||p.type==='half-adder'){
       if(key==='logic'){
         p.wave1=wave('square',p.VDD,50,p.VDD/2);
         p.wave2=wave('square',p.VDD,100,p.VDD/2);
+        if(p.type==='half-adder')p.wave1.phase=p.wave2.phase=180;
       }else [p.wave1,p.wave2]=[...key].map(bit=>dc(Number(bit)*p.VDD));
     }else if(p.type==='precision-rectifier'){
       p.wave1=wave('sine',10,1000);
@@ -120,6 +140,73 @@
 
   const MOS=(p,polarity)=>polarity==='n'?{polarity,kp:p.mosKp,vto:p.mosVto,lambda:p.mosLambda}:{polarity,kp:p.pKp,vto:p.pVto,lambda:p.pLambda};
   const groundReturn=(ground,id,x,y)=>ground(id+':b',x,y);
+
+  function adderNetwork(p,{doc,add,link,ground,voltage,label,path,point}){
+    voltage('V1',95,260,p.wave1);
+    voltage('V2',210,325,p.wave2);
+    voltage('VDD',645,130,dc(p.VDD));
+    const diode={is:p.diodeIs,n:p.diodeN};
+    for(const [id,y,rotation] of [['D3',100,0],['D4',165,0],['D1',410,180],['D2',480,180]]){
+      add('D',id,325,y,{...diode,rotation});
+    }
+    for(const [id,x,y] of [['RPD',405,230],['RPU',430,330],['RSpd',1090,460]]){
+      add('R',id,x,y,{value:p[id],rotation:90});
+    }
+    for(const [n,pmos,x] of [['M1','M2',575],['M5','M6',775],['M3','M4',970]]){
+      add('M',n,x,495,MOS(p,'n'));
+      add('M',pmos,x,230,{...MOS(p,'p'),schematicFlipY:true});
+      ground(n+':s',x+24,580);
+    }
+    const route=(a,b,orientation,offset=0)=>{
+      link(a,b);
+      Object.assign(doc.wires.at(-1),{route:orientation,offset});
+    };
+    const a=point(95,100),b=point(210,165),q=point(405,165),and=point(430,410);
+    const inverted=point(599,355),gateInverted=point(705,355);
+    const carry=point(799,355),gateCarry=point(905,355),sum=point(994,355);
+    const supply=point(645,45);
+    path('D3:a',a,'V1:p');
+    route(a,'D1:b','horizontal',-32.5);
+    path('D4:a',b,'V2:p');
+    route(b,'D2:b','horizontal',33);
+    route('D3:b',q,'horizontal',8);
+    link(q,'D4:b');
+    link(q,'RPD:a');groundReturn(ground,'RPD',405,300);
+    route(q,'M4:s','vertical',-61.5);
+    link('D1:a',and);
+    route(and,'D2:a','horizontal',-1.5);
+    link(and,'RPU:b');
+    link('VDD:p',supply);
+    route(supply,'M2:s','vertical',-61.5);
+    route(supply,'M6:s','vertical',-61.5);
+    route(supply,'RPU:a','vertical',-110.5);
+    route(and,'M2:g','horizontal',24.5);
+    route(and,'M1:g','horizontal',24.5);
+    path('M2:d',inverted,'M1:d');
+    link(inverted,gateInverted);
+    route(gateInverted,'M6:g','horizontal',-2);
+    route(gateInverted,'M5:g','horizontal',-2);
+    path('M6:d',carry,'M5:d');
+    link(carry,gateCarry);
+    route(gateCarry,'M4:g','horizontal',.5);
+    route(gateCarry,'M3:g','horizontal',.5);
+    path('M4:d',sum,'M3:d');
+    route(sum,'RSpd:a','vertical',-20.5);groundReturn(ground,'RSpd',1090,550);
+    if(p.adderLEDs){
+      const led={is:1e-11,n:4,deviceLabel:'LED'};
+      for(const [r,d,x,node] of [['RC','LEDC',850,carry],['RS','LEDS',1210,sum]]){
+        add('R',r,x,440,{value:p[r],rotation:90});
+        add('D',d,x,555,{...led,rotation:90});
+        route(node,r+':a','vertical',-10.5);
+        link(r+':b',d+':a');ground(d+':b',x,635);
+      }
+    }
+    doc.probes={input:'V1:p',output:'M3:d'};
+    doc.traces=['V2:p','M5:d','M1:g','M4:s','M1:d'].map((positive,i)=>({id:'P'+(i+1),kind:'voltage',positive,negative:null}));
+    for(const [pin,name] of [['V1:p','A'],['V2:p','B'],['M1:g','P'],['M4:s','Q'],['M1:d','C_negato'],['M5:d','C'],['M3:d','S'],['VDD:p','VDD']]){
+      label(pin,name);
+    }
+  }
 
   function logicNetwork(p,{doc,add,link,ground,voltage,label,path,point}){
     const nor=p.type==='cmos-nor';
@@ -235,7 +322,8 @@
     let junction=0;
     builder.point=(x,y,visible=true)=>add('J','J'+(++junction),x,y,{schematicDecoration:true,schematicJunction:visible}).id+':j';
     builder.path=(...pins)=>pins.slice(1).forEach((pin,i)=>link(pins[i],pin));
-    if(isLogic(p.type))logicNetwork(p,builder);
+    if(p.type==='half-adder')adderNetwork(p,builder);
+    else if(isLogic(p.type))logicNetwork(p,builder);
     else if(p.type==='precision-rectifier')precisionNetwork(p,builder);
     else if(p.type==='bridge-rectifier')bridgeNetwork(p,builder);
     else sourceNetwork(p,builder);
@@ -247,7 +335,7 @@
       for(const part of doc.components.filter(c=>c.type==='C'))part.initial=read(bias,part.id+':a')-read(bias,part.id+':b');
     }
     const bench=Bench.config(p.bench);
-    bench.sourceIds??=isLogic(p.type)?['V1','V2']:['V1'];
+    bench.sourceIds??=isLogic(p.type)||p.type==='half-adder'?['V1','V2']:['V1'];
     const result=Bench.apply(doc,bench);
     for(const w of result.wires){
       if(w.b==='G1:g'&&/^(?:RE|CE|RO|CO|CC)\d+:b$/.test(w.a))Object.assign(w,{route:'vertical',offset:440});
@@ -273,6 +361,11 @@
   function sampleReader(p,doc){
     if(!is(p.type))return null;
     const read=nodeReader(doc);
+    if(p.type==='half-adder')return row=>({
+      vin:read(row,'V1:p'),vin2:read(row,'V2:p'),out:read(row,'M3:d'),carry:read(row,'M5:d'),
+      and:read(row,'M1:g'),or:read(row,'M4:s'),inverted:read(row,'M1:d'),
+      currentC:row.currents.LEDC,currentS:row.currents.LEDS,ch1:row.vin,ch2:row.out
+    });
     if(isLogic(p.type))return row=>({
       vin:read(row,'M1:g'),vin2:read(row,'M3:g'),out:read(row,p.type==='cmos-nor'?'M1:d':'M3:d'),
       current:row.currents.M1,ch1:row.vin,ch2:row.out
@@ -330,7 +423,7 @@
 
   function metrics(p,values,format){
     const show=(label,value,unit)=>({label,value:format(value,unit)});
-    if(isLogic(p.type))return [];
+    if(isLogic(p.type)||p.type==='half-adder')return [];
     if(p.type==='bridge-rectifier')return [show('Media di Vᴮ − Vᴬ',values.outputMean,'V'),show('Minimo di Vᴮ − Vᴬ',values.minimum,'V'),show('Massimo di Vᴮ − Vᴬ',values.maximum,'V')];
     if(p.type==='precision-rectifier')return [['positive','Semionda positiva'],['negative','Semionda negativa']].flatMap(([key,label])=>{
       const row=values[key];
@@ -381,6 +474,7 @@
   }
 
   const columns={
+    'half-adder':[['vin','VA_V'],['vin2','VB_V'],['carry','VC_V'],['out','VS_V'],['and','VP_V'],['or','VQ_V'],['inverted','VC_negato_V'],['currentC','ILED_C_A'],['currentS','ILED_S_A']],
     'precision-rectifier':[['vin','V1_V'],['out','OUT_V'],['v2','V2_V'],['aux','Vo_primo_V']],
     'bridge-rectifier':[['vin','Vg_V'],['a','VA_V'],['b','VB_V'],['out','VB_meno_VA_V'],...[1,2,3,4].map(i=>['iD'+i,'I_D'+i+'_A'])],
     'common-source':[['vin','IN_V'],['out','OUT_V'],['afterRi','Dopo_Ri_V'],['gate','VG_V'],['drain','VD_V'],['source','VS_V'],['current','ID_A']]

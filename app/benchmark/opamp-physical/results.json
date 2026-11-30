@@ -1,5 +1,5 @@
 {
-  "engineSha256": "4f942d9b0c7beb64031fc8408985705d471b99e77ffc7c700fb473c9b86e61ea",
+  "engineSha256": "dfdae55bb2e5b8d7b2f54f87589a8ca2884f5b3723c91f6f795f0c115f3e10b5",
   "reference": "ngspice 47 behavioral ODE and output transconductance; official local build",
   "externalConnectionDuringSimulation": false,
   "cases": [

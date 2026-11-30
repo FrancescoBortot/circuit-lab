@@ -99,6 +99,5 @@
    select.value=byProbe[params.bench?.channels?.[1]?.target]||(records[key(initial,'time','')]?'':Object.keys(D.channels).find(channel=>records[key(initial,'time',channel)])||'');
  }
  const analysis=initial.mode==='free'?initial.settings.analysis:initial.analysis;$('[data-cmp-kind]').value=D.xUnits(analysis).length?analysis:'time';loadKind();detectInstrument();window.ComparisonWizard?.install(dialog,{saved:Boolean(dataset),validate:()=>D.parse(rawValue(),options()),dirty:()=>{clearResult();dataset=null;$('[data-cmp-original]').disabled=true;status('Colonne o unità modificate: salva i dati prima del confronto.');}});(window.StudentDock?.open(dialog)||dialog.showModal());}
- const button=document.createElement('button');button.textContent='Misure e confronto';button.dataset.openComparison='';button.addEventListener('click',open);document.querySelector('.workbench-flow').append(button);
- document.addEventListener('click',e=>{if(e.target.closest('[data-open-comparison]')&&e.target!==button)open();});window.MeasurementComparison={open};
+ document.addEventListener('click',e=>{if(e.target.closest('[data-open-comparison]'))open();});window.MeasurementComparison={open};
 })();

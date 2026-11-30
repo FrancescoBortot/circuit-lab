@@ -18,12 +18,24 @@
   if(!system.nonlinear?.length)return factor(A)(b);
   try{return newton(system,A,b,factor,seed);}
   catch(error){
-   // Stacked MOS channels can trap a zero or previous-state guess at a region
-   // boundary. Retry with the passive network's source voltages as the seed.
-   if(system.nonlinear.length<2||system.nonlinear.some(c=>c.type!=='M'))throw error;
-   let passive;
-   try{passive=factor(A)(b);}catch{throw error;}
-   return newton(system,A,b,factor,passive);
+   // A switching circuit can leave its previous solution in the wrong
+   // conduction region. Retry the same equations from a fresh seed.
+   if(seed&&system.nonlinear.length>1)try{return newton(system,A,b,factor,null);}catch{}
+   // For stacked MOS channels, also try the passive source voltages.
+   if(system.nonlinear.length>1&&system.nonlinear.every(c=>c.type==='M')){
+    try{return newton(system,A,b,factor,factor(A)(b));}catch{}
+   }
+   // Off devices and low-resistance leads can make an intermediate
+   // Jacobian nearly singular. Use shunts only to find a starting point.
+   if(system.nonlinear.length>1){
+    try{
+     const regularized=A.map(row=>row.slice());
+     for(let i=0;i<system.topo.count;i++)regularized[i][i]+=1e-6;
+     const estimate=newton(system,regularized,b,factor,null);
+     return newton(system,A,b,factor,estimate);
+    }catch{}
+   }
+   throw error;
   }
  }
  function newton(system,A,b,factor,seed){

@@ -11,5 +11,5 @@
  };
  document.addEventListener('guided-bench-note',syncBenchNote);
  d.addEventListener('close',()=>{document.removeEventListener('guided-bench-note',syncBenchNote);d.remove();d=null;});render();(window.StudentDock.open(d)||d.showModal());}
- const button=document.createElement('button');button.textContent='Quaderno dell’esperienza';button.addEventListener('click',open);document.querySelector('.student-more-tools>div').append(button);window.StudentNotebook={open};
+ window.StudentNotebook={open};
 })();

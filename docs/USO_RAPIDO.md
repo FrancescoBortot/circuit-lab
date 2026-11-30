@@ -14,15 +14,15 @@ Gli esempi si trovano in “Parti da un esempio”. Diodi/BJT/MOS hanno modelli 
 
 ## Interfaccia per lo studio
 
-La barra **Costruisci → Simula → Misura → Esporta** indica l’attività scelta. **Simula** apre le impostazioni. **Esegui simulazione** avvia il calcolo. La scheda dell’esperienza indica obiettivo, parametro da variare e grandezze da tenere fisse. Scegli una voce in **Prove della scheda** per applicarla al circuito.
+La barra **Circuito**, **Simulazione**, **Misure** e **File** indica l’attività scelta. **Simulazione** apre le impostazioni. **Esegui simulazione** avvia il calcolo. La scheda dell’esperienza indica obiettivo, parametro da variare e grandezze da tenere fisse. Scegli una voce in **Prove della scheda** per applicarla al circuito.
 
 - **Componenti e banco:** seleziona un componente e usa **Trova nello schema** o **Trova nella breadboard**. La costruzione guidata mostra azione, punti precisi, motivo fisico e controllo. Le inquadrature e gli zoom restano indipendenti. Le impostazioni avanzate si possono aprire insieme senza perdere i controlli esistenti.
 - **Valori:** puoi scrivere `22k`, `2,2 nF` o `1e-3 s` nel campo della grandezza corrispondente. Controlla l’interpretazione mostrata; **Annulla questa modifica** ripristina il valore del componente originale anche dopo averne selezionato un altro; aprire un altro progetto rende conclusa quella modifica. V e Vpp indicano grandezze diverse. Le frecce della tastiera aumentano o diminuiscono il valore visualizzato; Maiusc modifica di dieci unità.
 - **Risultati:** le letture principali portano al campione esatto sul grafico. L’etichetta distingue calcolo in corso, risultato attuale, valori da correggere e risultato da aggiornare. L’ultimo risultato storico conserva i propri parametri e si apre separatamente.
-- **Misure:** **Misura** raccoglie confronto diretto, fit, incertezze e tolleranze. In **I miei dati ↔ modello attuale** prepara i dati, controlla anteprima e unità, poi salva e confronta. L’anteprima segue i cambi di separatore e intestazione. I suggerimenti sulle colonne si applicano solo premendo il pulsante dedicato; senza intestazioni scegli manualmente le unità. Il confronto diretto non esegue un fit dei componenti.
+- **Misure:** **Misure** raccoglie la posizione dei puntali, i dati, il quaderno, le analisi quantitative e i confronti. Apri **Strumenti** per configurare generatore e sonde o avviare scansioni e tolleranze. In **I miei dati ↔ modello attuale** prepara i dati, controlla anteprima e unità, poi salva e confronta. L’anteprima segue i cambi di separatore e intestazione. I suggerimenti sulle colonne si applicano solo premendo il pulsante dedicato; senza intestazioni scegli manualmente le unità. Il confronto diretto non esegue un fit dei componenti.
 - **Pannelli:** puoi ridurre gli strumenti di studio e riaprirli dalla barra in basso mantenendo i campi compilati. **Espandi** offre più spazio. Gli errori indicano un’azione per trovare il campo o il collegamento interessato.
-- **Quaderno e salvataggi:** **Strumenti e lavoro** contiene il quaderno, il confronto tra curve, le versioni e **Il mio lavoro**. Nel quaderno annota previsione, osservazione e spiegazione; cattura le letture simulate con i parametri originali. Appunti e dati viaggiano nel JSON. Il recupero nel browser e il download sul disco sono distinti; le versioni nominate si possono confrontare prima di riaprirle.
-- **Spazio e leggibilità:** cerca i circuiti per nome o giornata, richiudi la libreria con **Circuiti / componenti** e attiva il contrasto elevato se utile. Il primo Tab offre collegamenti rapidi a circuito, risultati e comandi. **Come cominciare** è facoltativo e contestuale all’esperienza.
+- **Quaderno e salvataggi:** **Misure** contiene il quaderno e il confronto tra curve. **File** raccoglie versioni, recupero, copie JSON ed esportazioni. Nel quaderno annota previsione, osservazione e spiegazione; cattura le letture simulate con i parametri originali. Appunti e dati viaggiano nel JSON. Il recupero nel browser e il download sul disco sono distinti; le versioni nominate si possono confrontare prima di riaprirle.
+- **Spazio e leggibilità:** cerca i circuiti per nome o giornata, richiudi la libreria con **Libreria** e attiva il contrasto elevato se utile. Il primo Tab offre collegamenti rapidi a circuito, risultati e comandi. L’**Aiuto contestuale** è nel menu **Strumenti**.
 
 ## Sessioni e prove guidate
 
@@ -152,7 +152,7 @@ Il montaggio reale è un modello concentrato di laboratorio: non include indutta
 
 ## Percorso di laboratorio e confronti
 
-La barra **Costruisci → Simula → Misura → Esporta** porta ai controlli e alle analisi pertinenti, in entrambi gli ambienti. Le grandezze evidenziate nelle esperienze guidate si possono premere anche da tastiera per leggere formula, ipotesi e riferimenti.
+La barra **Circuito**, **Simulazione**, **Misure** e **File** porta ai controlli e alle analisi pertinenti, in entrambi gli ambienti. Le grandezze evidenziate nelle esperienze guidate si possono premere anche da tastiera per leggere formula, ipotesi e riferimenti.
 
 **Confronta curve** conserva A con tutti i campioni e il progetto. Modifica il circuito, ricalcola e premi **Confronta con la curva attuale B**: le curve condividono assi e unità; l’interpolazione riguarda solo il disegno e non estrapola fuori dagli intervalli originali. I parametri di A e B sono consultabili. A resta storica anche dopo modifiche; scarica il suo JSON e riaprilo con **Riapri curva A** per trasferirlo a un altro browser. Per cambiare analisi o unità conserva un riferimento compatibile.
 
@@ -192,9 +192,9 @@ In ogni grafico di confronto regola **CH1**, **CH2** e la scala orizzontale per 
 
 Il grafico lascia scorrere la pagina finché non lo attivi con un clic o con Invio. Il bordo evidenziato segnala che rotella e trascinamento agiscono sul grafico; Esc o un clic fuori terminano l’interazione. I pulsanti di zoom restano comandi espliciti disponibili.
 
-**Parametri del circuito** apre direttamente il pannello laterale. Nel foglio libero, usa **Componente da modificare** per scegliere un elemento senza cercarlo nello schema.
+**Parametri** apre direttamente il pannello laterale. Nel foglio libero, usa **Componente da modificare** per scegliere un elemento senza cercarlo nello schema.
 
-Accanto ai risultati trovi **Misure del banco ↔ simulazione**: carica i dati o riapri quelli già salvati per il circuito e l’analisi correnti. Il confronto usa questo stesso circuito, con i parametri attuali. **Strumenti e lavoro** raccoglie separatamente confronti, progetti e appunti, aspetto e aiuto, con una descrizione di ciascun comando.
+Accanto ai risultati trovi **Misure del banco ↔ simulazione**: carica i dati o riapri quelli già salvati per il circuito e l’analisi correnti. Il confronto usa questo stesso circuito, con i parametri attuali. **Misure** raccoglie i confronti, **File** apre versioni ed esportazioni e **Strumenti** contiene le impostazioni del banco e della vista.
 
 ### Preamplificatore · 1.3 Verifica della linearità
 

@@ -7,7 +7,10 @@
  const note=s=>editor().note(s,true);
  function dialog(title,html){const d=document.createElement('dialog');d.className='workbench-dialog';d.innerHTML='<div class="dialog-heading"><h2>'+esc(title)+'</h2><button class="icon-button" data-flow-close aria-label="Chiudi">×</button></div>'+html+'<p class="flow-status" role="status"></p>';d.addEventListener('click',e=>{if(e.target.closest('[data-flow-close]'))d.close();});d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();return d;}
  function guard(d,fn){return async()=>{try{d.querySelector('.flow-status').textContent='';await fn();}catch(e){d.querySelector('.flow-status').textContent=e.message;}};}
- const nav=document.createElement('nav');nav.className='workbench-flow';nav.setAttribute('aria-label','Percorso di laboratorio');nav.innerHTML=['Costruisci','Simula','Misura','Esporta'].map((s,i)=>'<button data-flow-step="'+i+'">'+(i+1)+' · '+s+'</button>').join('')+'<button data-flow-compare>Confronta simulazioni</button><button data-flow-revisions>Versioni</button>';$('appLayout').before(nav);new ResizeObserver(()=>document.documentElement.style.setProperty('--flow-height',nav.offsetHeight+'px')).observe(nav);
+ const nav=document.createElement('nav');nav.className='workbench-flow';nav.setAttribute('aria-label','Strumenti del laboratorio');
+ nav.innerHTML=['Circuito','Simulazione','Misure','File'].map((label,i)=>'<button type="button" data-flow-step="'+i+'"'+(i>=2?' aria-haspopup="dialog"':'')+'>'+label+'</button>').join('');
+ $('appLayout').before(nav);
+ new ResizeObserver(()=>document.documentElement.style.setProperty('--flow-height',nav.offsetHeight+'px')).observe(nav);
  function go(n){
   if(!Number.isInteger(n)||n<0||n>3)return false;
   if(window.BreadboardWorkbench?.isActive()&&window.BreadboardWorkbench.prepare?.()===false)return false;
@@ -16,15 +19,80 @@
   else if(n===1){window.BreadboardWorkbench?.setMode(false);if(free){editor().setWorkspaceView('plot');editor().panel='analysis';editor().showProperties(true);editor().renderInspector();}else{window.GuidedLab.focusPanel('analysis');window.GuidedLab.setWorkspaceView('plot');}}
   if(n===1&&(document.documentElement?.clientWidth??1280)<=760){document.body.classList.add('student-library-collapsed');document.querySelector('[data-student-library]')?.setAttribute('aria-expanded','false');if(free)editor().showProperties(false);else window.GuidedLab.showInspector(false);}
    else if(n===2)measureMenu();else if(n===3){if(window.StudentProjects)window.StudentProjects.open();else window.ProjectPanel.show();}
-  document.body.dataset.workflowStep=String(n);nav.querySelectorAll('[data-flow-step]').forEach(b=>b.setAttribute('aria-current',Number(b.dataset.flowStep)===n?'step':'false'));$('flowRun').hidden=n!==1;document.dispatchEvent(new Event('student-workflow'));return true;
+  nav.querySelectorAll('[data-flow-step]').forEach(b=>b.setAttribute('aria-current',String(Number(b.dataset.flowStep)===n)));$('flowRun').hidden=n!==1;document.dispatchEvent(new Event('student-workflow'));return true;
  }
  function execute(){if(window.BreadboardWorkbench?.isActive()&&window.BreadboardWorkbench.prepare?.()===false)return false;if(editor().active){if(!editor().readFields())return false;editor().run();return true;}return window.GuidedLab.run();}
  const run=document.createElement('button');run.id='flowRun';run.className='primary';run.hidden=true;run.textContent='Esegui simulazione';nav.append(run);run.addEventListener('click',execute);
- nav.addEventListener('click',e=>{try{const step=e.target.closest('[data-flow-step]');if(step)go(Number(step.dataset.flowStep));if(e.target.closest('[data-flow-compare]'))comparison();if(e.target.closest('[data-flow-revisions]'))revisions();}catch(error){note(error.message);}});
+ nav.addEventListener('click',e=>{try{const step=e.target.closest('[data-flow-step]');if(step)go(Number(step.dataset.flowStep));}catch(error){note(error.message);}});
+ const tools=document.createElement('details');
+ tools.className='student-more-tools';
+ tools.innerHTML='<summary>Strumenti</summary><div class="tools-menu"><section><h3>Banco e simulazione</h3><button type="button" data-open-bench>Generatore e sonde</button><button type="button" data-open-parameters>Scansioni e tolleranze</button></section><section data-tool-view><h3>Vista e aiuto</h3></section></div>';
+ nav.append(tools);
+ const summary=tools.querySelector('summary');
+ function closeTools(restoreFocus=false){
+  tools.open=false;
+  if(restoreFocus)summary.focus({preventScroll:true});
+ }
+ tools.addEventListener('click',event=>{if(event.target.closest('button'))closeTools(tools.contains(document.activeElement));});
+ tools.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&tools.open){event.preventDefault();event.stopPropagation();closeTools(true);}
+ });
+ document.addEventListener('pointerdown',event=>{if(tools.open&&!tools.contains(event.target))closeTools();});
  window.LabWorkflow={go,execute,measure:()=>go(2),comparison,revisions};
  function measureMenu(){
-  let d=document.getElementById('studentMeasurements');if(!d){d=document.createElement('dialog');d.id='studentMeasurements';d.className='workbench-dialog';d.innerHTML='<div class="dialog-heading"><h2>Misura e interpreta</h2><button data-measure-close aria-label="Chiudi misure">×</button></div><p data-measure-context></p><div class="flow-actions" data-measure-list></div><p>Confronto diretto, fit, incertezze e tolleranze hanno scopi differenti: scegli l’attività, mantenendo il circuito aperto.</p>';document.body.append(d);d.addEventListener('click',e=>{if(e.target.closest('[data-measure-close]')){d.close();return;}const id=e.target.closest('[data-measure-action]')?.dataset.measureAction;if(!id)return;const doc=JSON.parse(text()),analysis=doc.mode==='free'?doc.settings.analysis:doc.analysis;if(id==='comparison')window.MeasurementComparison.open();else if(id==='parameters')window.parameterWorkbench.open();else if(id==='bench')document.dispatchEvent(new CustomEvent('open-bench'));else if(id==='rc')window.rcWorkbench.open();else if(id==='ac')window.acWorkbench.open();else if(id==='opamp')window.opampWorkbench.open({plot:analysis==='bode'?'bandwidth':'vtc'});else if(id==='data')window.labWorkbench.open();else{editor().panel=id==='probes'?'probes':'analysis';editor().showProperties(true);editor().renderInspector();}});}
-  const render=()=>{const doc=editor().active?window.FreeModel.clone(editor().doc):window.GuidedLab.document(),items=[{id:'comparison',label:'Misure e confronto attuale'},...W.measurements(doc),{id:'parameters',label:'Variazioni dei componenti e tolleranze'},{id:'bench',label:'Generatore, sonde e carico degli strumenti'}];d.querySelector('[data-measure-context]').textContent=doc.mode==='free'?doc.name:LName(doc);d.querySelector('[data-measure-list]').innerHTML=items.map(item=>'<button data-measure-action="'+item.id+'">'+esc(item.label)+'</button>').join('');};d.refreshContext=render;render();(window.StudentDock?.open(d)||d.showModal());
+  let d=$('studentMeasurements');
+  if(!d){
+   d=document.createElement('dialog');d.id='studentMeasurements';d.className='workbench-dialog';
+   d.setAttribute('aria-labelledby','studentMeasurementsTitle');
+   d.innerHTML='<div class="dialog-heading"><div><h2 id="studentMeasurementsTitle">Misure</h2><p data-measure-context></p></div><button type="button" class="icon-button" data-measure-close aria-label="Chiudi misure">×</button></div><div class="measure-menu" data-measure-list></div>';
+   document.body.append(d);
+   d.addEventListener('click',e=>{
+    if(e.target.closest('[data-measure-close]')){d.close();return;}
+    const id=e.target.closest('[data-measure-action]')?.dataset.measureAction;
+    if(!id)return;
+    try{
+     const doc=JSON.parse(text()),analysis=doc.mode==='free'?doc.settings.analysis:doc.analysis;
+     if(id==='tips'){d.close();window.MeasurementGuideUI.open();}
+     else if(id==='comparison')window.MeasurementComparison.open();
+     else if(id==='curves')comparison();
+     else if(id==='notebook')window.StudentNotebook.open();
+     else if(id==='rc')window.rcWorkbench.open();
+     else if(id==='ac')window.acWorkbench.open();
+     else if(id==='opamp')window.opampWorkbench.open({plot:analysis==='bode'?'bandwidth':'vtc'});
+     else if(id==='data')window.labWorkbench.open();
+     else{
+      d.close();editor().panel=id==='probes'?'probes':'analysis';editor().showProperties(true);editor().renderInspector();
+     }
+    }catch(error){note(error.message);}
+   });
+  }
+  const render=()=>{
+   const doc=editor().active?window.FreeModel.clone(editor().doc):window.GuidedLab.document();
+   const tools=W.measurements(doc);
+   const groups=[
+    ['Puntali e dati',[
+     ...(window.MeasurementGuideUI?.available()?[{id:'tips',label:'Posizione dei puntali'}]:[]),
+     {id:'comparison',label:'Confronto misure e simulazione'},
+     ...tools.filter(item=>item.id==='data'),
+     {id:'notebook',label:'Quaderno dell’esperienza'}
+    ]],
+    ['Analisi e confronti',[
+     ...tools.filter(item=>item.id!=='data'),
+     {id:'curves',label:'Confronto tra simulazioni'}
+    ]]
+   ];
+   d.querySelector('[data-measure-context]').textContent=doc.mode==='free'?doc.name:LName(doc);
+   const list=d.querySelector('[data-measure-list]');
+   const html=groups.map(([title,items])=>'<section><h3>'+title+'</h3>'+items.map(({id,label})=>
+    '<button type="button" data-measure-action="'+id+'">'+esc(label)+'</button>'
+   ).join('')+'</section>').join('');
+   if(list.innerHTML!==html){
+    const focus=list.contains(document.activeElement)?document.activeElement.dataset.measureAction:null;
+    list.innerHTML=html;
+    if(focus)list.querySelector('[data-measure-action="'+focus+'"]')?.focus({preventScroll:true});
+   }
+  };
+  d.refreshContext=render;render();(window.StudentDock?.open(d)||d.showModal());
  }
  document.addEventListener('student-context-updated',()=>{const d=document.getElementById('studentMeasurements');if(d?.open)try{d.refreshContext?.();}catch(error){d.querySelector('[data-measure-context]').textContent=error.message;}});
  function LName(doc){return window.LabModel.CATALOG.find(c=>c.id===doc.experiment)?.name||doc.name;}

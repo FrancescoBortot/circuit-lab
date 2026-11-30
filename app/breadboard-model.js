@@ -14,6 +14,7 @@
   const original=clone(input),doc=original.benchSetup?Bench.remove(original):clone(original);
   const experiment=options.semiconductorType;
   const extraLogic=['cmos-nor','cmos-nand'].includes(experiment),pinout=MosPinout.forCircuit(experiment);
+  const logicInputs=extraLogic||experiment==='half-adder';
   const equivalents={'mos-iv':['RM'],'mos-amplifier':['Rref','Jout'],'nmos-nand':['Rleak'],'cmos-inverter':['RL','Rref'],'cmos-nor':['Rleak','Rref'],'cmos-nand':['Rleak','Rref'],'common-source':['Rref']}[experiment]||[];
   if(experiment==='mos-amplifier'&&doc.components.some(c=>c.id==='RL'&&c.value===10e6))equivalents.push('RL');
   if(equivalents.length){
@@ -27,8 +28,8 @@
   const supported=c=>['R','C','L','U','V','G','J'].includes(c.type)||experiment&&(c.type==='D'||c.type==='M'&&Object.hasOwn(pinout,c.id));
   const unsupported=doc.components.filter(c=>!supported(c));if(unsupported.length)throw Error('Breadboard: '+unsupported.map(c=>c.id).join(', ')+' richiede un profilo fisico verificato. Usa lo schema.');
   const voltages=doc.components.filter(c=>c.type==='V');
-  const dcSources=experiment?voltages.filter(c=>extraLogic&&c.wave.kind==='dc'||['VDD','VG'].includes(c.id)||c.id==='V1'&&['diode-iv','mos-iv'].includes(experiment)).map(c=>({
-   ...c,label:c.id==='VDD'?(experiment==='mos-iv'?'VDS':'VDD'):extraLogic?(c.id==='V1'?'A':'B'):experiment==='diode-iv'?'V':'VGS'
+  const dcSources=experiment?voltages.filter(c=>logicInputs&&c.wave.kind==='dc'||['VDD','VG'].includes(c.id)||c.id==='V1'&&['diode-iv','mos-iv'].includes(experiment)).map(c=>({
+   ...c,label:c.id==='VDD'?(experiment==='mos-iv'?'VDS':'VDD'):logicInputs?(c.id==='V1'?'A':'B'):experiment==='diode-iv'?'V':'VGS'
   })):[];
   // Keep the protection rails fixed while the laboratory sweeps the drain up to 9 V.
   const bodySupply=experiment==='mos-iv'?{id:'Vbody',label:'VDD chip',wave:{kind:'dc',level:9},physicalOnly:true}:null;
@@ -84,7 +85,7 @@
     targets[14]=nodes['VDD:p'];refs[14]='VDD:p';
    }
    // The unused complementary pairs have their common gate at VSS.
-   targets[3]??=-1;targets[10]=-1;
+   targets[3]??=-1;targets[10]??=-1;
    if(experiment==='common-source')targets[6]=-1;
    for(let n=1;n<=14;n++)if(!Object.hasOwn(targets,n)){
     targets[n]='nc:'+id+':'+n;
@@ -126,7 +127,10 @@
    pinHoles[ref]=hole;contacts.push({id:ref,ref,hole,node,kind:'dc-source',component:bodySupply.id});
   }
   const dcMeasurement=['diode-iv','mos-iv'].includes(experiment);
-  const supplied=dcMeasurement?[]:options.channels||[{enabled:true,target:doc.probes.input,label:'CH1'},{enabled:true,target:doc.probes.output,label:'CH2'}],channels=[];
+  const supplied=dcMeasurement?[]:options.channels||[
+   {enabled:true,target:experiment==='half-adder'?'M5:d':doc.probes.input,label:'CH1'},
+   {enabled:true,target:doc.probes.output,label:'CH2'}
+  ],channels=[];
   supplied.forEach((ch,i)=>{let target=ch.target==='input'?doc.probes.input:ch.target==='output'?doc.probes.output:ch.target==='input2'?(doc.components.some(c=>c.id==='R3')?'R3:a':sources[1]?.id+':p'):ch.target;if(!ch.enabled||!M.validPin(doc,target))return;const n=netOf(target),hole=anchor(n,'OSC:CH'+(i+1)+':tip'),ground=topology.ground?anchor(-1,'OSC:CH'+(i+1)+':ground','M1:L2.'+(15+i)):null;channels.push({id:'CH'+(i+1),target,hole,ground,node:n,color:i?palette.channel2:palette.channel1,kind:ch.kind||'ideal',coupling:ch.coupling||'dc'});});
   for(const part of parts.filter(p=>p.type==='U'&&p.section!=='B')){
    for(const polarity of ['+','−']){const n='supply:'+part.id+':'+polarity,hole=anchor(n,'PSU:'+part.id+polarity,part.physical[polarity==='+'?8:4].split(':')[0]+(polarity==='+'?':R1.1':':L1.1'));contacts.push({id:'PSU:'+part.id+polarity,hole,node:n,kind:'supply',component:part.id});}

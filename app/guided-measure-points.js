@@ -5,13 +5,24 @@
 })(globalThis,function(Free){
   'use strict';
   function voltage(key,symbol,detail,ref,defaultVisible=true){
-    return {key,label:symbol,detail,locations:[{ref,symbol}],defaultVisible,dash:key==='out'?undefined:'5 4'};
+    return {key,label:symbol,detail,locations:[{ref,symbol}],defaultVisible,dash:['out','carry'].includes(key)?undefined:'5 4'};
   }
 
   function describe(p,doc){
     const probe=doc.benchSetup?.probes||doc.probes;
     let traces;
     switch(p.type){
+      case 'half-adder':
+        traces=[
+          voltage('vin','A','Ingresso A','V1:p'),
+          voltage('vin2','B','Ingresso B','V2:p'),
+          voltage('carry','C','Riporto · pin 12','M5:d'),
+          voltage('out','S','Somma · pin 2–4','M3:d'),
+          voltage('and','P','Uscita AND a diodi · pin 6','M1:g',false),
+          voltage('or','Q','Uscita OR a diodi · pin 1','M4:s',false),
+          voltage('inverted','C̅','Uscita del primo inverter · pin 8, 13, 10','M1:d',false)
+        ];
+        break;
       case 'precision-rectifier':
         traces=[
           voltage('vin','V₁','Ingresso su R1a','R1a:a'),

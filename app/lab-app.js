@@ -62,16 +62,17 @@
     const titles=['','Prima','Seconda','Terza','Quarta','Quinta','Sesta'];
     $('circuitList').innerHTML='<button class="library-editor" data-open-editor><span>＋</span><strong>Editor libero<small>Costruisci da zero</small></strong></button>'+
       groups.map(group=>{
-        const heading=group==='extra'?'Esperienze extra':titles[group]+' giornata';
+        const heading=group==='extra'?'Esperienze extra':group==='extra-lessons'?'Extra-lezioni':titles[group]+' giornata';
         const buttons=M.CATALOG.filter(c=>(c.group||c.day)===group).map(c=>
-          `<button class="circuit-option" data-experiment="${c.id}" aria-pressed="${project.experiment===c.id}"><span class="circuit-thumbnail">${c.short}</span><span><strong>${c.name}</strong><small>Esperienza ${c.step}</small></span></button>`
+          `<button class="circuit-option" data-experiment="${c.id}" aria-pressed="${project.experiment===c.id}"><span class="circuit-thumbnail">${c.short}</span><span><strong>${c.name}</strong><small>${c.step?'Esperienza '+c.step:'CD4007UB'}</small></span></button>`
         ).join('');
         return `<section class="library-group" aria-labelledby="library-group-${group}"><h2 id="library-group-${group}">${heading}</h2>${buttons}</section>`;
       }).join('');
     const c=current();
     $('guidedRCAnalysis').hidden=c.type!=='rc';
-    $('circuitKicker').textContent=(c.group==='extra'?'APPENDICE 1':'GIORNATA '+c.day)+' · ESPERIENZA '+c.step;
+    $('circuitKicker').textContent=c.group==='extra-lessons'?'EXTRA-LEZIONI':(c.group==='extra'?'APPENDICE 1':'GIORNATA '+c.day)+' · ESPERIENZA '+c.step;
     $('circuitTitle').textContent=c.name;
+    $('openHalfAdderLesson').hidden=c.type!=='half-adder';
     $('commonSourceDesign').hidden=c.type!=='common-source';
     $('circuitDescription').textContent=c.description;
     const p=params(),options=M.analyses(p),tabs=S.is(p)?options:[['time','Transitorio'],['bode','Bode'],chargeAnalysis(p)?['charge','Linearità · Q']:['vtc','VTC']];
@@ -125,7 +126,7 @@
         if(p.type==='mos-iv')html+=checkbox('gateMeter','Collega il voltmetro da 10 MΩ al gate');
         for(const [key,label] of S.extra.switches(p.type))html+=checkbox(key,label);
         if(p.type==='precision-rectifier')html+=opampFields(p);
-        if(S.extra.isLogic(p.type))html+='<p class="field-hint">Il CD4007UB ha body comuni ai pin 7 e 14. Nel modello i body seguono il source locale, senza effetto body.</p>';
+        if(S.extra.isLogic(p.type)||p.type==='half-adder')html+='<p class="field-hint">Il CD4007UB ha body comuni ai pin 7 e 14. Nel modello i body seguono il source locale, senza effetto body.</p>';
         if(p.type==='common-source')html+='<p class="field-hint">Valori iniziali di esempio. Usa il punto di lavoro e il guadagno assegnati dal docente per dimensionare Rᴅ, Rₛ e il partitore.</p>';
         html+='<p class="field-hint">Parametri di esempio a 27 °C. Inserisci i valori ricavati dai tuoi dati per confrontare il modello con il banco.</p>';
         if(p.type==='nmos-nand')html+='<p class="field-hint">M3 è rappresentato con corpo al source locale e senza effetto body. Rleak (100 MΩ) fissa il potenziale del nodo intermedio a canali spenti.</p>';
@@ -145,8 +146,9 @@
       }
     }else if(panel==='signals'){
       if(p.type==='difference')html+=select('drive','Come sono pilotati gli ingressi',[['independent','Due segnali indipendenti'],['v1','V₁ attivo · V₂ a massa'],['v2','V₂ attivo · V₁ a massa'],['common','Modo comune · V₁ = V₂'],['differential','Differenziale · V₂ = −V₁']]);
-      const label=p.type==='difference'?(p.drive==='v2'?'Ingresso V₂':p.drive==='common'?'Segnale comune V₁ = V₂':p.drive==='differential'?'Differenza V₂ − V₁':'Ingresso V₁'):S.extra.isLogic(p.type)?'Ingresso A':'Ingresso V₁';
-      html+=sourceFields(1,label);if(p.type==='difference'&&p.drive==='independent'||S.twoInputs(p))html+=sourceFields(2,S.extra.isLogic(p.type)?'Ingresso B':'Ingresso V₂');
+      const namedInputs=S.extra.isLogic(p.type)||p.type==='half-adder';
+      const label=p.type==='difference'?(p.drive==='v2'?'Ingresso V₂':p.drive==='common'?'Segnale comune V₁ = V₂':p.drive==='differential'?'Differenza V₂ − V₁':'Ingresso V₁'):namedInputs?'Ingresso A':'Ingresso V₁';
+      html+=sourceFields(1,label);if(p.type==='difference'&&p.drive==='independent'||S.twoInputs(p))html+=sourceFields(2,namedInputs?'Ingresso B':'Ingresso V₂');
       if(M.real(p)&&!S.isCharacteristic(project.analysis))html+='<p class="field-hint">Ampiezze delle sorgenti ideali, prima di R_G. IN/OUT sono le letture dei canali collegati; V₂ è il nodo fisico d’ingresso.</p>';else if(p.type!=='rc'&&!S.is(p))html+='<p class="field-hint">Ampiezze impostate nel punto V₁/V₂ della scheda, non a vuoto sul generatore.</p>';
     }else{
       const descriptions={time:p.type==='rc'?'Segui la carica e la scarica del condensatore e misura quanto tempo impiega l’uscita a cambiare.':p.type==='derivative'?'Confronta la forma dell’ingresso con l’uscita per verificare la derivazione del segnale.':'Confronta ingressi e uscita nel tempo: osserva guadagno, inversione e possibili limiti di uscita.',bode:'Scopri come cambiano guadagno e sfasamento al variare della frequenza. Utile per studiare filtri e banda passante.',charge:'Varia la durata di impulsi negativi, calcola Qin = |Vin|·T/Rin e confronta i massimi rispetto alla baseline con un fit lineare.',vtc:'Aumenta l’ampiezza di una sinusoide a frequenza fissa e osserva dove l’uscita smette di crescere linearmente.'};
@@ -253,10 +255,18 @@
   const truthDrafts=new Map();
   function truthTable(p,rows){
     if(!rows)return '';
+    const voltageInVolts=new Intl.NumberFormat('it-IT',{maximumFractionDigits:3});
+    if(p.type==='half-adder'){
+      const body=rows.map(({a,b,expectedCarry,expectedSum,carry,out})=>`<tr>
+        <td>${a}</td><td>${b}</td><td>${expectedCarry}${expectedSum}</td>
+        <td>${voltageInVolts.format(carry)}</td><td>${voltageInVolts.format(out)}</td></tr>`).join('');
+      return '<table><caption>Tabella di verità · punto DC</caption><thead><tr>'+
+        ['A','B','CS atteso','C sim. (V)','S sim. (V)'].map(label=>'<th scope="col">'+label+'</th>').join('')+
+        '</tr></thead><tbody>'+body+'</tbody></table><p class="field-hint">Ingressi di prova a 0 V e Vᴅᴅ. Nel risultato binario, C pesa 2 e S pesa 1.</p>';
+    }
     const extra=S.extra.isLogic(p.type),two=S.twoInputs(p);
     const saved=project.extraStudy?.records[p.type],draft=truthDrafts.get(projectEpoch+':'+p.type);
     const head=extra?'<th scope="col">A</th><th scope="col">B</th>':two?'<th scope="col">IN1</th><th scope="col">IN2</th>':'<th scope="col">IN</th>';
-    const voltageInVolts=new Intl.NumberFormat('it-IT',{maximumFractionDigits:3});
     const body=rows.map((row,i)=>{
       const savedVoltage=saved?.voltages[i],value=draft?.[i]??(savedVoltage==null?'':String(savedVoltage).replace('.',','));
       return '<tr><th scope="row">'+row.a+'</th>'+(two?'<td>'+row.b+'</td>':'')+
@@ -294,6 +304,7 @@
     emitState(true);
   });
   const colors={pre:'#bc7e2e',shaper:'#159e89',vin:'#16804d',vin2:'#9552cc',out:'#e36c16',source:'#b88bce',linear:'#b0bbc9',current:'#4264ef',db:'#4264ef',phase:'#4264ef',a:'#5375cd',b:'#a348a7',v2:'#5375cd',aux:'#a348a7',afterRi:'#5375cd',ch1:'#a58014',ch2:'#00879f',math:'#864b00',gate:'#7555a1',drain:'#3269a5'};
+  Object.assign(colors,{carry:'#255ac4',and:'#835421',or:'#007a85',inverted:'#626c80'});
   let guidedMeasureTraces=[],hoveredMeasurementTrace=null;
   const guidedTraceVisibility=new Map();
   const guidedTraceId=key=>params().type+':'+key;
@@ -346,7 +357,7 @@
       const result=await tasks.run('guidedResult',{params:p,analysis},fraction=>{if(revision===calculationRevision){const message='Calcolo locale · '+(Math.floor(Math.max(0,Math.min(1,fraction))*20)*5)+'%';if($('calculationStatus').textContent!==message)$('calculationStatus').textContent=message;}});if(revision!==calculationRevision)return;lastSimulationResult=result;data=result.data;calculating=false;calculationReady=true;derivedMetrics=S.is(p)?S.metrics(p,analysis,result.values,format):M.metrics(p,analysis==='time'?null:p.bodeInput);if(M.usesNetwork(p)&&analysis==='bode')derivedMetrics.push(...M.curveMetrics(data));
       quantityControls();renderLegend();
       const characteristic=S.characteristic(analysis);
-      plot.set({data,scope:analysis==='time',namedMeasurementPoints:guidedMeasureTraces.length>0,scopeKey:projectEpoch+':'+project.experiment,baselineSettings:copy(p),wave:analysis==='time'?copy(p.wave1):null,dcBaseline:result.baselineDC,pulse:analysis==='time'&&p.wave1.kind==='pulse'?copy(p.wave1):null,series:series(),logX:analysis==='bode',logY:analysis==='diodeIV',yLabel:characteristic?'Iᴅ':undefined,xUnit:characteristic?'V':project.analysis==='bode'?'Hz':project.analysis==='charge'?'C':project.analysis==='vtc'?'Vpp':'s',xLabel:characteristic?characteristic.xLabel:project.analysis==='bode'?'Frequenza':project.analysis==='charge'?'Carica iniettata Qin':project.analysis==='vtc'?'Ingresso':'Tempo',yUnit:characteristic?'A':project.analysis==='bode'?(quantity==='phase'?'°':'dB'):project.analysis==='vtc'?'Vpp':quantity==='current'?'A':'V',noZero:analysis==='bode'||analysis==='diodeIV',guides:project.analysis==='time'&&p.type==='rc'?[{x:M.rcSummary(p).tau,label:'τ'},...(p.wave1.kind==='cycle'?[{x:p.switchTime,label:'scarica'}]:[])]:[]});
+      plot.set({data,scope:analysis==='time',defaultSplitY:p.type!=='half-adder',namedMeasurementPoints:guidedMeasureTraces.length>0,scopeKey:projectEpoch+':'+project.experiment,baselineSettings:copy(p),wave:analysis==='time'?copy(p.wave1):null,dcBaseline:result.baselineDC,pulse:analysis==='time'&&p.wave1.kind==='pulse'?copy(p.wave1):null,series:series(),logX:analysis==='bode',logY:analysis==='diodeIV',yLabel:characteristic?'Iᴅ':undefined,xUnit:characteristic?'V':project.analysis==='bode'?'Hz':project.analysis==='charge'?'C':project.analysis==='vtc'?'Vpp':'s',xLabel:characteristic?characteristic.xLabel:project.analysis==='bode'?'Frequenza':project.analysis==='charge'?'Carica iniettata Qin':project.analysis==='vtc'?'Ingresso':'Tempo',yUnit:characteristic?'A':project.analysis==='bode'?(quantity==='phase'?'°':'dB'):project.analysis==='vtc'?'Vpp':quantity==='current'?'A':'V',noZero:analysis==='bode'||analysis==='diodeIV',guides:project.analysis==='time'&&p.type==='rc'?[{x:M.rcSummary(p).tau,label:'τ'},...(p.wave1.kind==='cycle'?[{x:p.switchTime,label:'scarica'}]:[])]:[]});
       drawDiagram(p);measurements();
       $('timeline').hidden=project.analysis!=='time';$('timelineDuration').textContent=format(p.duration,'s');
       $('calculationStatus').textContent=project.analysis==='bode'?'Piccolo segnale':project.analysis==='charge'?'Linearità in carica · '+data.length+' impulsi':project.analysis==='vtc'?'Vpp a regime · '+data.length+' ampiezze':characteristic?characteristic.status:S.is(p)?'Transitorio · '+data.length.toLocaleString('it-IT')+' punti':(p.type==='rc'?'Rete RC':'Operazionale '+(p.opamp==='ideal'?'ideale':'a polo dominante'))+' · '+data.length.toLocaleString('it-IT')+' punti';
@@ -605,6 +616,8 @@
 
   $('projectName').addEventListener('change',()=>{if(window.circuitEditor?.active)return;project.name=$('projectName').value.trim()||'Il mio laboratorio';persist();});
   $('helpButton').addEventListener('click',()=>window.circuitEditor?.active?window.circuitEditor.showHelp():$('helpDialog').showModal());for(const id of ['closeHelp','helpDone'])$(id).addEventListener('click',()=>$('helpDialog').close());
+  $('openHalfAdderLesson').addEventListener('click',()=>$('halfAdderLesson').showModal());
+  $('closeHalfAdderLesson').addEventListener('click',()=>$('halfAdderLesson').close());
   function loadProject(text){const next=M.parse(text);projectEpoch++;if(window.circuitEditor?.active)window.circuitEditor.back();project=next;selected=null;panel='components';$('projectName').value=project.name;renderNavigation();renderInspector();fitDiagram();calculate();persist(true);toast('Progetto guidato aperto sul dispositivo.');}
   function editBreadboard(updates){
     if(!applyFields())return false;

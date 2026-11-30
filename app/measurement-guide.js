@@ -57,6 +57,15 @@
   voltGround('truth','Misura Y per 00, 01, 10 e 11',out,'Y','Usa il multimetro. Collega COM a GND e registra Y per ogni coppia di livelli A/B.')
  ];
  const plans={
+  'half-adder':()=>[
+   voltGround('supply','Controlla l’alimentazione','VDD:p','VDD · pin 14','Verifica +5 V fra pin 14 e pin 7.'),
+   voltGround('carry','Misura il riporto C','M5:d','C · pin 12','Ripeti per A/B = 00, 01, 10 e 11.'),
+   voltGround('sum','Misura la somma S','M3:d','S · pin 2–4','Ripeti per gli stessi quattro stati.'),
+   voltGround('and','Controlla l’AND a diodi','M1:g','P · pin 6'),
+   voltGround('or','Controlla l’OR a diodi','M4:s','Q · pin 1'),
+   voltGround('inverted','Controlla il primo inverter','M1:d','C̅ · pin 8, 13, 10'),
+   scope('adder-outputs','Visualizza riporto e somma','M5:d','M3:d','Applica le quadre 0–5 V. Usa 50 Hz su A e 100 Hz su B. Osserva C e S con le masse su GND.',['C · pin 12','S · pin 2–4'])
+  ],
   'cmos-nor':()=>cmosGate('M1:d'),
   'cmos-nand':()=>cmosGate('M3:d'),
   'precision-rectifier':()=>[

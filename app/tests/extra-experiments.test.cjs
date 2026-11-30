@@ -53,6 +53,46 @@ test('the CMOS truth tables match Boolean logic and the physical pin pairs in Fi
   }
 });
 
+test('half adder produces the four binary sums and wires all fourteen CD4007UB pins',()=>{
+  const type='half-adder',p=L.defaults(type);
+  const expected=[[0,0],[0,1],[0,1],[1,0]];
+  for(const adderLEDs of [true,false]){
+    const params={...p,adderLEDs};
+    const rows=S.logicValues(params).truth;
+    assert.deepEqual(rows.map(row=>[row.expectedCarry,row.expectedSum]),expected);
+    for(const [i,row] of rows.entries()){
+      for(const [voltage,bit] of [[row.carry,expected[i][0]],[row.out,expected[i][1]]])
+        assert.ok(bit?voltage>3.3:Math.abs(voltage)<.2);
+      if(adderLEDs){
+        assert.ok(expected[i][0]?row.currentC>.0005:Math.abs(row.currentC)<1e-8);
+        assert.ok(expected[i][1]?row.currentS>.0005:Math.abs(row.currentS)<1e-8);
+      }
+    }
+    const board=mount(params),names=board.devicePins.map(pin=>board.nets.find(net=>net.index===pin.node).name);
+    assert.deepEqual(names,['Q','S','C','S','GND','P','GND','C_negato','GND','C_negato','VDD','C','C_negato','VDD']);
+    const ref=Physical.reference(board);
+    assert.deepEqual(Physical.check(Physical.proposed(ref),ref).errors,[]);
+  }
+  const {parameters}=S.applyPreset(p,'logic');
+  for(const mode of ['ideal','real']){
+    const settings={...parameters,bench:{...parameters.bench,mode}};
+    if(mode==='real'){
+      const doc=L.network(settings,'time');
+      assert.ok(doc.components.some(c=>c.id.startsWith('RW')&&c.value===.05));
+    }
+    const result=Q.analyze(settings,'time',{steps:48});
+    for(const [i,x] of [.0025,.0075,.0125,.0175].entries()){
+      const row=result.data.find(row=>row.x>=x);
+      assert.deepEqual([row.vin,row.vin2,row.carry,row.out].map(v=>Number(v>2.5)),[i>>1,i%2,...expected[i]]);
+    }
+    assert.equal(result.data.at(-1).x,.02);
+    assert.ok(result.data.at(-1).vin>4&&result.data.at(-1).vin2>4,'closing edge keeps the in-window plateau');
+    assert.equal(result.baselineNotice,null);
+    assert.match(S.truthCsv(settings,result.values.truth),/A,B,C_atteso,S_attesa,VA_V,VB_V,VC_V,VS_V/);
+    assert.deepEqual(L.parse(L.serialize(project(type,settings))).circuits[type],settings);
+  }
+});
+
 test('the precision rectifier agrees with the piecewise circuit equations even when CH2 is moved',()=>{
   const {parameters:p}=trial('precision-rectifier','v2'),result=Q.analyze(p,'time'),{positive,negative}=result.values;
   for(const row of [positive,negative])near(row.out,Math.abs(row.vin),.001);

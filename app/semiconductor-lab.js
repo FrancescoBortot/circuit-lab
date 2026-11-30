@@ -83,8 +83,8 @@
   const is=p=>TYPES.includes(typeof p==='string'?p:p?.type);
   const rectifier=p=>['half-wave','half-wave-rc'].includes(p.type);
   const logic=p=>Extra.isLogic(p.type)||['nmos-inverter','nmos-nor','nmos-nand','cmos-inverter'].includes(p.type);
-  const twoInputs=p=>Extra.isLogic(p.type)||['nmos-nor','nmos-nand'].includes(p.type);
-  const mos=p=>p.type==='mos-iv'||p.type==='mos-amplifier'||logic(p)||p.type==='common-source';
+  const twoInputs=p=>Extra.isLogic(p.type)||['nmos-nor','nmos-nand','half-adder'].includes(p.type);
+  const mos=p=>p.type==='mos-iv'||p.type==='mos-amplifier'||logic(p)||p.type==='common-source'||p.type==='half-adder';
   const nominalScopeLoad=10e6;
   const outputDcReference=10e9;
   const outputChannel=(channel,pin)=>channel.enabled&&['output',pin,'RL:a'].includes(channel.target);
@@ -165,6 +165,9 @@
     const errors={};
     for(const [key] of Extra.switches(p.type))if(typeof p[key]!=='boolean')errors[key]='Configurazione del componente non valida.';
     for(const [key,, ,min,max] of fields(p))if(!Number.isFinite(p[key])||p[key]<min||p[key]>max)errors[key]='Valore fuori dall’intervallo del modello.';
+    if(p.type==='half-adder'&&!p.adderLEDs)for(const key of ['RC','RS']){
+      if(!Number.isFinite(p[key])||p[key]<1||p[key]>1e9)errors[key]='Valore fuori dall’intervallo del modello.';
+    }
     if(p.type==='half-wave-rc'&&typeof p.externalLoad!=='boolean')errors.externalLoad='Carico esterno non valido.';
     if(p.type==='mos-iv'){
       if(typeof p.gateMeter!=='boolean')errors.gateMeter='Configurazione del voltmetro non valida.';
@@ -327,6 +330,7 @@
   }
 
   function inherit(p,seeds){
+    if(p.type==='half-adder')return;
     if(['precision-rectifier','bridge-rectifier'].includes(p.type)){
       const previous=seeds.find(q=>q&&['diode-iv','half-wave','half-wave-rc','precision-rectifier','bridge-rectifier'].includes(q.type));
       if(previous)for(const key of ['diodeIs','diodeN'])p[key]=previous[key];
@@ -508,8 +512,16 @@
   }
 
   const logicLevel=v=>v<1?'0':v>4?'1':'—';
-  function logicValues(p){
-    const doc=network(p),two=twoInputs(p),topology=Free.topology(doc),in2=doc.benchSetup?.sourceMap['V2:p']||'V2:p';
+  function logicValues(p,doc=network(p)){
+    if(p.type==='half-adder'){
+      const read=Extra.sampleReader(p,doc);
+      const truth=[0,1].flatMap(a=>[0,1].map(b=>{
+        const row=read(dc(doc,{V1:a*p.VDD,V2:b*p.VDD}));
+        return {a,b,expectedCarry:a*b,expectedSum:(a+b)%2,...row};
+      }));
+      return {truth};
+    }
+    const two=twoInputs(p),topology=Free.topology(doc),in2=doc.benchSetup?.sourceMap['V2:p']||'V2:p';
     const states=w=>['sine','square','triangle'].includes(w.kind)?[w.offset-w.vpp/2,w.offset+w.vpp/2]:[w.kind==='dc'?w.level:0];
     const extra=Extra.isLogic(p.type),levels=w=>extra?[0,p.VDD]:states(w);
     const classify=extra?v=>v<.2*p.VDD?'0':v>.8*p.VDD?'1':'—':logicLevel;
@@ -550,7 +562,7 @@
     if(analysis==='mosOutput'||analysis==='mosTransfer')return mosCurve(p,analysis,options);
     if(analysis==='time'){
       const doc=network(p),data=simulate(p,options,doc);
-      return {data,values:logic(p)?logicValues(p):Extra.is(p.type)?Extra.timeValues(p,data,doc):p.type==='mos-amplifier'?amplifierValues(p,data):timeValues(p,data)};
+      return {data,values:logic(p)||p.type==='half-adder'?logicValues(p,doc):Extra.is(p.type)?Extra.timeValues(p,data,doc):p.type==='mos-amplifier'?amplifierValues(p,data):timeValues(p,data)};
     }
     throw Error('Analisi non disponibile per questo circuito.');
   }
@@ -579,7 +591,7 @@
   function summary(p){
     if(p.type==='precision-rectifier')return [{label:'Modelli',value:'Due sezioni TL082 · operazionale semplificato e diodi Shockley'}];
     if(p.type==='bridge-rectifier')return [{label:'Modello',value:p.bridgeLED?'LED generico · Shockley · 27 °C':'Diodo al silicio · Shockley · 27 °C'}];
-    if(Extra.isLogic(p.type))return [{label:'Modello MOSFET',value:'Legge quadratica · body al source nel modello'}];
+    if(Extra.isLogic(p.type)||p.type==='half-adder')return [{label:'Modello MOSFET',value:'Legge quadratica · body al source nel modello'}];
     if(p.type==='diode-iv'||rectifier(p))return [{label:'Modello del diodo',value:'Shockley · 27 °C'}];
     return [{label:'Modello MOSFET',value:'Legge quadratica · 27 °C'}];
   }
@@ -611,6 +623,10 @@
   }
 
   function truthCsv(p,rows,measurements){
+    if(p.type==='half-adder'){
+      const cols=[['a','A'],['b','B'],['expectedCarry','C_atteso'],['expectedSum','S_attesa'],...Extra.columns[p.type]];
+      return '\uFEFF'+cols.map(([,label])=>label).join(',')+'\r\n'+rows.map(row=>cols.map(([key])=>row[key]).join(',')).join('\r\n');
+    }
     const two=twoInputs(p);
     const header=Extra.isLogic(p.type)?'A,B,VA_V,VB_V,Y,VY_V':(two?'IN1,IN2,VIN1_V,VIN2_V':'IN,VIN_V')+',OUT,VOUT_V';
     return '\uFEFF'+header+',ID_M1_A'+(measurements?',Y_misurata_V,VDD_delle_misure_V':'')+'\r\n'+rows.map((row,i)=>

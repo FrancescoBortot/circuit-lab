@@ -101,7 +101,11 @@
         value=this.doc.settings.analysis==='bode'?'AC '+fmt(Math.abs(weight),c.type==='V'?'V':'A')+' ∠'+fmt(phase,'°'):this.doc.settings.analysis==='op'?'DC '+fmt(this.dcBias?.[c.id]??M.dcValue(c),c.type==='V'?'V':'A'):this.doc.settings.analysis==='dc'?(c.id===(this.doc.settings.dcSource||this.doc.settings.acSource)?'DC '+fmt(this.doc.settings.dcStart??-5,c.type==='V'?'V':'A')+' … '+fmt(this.doc.settings.dcStop??5,c.type==='V'?'V':'A'):'DC '+fmt(M.dcValue(c),c.type==='V'?'V':'A')):c.wave.kind==='pwl'?'PWL · '+c.wave.points.length+' punti':['dc','step','pulse'].includes(c.wave.kind)?fmt(c.wave.level,c.type==='V'?'V':'A'):fmt(c.wave.vpp,c.type==='V'?'V':'A')+'pp';
       }
       if(c.type==='U'){shape='<path d="M-44-43V43L50 0ZM-52-25H-44M-52 25H-44M50 0H60"/><text x="-35" y="-19">−</text><text x="-35" y="31">+</text>';value=c.model==='ideal'?'Ideale':c.model==='physical'?fmt(M.physical(c).positive,'V')+' / '+fmt(M.physical(c).negative,'V'):'Banda · ±'+fmt(c.rail,'V');}
-      if(c.type==='D'){shape='<path d="M-44 0H-18M-18-20V20L18 0ZM18-20V20M18 0H44"/>';value='Is '+fmt(c.is,'A')+' · n '+c.n;}
+      if(c.type==='D'){
+        shape='<path d="M-44 0H-18M-18-20V20L18 0ZM18-20V20M18 0H44"/>';
+        if(c.deviceLabel?.startsWith('LED'))shape+='<path d="M0-17l12-13m-7 0h7v7M11-13l12-13m-7 0h7v7"/>';
+        value=c.deviceLabel||'Is '+fmt(c.is,'A')+' · n '+c.n;
+      }
       if(c.type==='Q'){shape='<path d="M-46 0H-12M-12-25V25M-12-16L20-34V-42M-12 16L20 34V42"/>'+ (c.polarity==='p'?'<path d="M10 23L0 23L5 32"/>':'<path d="M7 23L16 32L4 32"/>');value=(c.polarity==='p'?'PNP':'NPN')+' · β '+c.bf;}
       if(c.type==='M'){shape='<path d="M-46 0H-20M-20-24V24M-12-24V24M-12-18H24V-42M-12 18H24V42M-12 0H10"/>'+ (c.polarity==='p'?'<path d="M-3-5L-9 0L-3 5"/>':'<path d="M4-5L10 0L4 5"/>');value=(c.polarity==='p'?'PMOS':'NMOS')+' · Vt '+fmt(c.vto,'V');}
       if(c.type==='G')shape='<path d="M0-22V0m-16 0h32m-27 6h22m-17 6h12m-9 6h6"/>';
@@ -112,7 +116,7 @@
       }
       if(c.schematicPolarized)shape+='<path d="M-19-31V-21m-5-5h10"/>';
       if(this.doc.sheetSchematic){
-        if(c.type==='D')value='1N4148';
+        if(c.type==='D')value=c.deviceLabel||'1N4148';
         if(c.type==='M')value=c.polarity==='p'?'pMOS':'nMOS';
         if(c.type==='V'&&c.wave.kind==='dc'&&['VDD','VG'].includes(c.id)&&c.id!==this.doc.settings.dcSource)value=fmt(M.dcValue(c),'V');
       }

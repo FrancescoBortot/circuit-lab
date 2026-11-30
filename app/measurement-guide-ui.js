@@ -102,6 +102,11 @@
   button.setAttribute('aria-expanded','false');
   if(restore)(!button.hidden&&(!button.getClientRects||button.getClientRects().length)?button:$('.guided-view-tools [aria-pressed="true"]'))?.focus({preventScroll:!narrowViewport.matches});
  }
+ function available(){
+  return !window.circuitEditor.active&&
+   !(board.isActive()&&boardWorkbench.classList.contains('physical-mode'))&&
+   guide.forCircuit(lab.parameters()).length>0;
+ }
  function update(){
   const onBoard=board.isActive(),free=window.circuitEditor.active;
   const doc=lab.document(),params=lab.parameters(),key=doc.session?.id+':'+doc.experiment;
@@ -151,16 +156,22 @@
  function revealStep(initial=false){
   if(initial||narrowViewport.matches)panel.scrollIntoView({block:narrowViewport.matches?'start':'nearest'});
  }
- button.addEventListener('click',()=>{
-  if(active&&!panel.hidden){close(true);return;}
+ function open(){
+  if(!available())return;
   if(lab.snapshot()===null){window.circuitEditor.note('Correggi i valori prima di aprire la guida.',true);return;}
+  if(schematicStage.closest('.workbench').dataset.workbenchView==='plot')lab.setWorkspaceView('both');
   active=true;
   button.setAttribute('aria-expanded','true');
   update();
   if(!panel.hidden){
+   if(narrowViewport.matches)lab.showInspector(false);
    revealStep(true);
    choice.focus({preventScroll:true});
   }
+ }
+ button.addEventListener('click',()=>{
+  if(active&&!panel.hidden)close(true);
+  else open();
  });
  choice.addEventListener('change',()=>{currentId=choice.value;update();revealStep();});
  field('[data-next]').addEventListener('click',()=>{
@@ -206,5 +217,6 @@
  for(const selector of ['#schematic','#realSchematic','.bb-board-wrap'])observer.observe($(selector),{childList:true});
  observer.observe(boardWorkbench,{attributes:true,attributeFilter:['hidden','class']});
  observer.observe(document.body,{attributes:true,attributeFilter:['class']});
+ window.MeasurementGuideUI={available,open};
  update();
 })();

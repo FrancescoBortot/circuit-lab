@@ -28,9 +28,10 @@ test('all day-five and day-six presets produce a valid, renderable and equivalen
       assert.deepEqual(Board.verify(model),[]);
       const check=Layout.check(board,reference);
       assert.ok(check.correct&&check.equivalent,type+' '+id+' '+JSON.stringify(check.errors));
-      assert.match(Render.board(model),/1N4148|CD4007UB/);
-      assert.match(Render.schematic(model),/1N4148|CD4007UB/);
-      assert.match(EditorRender.objects(board,reference),/1N4148|CD4007UB/);
+      const deviceLabel=type==='bridge-rectifier'&&id==='leds'?/LED/:/1N4148|CD4007UB/;
+      assert.match(Render.board(model),deviceLabel);
+      assert.match(Render.schematic(model),deviceLabel);
+      assert.match(EditorRender.objects(board,reference),deviceLabel);
       assert.ok(Guide.mountingNotes(model).length>=2);
     }
   }

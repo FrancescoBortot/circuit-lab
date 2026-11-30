@@ -59,6 +59,13 @@
  function semiconductorSection(doc,guided,tbl,format,simulation){
   if(!guided||!L.semiconductor?.is(guided))return'';
   const S=L.semiconductor,rows=L.summary(guided).map(r=>[r.label,r.value]);
+  if(guided.type==='half-adder'){
+    let truth=simulation?.values?.truth;
+    if(!truth)try{truth=S.logicValues(guided).truth;}catch{}
+    return '<h2>Extra-lezioni · Sommatore binario</h2>'+tbl(['Grandezza del modello','Valore'],rows)+
+      (truth?'<h3>Tabella di verità DC</h3>'+tbl(['A','B','CS atteso','C simulato','S simulata','P','Q','C̅'],
+        truth.map(r=>[r.a,r.b,''+r.expectedCarry+r.expectedSum,...[r.carry,r.out,r.and,r.or,r.inverted].map(v=>format(v,'V'))])):'');
+  }
   const title=S.extra.is(guided.type)?'Esperienza guidata · appendice 1':'Esperienza guidata · giornate 5–6';
   try{
    if(simulation?.values&&['precision-rectifier','bridge-rectifier','common-source'].includes(guided.type)){

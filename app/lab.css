@@ -27,3 +27,9 @@
 #guidedTruthTable{order:7;padding:10px 16px 12px;border-top:1px solid var(--line);flex-shrink:0}
 #guidedTruthTable table{width:min(100%,420px)}
 #guidedTruthTable caption{text-align:left;font-weight:600;padding-bottom:6px}
+#halfAdderLesson{width:min(720px,calc(100% - 24px));font-size:14px;overflow:auto}
+#halfAdderLesson details{font-size:inherit;color:inherit}
+#halfAdderLesson summary{color:var(--ink)}
+#halfAdderLesson li+li{margin-top:5px}
+#halfAdderLesson th,#halfAdderLesson td{text-align:left}
+#openHalfAdderLesson{white-space:normal}

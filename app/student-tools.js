@@ -10,6 +10,7 @@
   'mos-amplifier':['Verifica l’inversione e la distorsione del segnale.','Ampiezza d’ingresso','Frequenza e polarizzazione','Confronta il rapporto Vpp e il guadagno a piccolo segnale.'],
   'cmos-nor':['Identifica la funzione della prima rete CMOS.','Livelli di A e B','Alimentazione a 5 V','Registra Y per ciascuna combinazione DC.'],
   'cmos-nand':['Identifica la funzione della seconda rete CMOS.','Livelli di A e B','Alimentazione a 5 V','Registra Y per ciascuna combinazione DC e confronta la NOR.'],
+  'half-adder':['Verifica la somma binaria a 1 bit.','Livelli di A e B','Resistenze e alimentazione a 5 V','Registra riporto C e somma S per tutti e quattro gli stati.'],
   'precision-rectifier':['Verifica il raddrizzamento di precisione.','Semionda osservata e nodo di misura','Frequenza, ampiezza e rapporti resistivi','Confronta OUT, V₂ e Vₒ′ con i valori di ciascuna semionda.'],
   'bridge-rectifier':['Individua il percorso della corrente nel ponte.','Tipo di diodo o frequenza','Ampiezza e resistenza di carico','Leggi A e B rispetto a GND e ricava Vᴮ − Vᴬ.'],
   'common-source':['Collega polarizzazione e guadagno.','Rᵢ, Rᴸ o presenza di C₃','Punto di lavoro, ampiezza e frequenza','Confronta guadagno e attenuazione nelle diverse prove.'],

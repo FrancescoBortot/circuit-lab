@@ -229,7 +229,7 @@
       if(w.kind==='pulse'){const period=w.period||0,n=period>0?Math.max(0,Math.floor((duration-w.delay)/period)):0;if(n>400)throw new Error('Riduci durata o aumenta il periodo: massimo 400 impulsi.');for(let i=0;i<=n;i++){const start=w.delay+i*period,rise=w.rise||0,fall=w.fall||0;add(start,!rise);if(rise)add(start+rise,false);add(start+rise+w.width,!fall);if(fall)add(start+rise+w.width+fall,false);}continue;}
       if(!['square','triangle'].includes(w.kind))continue;
       if(w.frequency*duration>400)throw new Error('Riduci durata o frequenza: massimo 400 periodi visibili.');
-      for(let n=-2;n<=Math.ceil(duration*w.frequency)+2;n++)for(const phase of w.kind==='square'?[0,w.duty/100]:[.25,.75]){const t=(n+phase-w.phase/360)/w.frequency;if(t>0&&t<duration)out.set(t,w.kind==='square'||out.get(t)===true);}
+      for(let n=-2;n<=Math.ceil(duration*w.frequency)+2;n++)for(const phase of w.kind==='square'?[0,w.duty/100]:[.25,.75]){const t=(n+phase-w.phase/360)/w.frequency;if(t>0&&t<=duration)out.set(t,w.kind==='square'||out.get(t)===true);}
     }return out;
   }
   function branchCurrents(s,x,t,side,derivative){
@@ -307,12 +307,12 @@
           h=Math.min(ceiling,dt*Math.min(3,Math.max(.2,.9*(ratio||1e-12)**(-1/3))));
           if(steps%32===0)check(time/duration);
         }
-        if(ev.has(target)){x=initial(s,target,x);record(target);}
+        if(target<duration&&ev.has(target)){x=initial(s,target,x);record(target);}
       }
     }else for(let i=1;i<grid.length;i++){
       const t=grid[i],dt=t-grid[i-1],next=advance(grid[i-1],dt,x,ev.has(t)?'left':'right');
       maxResidual=Math.max(maxResidual,next.residual);x=next.x;clipped=next.clipped;limits=next.limits;record(t,ev.has(t)?'left':'right',next.derivative);minStep=Math.min(minStep,dt);maxStep=Math.max(maxStep,dt);steps++;
-      if(ev.has(t)){x=initial(s,t,x);record(t);}
+      if(t<duration&&ev.has(t)){x=initial(s,t,x);record(t);}
       if(i%64===0)check(t/duration);
     }
     check(1);

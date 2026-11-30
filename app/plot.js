@@ -62,7 +62,7 @@
         this.divisionFields.append(field);
       }
       this.scopeControls.querySelector('[data-scale-auto]').addEventListener('click',()=>{
-        this.splitY=true;this.traceAxes.clear();this.verticalSteps={};
+        this.splitY=this.config.defaultSplitY!==false;this.traceAxes.clear();this.verticalSteps={};
         this.resetDivisionInputs();this.syncScope();this.fit();
       });
       this.splitButton.addEventListener('click',()=>{this.splitY=!this.splitY;this.resetDivisionInputs();this.syncScope();this.draw();this.onStateChange?.();});
@@ -250,7 +250,7 @@
       const old=this.config,sameScope=old?.scope&&config.scope&&old.scopeKey===config.scopeKey&&old.yUnit===config.yUnit&&old.logY===config.logY&&old.logX===config.logX;
       const oldData=config.scope?old?.data:this.data;
       const same=old&&(!config.scope||sameScope)&&old.logX===config.logX&&old.xUnit===config.xUnit&&oldData?.[0]?.x===config.data[0]?.x&&oldData?.at(-1)?.x===config.data.at(-1)?.x,ax=this.cursorA?.x,bx=this.cursorB?.x;
-      if(!sameScope&&config.scope){this.splitY=true;this.verticalSteps={};this.traceAxes.clear();this.resetDivisionInputs();}
+      if(!sameScope&&config.scope){this.splitY=config.defaultSplitY!==false;this.verticalSteps={};this.traceAxes.clear();this.resetDivisionInputs();}
       this.config=config;this.data=config.data;this.series=config.series.filter(s=>s.visible!==false);this.toDomain=config.logX?x=>Math.log10(x):x=>x;this.fromDomain=config.logX?x=>10**x:x=>x;
       this.domain=[this.toDomain(this.data[0].x),this.toDomain(this.data.at(-1).x)];if(this.domain[0]===this.domain[1]){const gap=config.logX?.1:Math.max(Math.abs(this.domain[0])*.05,1e-9);this.domain=[this.domain[0]-gap,this.domain[1]+gap];}if(!same)this.view=[...this.domain];
       this.cursorA=same?window.LabMeasurements.nearest(this.data,ax):this.data[Math.floor((this.data.length-1)*.15)];

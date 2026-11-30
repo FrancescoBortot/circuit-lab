@@ -238,7 +238,7 @@
   if(state.net){const n=model.nets.find(n=>n.id===state.net),wire=model.connections.find(c=>c.key===state.cable);host.innerHTML='<h3 style="color:'+n.color+'">'+esc(n.name)+'</h3>'+(wire?'<dl class="bb-endpoints"><dt>Da</dt><dd>'+esc(wire.a.label)+'</dd><dt>A</dt><dd>'+esc(wire.b.label)+'</dd></dl><button data-bb-command="whole-net">Mostra rete intera</button>':'<p class="bb-ref-list">'+n.refs.map(esc).join('<br>')+'</p>')+'<button data-bb-command="clear">Mostra tutto</button>';return;}
   host.innerHTML='<h3>Collegamenti</h3><p>Scegli un cavo o un componente.</p>'+(model.context.params?.type==='difference'?select('Ingressi','drive',model.context.params.drive,[['independent','CH1 e CH2 indipendenti'],['v1','V1 attivo · V2 a massa'],['v2','V2 attivo · V1 a massa'],['common','Modo comune'],['differential','Differenziale']])+'<button data-bb-command="apply-drive">Applica</button>':'');
  }
- function dcParameter(id){return id==='VDD'?(model.experiment==='mos-iv'?'drainBias':'VDD'):id==='VG'?'gateBias':'wave1.level';}
+ function dcParameter(id){return id==='VDD'?(model.experiment==='mos-iv'?'drainBias':'VDD'):id==='VG'?'gateBias':id==='V2'?'wave2.level':'wave1.level';}
  function editFields(id){
   const dc=model.dcSources?.find(c=>c.id===id);
   if(dc)return input(dc.label,dcParameter(id),dc.wave.level,'V');

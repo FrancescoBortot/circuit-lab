@@ -201,11 +201,20 @@
    else if(high<=low)errors.push(diag('reversed-power','Alimentazione del CD4007UB invertita o nulla','VDD al pin 14 deve essere maggiore di VSS al pin 7.',item,pins));
    else if(high-low>20)errors.push(diag('supply-limit','Limite di alimentazione del CD4007UB superato','VDD − VSS supera il massimo assoluto di 20 V.',item,pins));
    else if(high-low<3||high-low>18)suggestions.push(diag('supply-range','Alimentazione fuori dall’intervallo raccomandato','Per il CD4007UB il produttore raccomanda 3–18 V fra i pin 14 e 7.',item,pins));
+   // In the half adder, the first two inverters drive the gates at 10 and 3.
+   // Check the actual jumpers and both supply connections of each driver.
+   const drivenGates=new Set();
+   if(ref.experiment==='half-adder'&&high!==null&&low!==null){
+    const connected=(a,b)=>root(p.holes[a])===root(p.holes[b]);
+    if(connected(10,8)&&connected(10,13))drivenGates.add(10);
+    if(connected(3,12)&&connected(10,8)&&connected(10,13)&&connected(11,14)&&connected(9,7))drivenGates.add(3);
+   }
    for(const pin of [3,6,10]){
     const gate=p.holes[pin],node=root(gate),reachable=reach(node,new Set(),dcPaths);
     const direct=sources.filter(s=>root(s.hole)===node);
     const upstream=sources.filter(s=>reachable.has(root(s.hole)));
     if(!upstream.length){
+     if(drivenGates.has(pin))continue;
      errors.push(diag('floating-input','Gate del CD4007UB senza riferimento DC','Il pin '+pin+' richiede una sorgente o un percorso di polarizzazione in continua. Un condensatore in serie lascia il gate flottante.',item,[gate]));
      continue;
     }

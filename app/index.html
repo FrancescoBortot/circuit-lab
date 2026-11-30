@@ -78,6 +78,7 @@
       <div class="pane-toolbar guided-toolbar"><h2 id="schematicTitle" class="sr-only">Schema del circuito</h2>
         <div class="schematic-tools">
           <div class="guided-view-tools">
+            <button type="button" class="text-button" id="openHalfAdderLesson" aria-haspopup="dialog" aria-controls="halfAdderLesson" hidden>Scheda della lezione</button>
             <button type="button" class="text-button" id="guidedStudyLauncher" data-study-open="plan" aria-label="Assistente di laboratorio" aria-haspopup="dialog"><span>Assistente di laboratorio</span><span class="guided-tool-short">Assistente</span></button>
             <button type="button" class="text-button" id="openMeasureGuide" aria-label="Dove mettere i puntali" aria-controls="measurementGuide" aria-expanded="false"><span>Dove mettere i puntali</span><span class="guided-tool-short">Puntali</span></button>
           </div>
@@ -138,6 +139,66 @@
 </div>
 <input id="projectFile" type="file" accept=".json,application/json" hidden>
 <div class="toast" id="toast" role="status" hidden></div>
+<dialog id="halfAdderLesson" aria-labelledby="halfAdderLessonTitle">
+  <div class="dialog-heading">
+    <h2 id="halfAdderLessonTitle">Sommatore binario a 1 bit con CD4007UB</h2>
+    <button type="button" id="closeHalfAdderLesson" class="button" autofocus>Chiudi</button>
+  </div>
+  <p>Gli ingressi A e B rappresentano i bit con 0 V e +5 V. Il riporto C pesa 2 e la somma S pesa 1. Per esempio, 1 + 1 produce C = 1 e S = 0, cioè 10<sub>2</sub>.</p>
+  <p><strong>C = A · B</strong> &emsp; <strong>S = A ⊕ B = (A ∨ B) · C̅</strong></p>
+  <h3>Come funziona lo schema</h3>
+  <ol>
+    <li><strong>AND a diodi.</strong> RPU porta P verso +5 V. Se un ingresso è a massa, il suo diodo conduce e tiene P a circa 0,5 V. Con entrambi gli ingressi alti, P sale a +5 V.</li>
+    <li><strong>Due inverter CMOS.</strong> M1/M2 invertono P e producono C̅ sui pin 8 e 13. M5/M6 ricevono C̅ al pin 10 e producono il riporto C al pin 12.</li>
+    <li><strong>OR a diodi.</strong> RPD tiene Q a massa quando entrambi gli ingressi sono bassi. Con almeno un ingresso alto, D3 o D4 portano Q a circa 4,3–4,4 V.</li>
+    <li><strong>Selettore CMOS.</strong> Con un solo ingresso alto, M4 conduce e trasferisce Q a S. Con entrambi gli ingressi alti, M3 conduce e porta S a massa. Con A = B = 0, il pull-down mantiene S a 0 V.</li>
+  </ol>
+  <details>
+    <summary>Componenti e piedinatura DIP-14</summary>
+    <p>Un CD4007UB, quattro diodi 1N4148, tre resistenze da 47 kΩ (RPU, RPD e RSpd, utilizzabili da 22 a 100 kΩ), due da 2,2 kΩ per gli indicatori e due LED con tensione diretta indicativa di 1,8–2,1 V.</p>
+    <div class="student-table">
+      <table>
+        <thead><tr><th scope="col">Pin</th><th scope="col">Terminale</th><th scope="col">Collegamento</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">1</th><td>Source M4 (pMOS)</td><td>Q</td></tr>
+          <tr><th scope="row">2</th><td>Drain M4 (pMOS)</td><td>S, insieme al pin 4</td></tr>
+          <tr><th scope="row">3</th><td>Gate M3/M4</td><td>C, pin 12</td></tr>
+          <tr><th scope="row">4</th><td>Drain M3 (nMOS)</td><td>S, insieme al pin 2</td></tr>
+          <tr><th scope="row">5</th><td>Source M3 (nMOS)</td><td>GND</td></tr>
+          <tr><th scope="row">6</th><td>Gate M1/M2</td><td>P</td></tr>
+          <tr><th scope="row">7</th><td>Source M1 e body nMOS</td><td>GND</td></tr>
+          <tr><th scope="row">8</th><td>Drain M1 (nMOS)</td><td>C̅, insieme ai pin 13 e 10</td></tr>
+          <tr><th scope="row">9</th><td>Source M5 (nMOS)</td><td>GND</td></tr>
+          <tr><th scope="row">10</th><td>Gate M5/M6</td><td>C̅, insieme ai pin 8 e 13</td></tr>
+          <tr><th scope="row">11</th><td>Source M6 (pMOS)</td><td>+5 V</td></tr>
+          <tr><th scope="row">12</th><td>Drain M5/M6, uniti nel chip</td><td>C, collegato anche al pin 3</td></tr>
+          <tr><th scope="row">13</th><td>Drain M2 (pMOS)</td><td>C̅, insieme ai pin 8 e 10</td></tr>
+          <tr><th scope="row">14</th><td>Source M2 e body pMOS</td><td>+5 V</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Source e drain sono nominati secondo il collegamento in questo circuito. <a href="https://www.ti.com/lit/ds/symlink/cd4007ub.pdf" target="_blank" rel="noopener">Datasheet Texas Instruments</a></p>
+  </details>
+  <details>
+    <summary>Montaggio e controlli prima dell’accensione</summary>
+    <p>Ad alimentatore spento, inserisci il chip a cavallo del solco centrale. Visto dall’alto, con la tacca a sinistra, i pin 1–7 corrono in basso da sinistra a destra e i pin 8–14 in alto da destra a sinistra.</p>
+    <ol>
+      <li>Porta 14 e 11 a +5 V e 7, 5 e 9 a GND.</li>
+      <li>Unisci 8, 13 e 10 per C̅, 2 e 4 per S, 12 e 3 per C.</li>
+      <li>Collega RPU tra +5 V e P (pin 6) e RPD tra Q (pin 1) e GND. Porta gli anodi di D1 e D2 a P e i catodi (fasce) ad A e B. Porta gli anodi di D3 e D4 ad A e B e i catodi a Q.</li>
+      <li>Collega RSpd tra S e GND. Porta C e S ai rispettivi anodi dei LED attraverso le due resistenze da 2,2 kΩ. Collega entrambi i catodi dei LED a GND.</li>
+      <li>Collega ogni ingresso a GND o +5 V con il suo ponticello, o con una sorgente 0–5 V a massa comune.</li>
+    </ol>
+    <p>Controlla i pin 14 e 7, il verso dei diodi e dei LED e l’assenza di cortocircuiti. Parti con A e B a GND e verifica che entrambi i LED siano spenti. Usa <strong>Breadboard</strong> per individuare fori e ponticelli nel montaggio guidato.</p>
+  </details>
+  <details>
+    <summary>Verifica al banco</summary>
+    <p><strong>Prova statica.</strong> Metti il LED di C a sinistra e quello di S a destra. Prova 00, 01, 10 e 11 e leggi C e S con il multimetro in DC. La scheda indica meno di 0,2 V a livello basso, circa 4,2 V su C alto e 3,4–3,6 V su S alta con i LED. A LED scollegati indica circa 5,0 V su C e 4,4 V su S.</p>
+    <p><strong>Prova dinamica.</strong> Applica due quadre 0–5 V con duty cycle del 50%, a 50 Hz su A e 100 Hz su B. Sincronizza le uscite e collega entrambe le masse dell’oscilloscopio a GND. La prova in Circuit Lab parte da entrambi gli ingressi bassi e mostra in 20 ms la sequenza 00, 01, 10 e 11.</p>
+    <p><strong>Ricerca guasti.</strong> Misura P al pin 6, Q al pin 1, C̅ ai pin 8, 13 e 10, C al pin 12 e S ai pin 2 e 4. Nel grafico puoi mostrare P, Q e C̅ dalla legenda.</p>
+  </details>
+  <p class="field-hint">Le tensioni simulate dipendono dai parametri di diodi, LED e MOSFET. Il modello usa il body al source locale e trascura le capacità interne del chip. Misura i tempi di commutazione al banco.</p>
+</dialog>
 <dialog id="helpDialog">
   <div class="dialog-heading"><div><span class="inspector-eyebrow">COME FUNZIONA</span><h2>Il circuito si modifica qui.</h2></div><button id="closeHelp" class="icon-button" aria-label="Chiudi guida"><svg><use href="#i-close"/></svg></button></div>
   <ol class="help-steps"><li><strong>Scegli un’esperienza a sinistra.</strong><p>Le sei giornate raccolgono circuiti RC, operazionali, catena elettronica, diodi e MOSFET. In Esperienze extra trovi i circuiti dell’appendice 1. Scegli una voce in “Prove della scheda” per applicare subito la configurazione della prova.</p></li><li><strong>Clicca un componente nello schema o passa a “Breadboard”.</strong><p>Il pannello a destra mostra i valori da modificare. In vista Breadboard trovi “Costruzione guidata”, “Controllo al banco” e “Riproduci e verifica”. Con “Dove mettere i puntali” vedi i punti di misura e annoti le letture nel quaderno.</p></li><li><strong>Imposta l’ingresso in “Segnali”.</strong><p>Ampiezze in Vpp per le forme periodiche; offset, frequenza, fase e impulsi sono indipendenti. Nel differenziale puoi usare due segnali diversi o gli stessi ingressi delle misure A₁, A₂ e di modo comune.</p></li><li><strong>Scegli cosa studiare in “Analisi” e confronta le misure.</strong><p>Transitorio, Bode, VTC, Linearità in carica o caratteristiche I–V secondo il circuito. Accanto al grafico usa “Importa e confronta misure” per sovrapporre un CSV sperimentale al modello attuale e calcolare i residui.</p></li></ol>

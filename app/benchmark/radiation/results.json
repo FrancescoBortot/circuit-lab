@@ -3,7 +3,7 @@
   "version": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n******",
   "hashes": {
     "measurements.js": "3ad51f8da4e181459e87e3fcf6c77bb6d713c046f757a258d3fba6db4505abaf",
-    "free-model.js": "4f942d9b0c7beb64031fc8408985705d471b99e77ffc7c700fb473c9b86e61ea",
+    "free-model.js": "dfdae55bb2e5b8d7b2f54f87589a8ca2884f5b3723c91f6f795f0c115f3e10b5",
     "radiation-model.js": "8ddbe6ea310ea1ba10e58137a15c27a7fc8887e688e7a4f156f25389baf5f63c",
     "lab-model.js": "82468f1aed3d1653af2d5c230fb2e22efe4caacb20229e56437699f5e9f9dabb",
     "bench-model.js": "60d1b624c2028b623a21c566fae6043b5a2bdd813e1e2fb1dcdb4eb211d78814",

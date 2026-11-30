@@ -26,6 +26,8 @@
   keys:['VDD'],formula:'Y è la negazione di A '+operation+' B. Le reti pMOS e nMOS sono complementari.',
   metrics:p=>[row('Livello alto ideale',p.VDD,'V'),row('Livello basso ideale',0,'V')]
  };
+ specs['half-adder']={keys:['VDD'],formula:'C = A · B e S = A ⊕ B. Il numero binario CS vale 2C + S.',
+  metrics:p=>[row('Livello alto ideale in ingresso',p.VDD,'V'),row('Livello basso ideale in ingresso',0,'V')]};
  specs['precision-rectifier']={keys:['R1a','R1b','R1c','R1d','R2'],formula:'Per V₁ > 0, V₂ ≈ −V₁·R₁b/R₁a. Per V₁ < 0, V₂ ≈ 0. OUT = −R₁d·(V₁/R₁c + V₂/R₂).',
   metrics:p=>[row('Pendenza OUT/V₁ · V₁ positivo',p.R1d*(p.R1b/(p.R1a*p.R2)-1/p.R1c),'V/V'),row('Pendenza OUT/V₁ · V₁ negativo',-p.R1d/p.R1c,'V/V')]};
  specs['bridge-rectifier']={keys:['R1'],formula:'Vᴮ − Vᴬ ≈ −max(0, |Vg| − 2·Vf). Corrente da A a B: (Vᴬ − Vᴮ)/R.',

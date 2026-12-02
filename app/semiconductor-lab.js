@@ -94,7 +94,8 @@
   const analysisOptions=p=>{
     if(p.type==='diode-iv')return [['diodeIV','Caratteristica I–V']];
     if(p.type==='mos-iv')return [['mosOutput','Curva Iᴅ–Vᴅₛ'],['mosTransfer','Curva Iᴅ–Vɢₛ']];
-    if(['common-source','mos-amplifier'].includes(p.type))return [['time','Tempo · Transitorio'],['bode','Frequenza · Bode'],['vtc','Ampiezza · VTC']];
+    if(['common-source','mos-amplifier'].includes(p.type))return [['time','Tempo · Transitorio'],['bode','Frequenza · Bode'],
+      ...(p.type==='common-source'?[['xy','VTC · V_in → V_out'],['vtc','Scansione Vpp']]:[['vtc','Ampiezza · VTC']])];
     return [['time','Tempo · Transitorio']];
   };
 
@@ -559,6 +560,12 @@
   function analyze(p,analysis,options={}){
     if(analysis==='diodeIV')return diodeCurve(p,options);
     if(analysis==='mosOutput'||analysis==='mosTransfer')return mosCurve(p,analysis,options);
+    if(analysis==='xy'&&p.type==='common-source'){
+      const {data,values}=analyze(p,'time',options);
+      const wave=p.wave1,end=data.at(-1).x;
+      const start=['sine','square','triangle'].includes(wave.kind)?end-1/wave.frequency:0;
+      return {data:data.filter(row=>row.x>=start).map(row=>({x:row.vin,out:row.out,time:row.x})),values};
+    }
     if(analysis==='time'){
       const doc=network(p),data=simulate(p,options,doc);
       return {data,values:logic(p)||p.type==='half-adder'?logicValues(p,doc):Extra.is(p.type)?Extra.timeValues(p,data,doc):p.type==='mos-amplifier'?amplifierValues(p,data):timeValues(p,data)};
@@ -610,6 +617,7 @@
   })[analysis];
 
   function columns(p,analysis){
+    if(analysis==='xy')return [['time','tempo_s'],['x','Vin_V'],['out','Vout_V']];
     if(Extra.is(p.type))return [['x','tempo_s'],...(Extra.columns[p.type]||[['vin','VA_V'],['vin2','VB_V'],['out','VY_V'],['current','ID_M1_A']]),...(Bench.real(p)?[['ch1','CH1_V'],['ch2','CH2_V'],...(p.type==='bridge-rectifier'&&p.bench.channels.every(ch=>ch.enabled)?[['math','CH2_meno_CH1_V']]:[])]:[])];
     if(analysis==='mosOutput'||analysis==='mosTransfer')return [['x',analysis==='mosOutput'?'VDS_V':'VGS_V'],['out','ID_A'],['source','V_generatore_V']];
     return analysis==='diodeIV'?[['x','VD_V'],['out','ID_A'],['source','V_generatore_V'],['linear','ID_fit_A'],['residual','residuo_A']]

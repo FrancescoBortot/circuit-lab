@@ -239,6 +239,19 @@ test('A4 sweeps sine amplitude at fixed frequency and preserves VTC settings in 
   assert.deepEqual(L.parse(L.serialize(project(type,customized,'vtc'))).circuits[type],customized);
 });
 
+test('A4 voltage transfer plots input and output sampled at the same time',()=>{
+  const type='common-source',p=trial(type,'gain').parameters;
+  const time=Q.analyze(p,'time').data,xy=Q.analyze(p,'xy').data;
+  const start=time.at(-1).x-1/p.wave1.frequency;
+  assert.deepEqual(xy,time.filter(row=>row.x>=start).map(row=>({x:row.vin,out:row.out,time:row.x})));
+  assert.ok(xy.some((row,i)=>i>0&&row.x>xy[i-1].x),'the rising branch is retained');
+  assert.ok(xy.some((row,i)=>i>0&&row.x<xy[i-1].x),'the falling branch is retained');
+  const high=xy.reduce((a,b)=>a.x>b.x?a:b),low=xy.reduce((a,b)=>a.x<b.x?a:b);
+  near((high.out-low.out)/(high.x-low.x),-12.4,.15);
+  assert.match(L.csv(p,'xy',xy),/tempo_s,Vin_V,Vout_V/);
+  assert.equal(L.parse(L.serialize(project(type,p,'xy'))).analysis,'xy');
+});
+
 test('A2 keeps independent channel mappings into one original CSV and compares the selected node',()=>{
   const D=require('../comparison-data'),C=require('../study-context');
   const type='precision-rectifier',p={...L.defaults(type),bench:undefined},doc=project(type,p);

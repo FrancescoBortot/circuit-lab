@@ -33,3 +33,4 @@
 #halfAdderLesson li+li{margin-top:5px}
 #halfAdderLesson th,#halfAdderLesson td{text-align:left}
 #openHalfAdderLesson{white-space:normal}
+.analysis-tabs:has([data-analysis="xy"]){gap:clamp(5px,1vw,18px);min-width:0}

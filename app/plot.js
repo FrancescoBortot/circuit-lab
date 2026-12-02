@@ -101,11 +101,11 @@
         event.stopImmediatePropagation();
       },{passive:false});
       this.zoomInteraction=window.CanvasInteraction.installZoom(svg,{active:()=>this.interactionActive,accept:e=>this.point(e).inside,begin:()=>{activate(false);activate(true);},touching:()=>this.pointers.size>0,zoom:(factor,e)=>{const q=this.point(e);if(q.inside)this.zoom(factor,q.domain);}});
-      svg.addEventListener('pointerdown',e=>{if(!this.interactionActive||e.ctrlKey||e.metaKey||e.altKey)return;if(e.button!==0)return;const q=this.point(e);if(!q.inside)return;svg.setPointerCapture(e.pointerId);this.pointers.set(e.pointerId,q.x);if(this.pointers.size===2){this.pinch=Math.abs([...this.pointers.values()][0]-[...this.pointers.values()][1]);this.drag=null;}else{this.drag={x:q.x,start:this.view[0],end:this.view[1],moved:false};this.inspectDomain(q.domain);}});
+      svg.addEventListener('pointerdown',e=>{if(!this.interactionActive||e.ctrlKey||e.metaKey||e.altKey)return;if(e.button!==0)return;const q=this.point(e);if(!q.inside)return;svg.setPointerCapture(e.pointerId);this.pointers.set(e.pointerId,q.x);if(this.pointers.size===2){this.pinch=Math.abs([...this.pointers.values()][0]-[...this.pointers.values()][1]);this.drag=null;}else{this.drag={x:q.x,start:this.view[0],end:this.view[1],moved:false};this.inspectPoint(q);}});
       svg.addEventListener('pointermove',e=>{if(!this.interactionActive||!this.geometry)return;const q=this.point(e);if(this.pointers.has(e.pointerId))this.pointers.set(e.pointerId,q.x);
         if(this.pointers.size===2&&this.pinch){const[a,b]=[...this.pointers.values()],distance=Math.abs(a-b);if(distance>5)this.zoom(distance/this.pinch,(this.view[0]+this.view[1])/2);this.pinch=distance;}
         else if(this.drag){const dx=q.x-this.drag.x;if(Math.abs(dx)>4)this.drag.moved=true;if(this.drag.moved){const span=this.drag.end-this.drag.start;this.panTo(this.drag.start-dx/this.geometry.pw*span,span,false);}}
-        else if(!this.dual&&!this.playbackActive&&!this.lockHover&&e.pointerType==='mouse'&&q.inside)this.inspectDomain(q.domain);
+        else if(!this.dual&&!this.playbackActive&&!this.lockHover&&e.pointerType==='mouse'&&q.inside)this.inspectPoint(q);
       });
       for(const type of['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(type,e=>{const moved=this.drag?.moved;this.pointers.delete(e.pointerId);this.drag=null;this.pinch=null;if(moved)this.onStateChange?.();});
       svg.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||!this.interactionActive)return;if(!this.data.length)return;const step=(this.view[1]-this.view[0])/(e.shiftKey?10:100),d=this.toDomain(this.cursor.x);
@@ -118,11 +118,12 @@
     destroy(){this.zoomInteraction.destroy();this.activateInteraction(false);document.removeEventListener('pointerdown',this.activationPointer,true);window.removeEventListener('blur',this.activationBlur);this.svg.removeEventListener('focusout',this.activationFocus);this.resizeObserver.disconnect();cancelAnimationFrame(this.frame);this.controls.remove();this.scopeControls.remove();}
     hasActiveReference(config=this.config){
       const ref=this.referenceTrace;
-      return Boolean(ref?.points.length&&config&&ref.scopeKey===config.scopeKey&&
+      return Boolean(ref?.points.length&&config&&!config.parametric&&ref.scopeKey===config.scopeKey&&
         ref.xUnit===config.xUnit&&ref.yUnit===config.yUnit&&
         ref.logX===Boolean(config.logX)&&ref.logY===Boolean(config.logY));
     }
     toggleReference(){
+      if(this.config?.parametric)return false;
       if(this.hasActiveReference())this.referenceTrace=null;
       else if(this.data.length&&this.series.length){
         const target=this.series.find(s=>s.key==='out')||this.series[0];
@@ -141,7 +142,7 @@
       if(!b||a.x===xValue||b.x===a.x)return a.y;
       return a.y+(b.y-a.y)*(xValue-a.x)/(b.x-a.x);
     }
-    syncControls(){if(!this.controls)return;for(const b of this.controls.querySelectorAll('[data-cursor]')){const key=b.dataset.cursor;b.hidden=key!=='toggle'&&!this.dual;b.setAttribute('aria-pressed',String(key==='toggle'?this.dual:key===this.activeCursor));}const refBtn=this.controls.querySelector('[data-ref-trace]');if(refBtn){const active=this.hasActiveReference();refBtn.disabled=!this.data.length;refBtn.setAttribute('aria-pressed',String(active));refBtn.textContent=active?'Rimuovi REF':'Fissa REF';}this.controls.querySelector('span').textContent=this.dual?'Scegli A o B, poi clicca il grafico':'Passa sul grafico per leggere';}
+    syncControls(){if(!this.controls)return;for(const b of this.controls.querySelectorAll('[data-cursor]')){const key=b.dataset.cursor;b.hidden=key!=='toggle'&&!this.dual;b.setAttribute('aria-pressed',String(key==='toggle'?this.dual:key===this.activeCursor));}const refBtn=this.controls.querySelector('[data-ref-trace]');if(refBtn){const active=this.hasActiveReference();refBtn.hidden=Boolean(this.config?.parametric);refBtn.disabled=!this.data.length;refBtn.setAttribute('aria-pressed',String(active));refBtn.textContent=active?'Rimuovi REF':'Fissa REF';}this.controls.querySelector('span').textContent=this.dual?'Scegli A o B, poi clicca il grafico':'Passa sul grafico per leggere';}
     axisFor(series){
       const traces=this.config.series,right=traces.find(trace=>trace.key==='out')||traces[1];
       return this.traceAxes.get(this.config.yUnit+':'+series.key)??(series.key===right?.key?'B':'A');
@@ -252,6 +253,7 @@
       const same=old&&(!config.scope||sameScope)&&old.logX===config.logX&&old.xUnit===config.xUnit&&oldData?.[0]?.x===config.data[0]?.x&&oldData?.at(-1)?.x===config.data.at(-1)?.x,ax=this.cursorA?.x,bx=this.cursorB?.x;
       if(!sameScope&&config.scope){this.splitY=config.defaultSplitY!==false;this.verticalSteps={};this.traceAxes.clear();this.resetDivisionInputs();}
       this.config=config;this.data=config.data;this.series=config.series.filter(s=>s.visible!==false);this.toDomain=config.logX?x=>Math.log10(x):x=>x;this.fromDomain=config.logX?x=>10**x:x=>x;
+      this.trajectory=config.parametric?this.data.slice().sort((a,b)=>a.time-b.time):null;
       this.domain=[this.toDomain(this.data[0].x),this.toDomain(this.data.at(-1).x)];if(this.domain[0]===this.domain[1]){const gap=config.logX?.1:Math.max(Math.abs(this.domain[0])*.05,1e-9);this.domain=[this.domain[0]-gap,this.domain[1]+gap];}if(!same)this.view=[...this.domain];
       this.cursorA=same?window.LabMeasurements.nearest(this.data,ax):this.data[Math.floor((this.data.length-1)*.15)];
       this.cursorB=same?window.LabMeasurements.nearest(this.data,bx):this.data[Math.floor((this.data.length-1)*.65)];
@@ -289,8 +291,17 @@
     }
     zoom(factor,anchor=(this.view[0]+this.view[1])/2){const old=this.view[1]-this.view[0],total=this.domain[1]-this.domain[0],span=clamp(old/factor,total/1000,Math.max(total,old)),fraction=(anchor-this.view[0])/old;this.panTo(anchor-span*fraction,span);}
     point(e){const b=this.svg.getBoundingClientRect(),g=this.geometry;if(!g)return{inside:false};const x=(e.clientX-b.left)*g.w/b.width,y=(e.clientY-b.top)*g.h/b.height;return{x,y,domain:this.view[0]+(x-g.left)/g.pw*(this.view[1]-this.view[0]),inside:x>=g.left&&x<=g.w-g.right&&y>=g.top&&y<=g.h-g.bottom};}
-    inspectDomain(d,reveal=false){d=clamp(d,...this.domain);const value=this.fromDomain(d);let lo=0,hi=this.data.length;while(lo<hi){const m=(lo+hi)>>1;if(this.data[m].x<=value)lo=m+1;else hi=m;}
-      let i=Math.max(0,lo-1);if(lo<this.data.length&&Math.abs(this.data[lo].x-value)<Math.abs(this.data[i].x-value))i=lo;this.cursor=this.data[i];if(this.dual&&this.activeCursor==='b')this.cursorB=this.cursor;else this.cursorA=this.cursor;
+    inspectPoint(point){
+      const {x,traceY}=this.geometry,y=traceY.get('out');
+      if(!this.trajectory||!y){this.inspectDomain(point.domain);return;}
+      let closest=null,distance=Infinity;
+      for(const row of this.data){
+        const square=(x(row.x)-point.x)**2+(y(row.out)-point.y)**2;
+        if(square<distance){closest=row;distance=square;}
+      }
+      this.inspectDomain(point.domain,false,closest);
+    }
+    inspectDomain(d,reveal=false,sample=null){d=clamp(d,...this.domain);this.cursor=sample??window.LabMeasurements.nearest(this.data,this.fromDomain(d));if(this.dual&&this.activeCursor==='b')this.cursorB=this.cursor;else this.cursorA=this.cursor;
       if(reveal&&(d<this.view[0]||d>this.view[1])){const span=this.view[1]-this.view[0],start=clamp(d-span/2,this.domain[0],this.domain[1]-span);this.view=[start,start+span];this.draw();}else this.drawCursor();
       this.onStateChange?.();
     }
@@ -397,7 +408,7 @@
         }
         if(refPath)html+=`<path class="plot-ref-trace" d="${refPath}" stroke="${activeRef.color}" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>`;
       }
-      for(const s of this.series){const y=traceY.get(s.key);const samples=s.sparse?this.data.filter(row=>Object.hasOwn(row,s.key)):this.data;let path='',started=false;for(let i=0;i<samples.length;i++){const d=samples[i];if(!validY(d[s.key])){started=false;continue;}const domain=this.toDomain(d.x);if(domain<this.view[0]&&i+1<samples.length&&this.toDomain(samples[i+1].x)<this.view[0])continue;if(domain>this.view[1]&&i>0&&this.toDomain(samples[i-1].x)>this.view[1])continue;path+=(started?'L':'M')+x(d.x).toFixed(2)+','+y(d[s.key]).toFixed(2);started=true;}
+      for(const s of this.series){const y=traceY.get(s.key),ordered=this.trajectory||this.data,samples=s.sparse?ordered.filter(row=>Object.hasOwn(row,s.key)):ordered;let path='',started=false;for(let i=0;i<samples.length;i++){const d=samples[i];if(!validY(d[s.key])){started=false;continue;}const domain=this.toDomain(d.x);if(!this.trajectory&&domain<this.view[0]&&i+1<samples.length&&this.toDomain(samples[i+1].x)<this.view[0])continue;if(!this.trajectory&&domain>this.view[1]&&i>0&&this.toDomain(samples[i-1].x)>this.view[1])continue;path+=(started?'L':'M')+x(d.x).toFixed(2)+','+y(d[s.key]).toFixed(2);started=true;}
         if(s.line!==false)html+=`<path d="${path}" stroke="${s.color}" stroke-width="${s.key==='out'?2.4:1.7}" fill="none" stroke-linejoin="round" stroke-linecap="round"${s.dash?' stroke-dasharray="'+s.dash+'"':''}${this.config.namedMeasurementPoints?' data-measure-curve="'+s.key+'"':''}/>`;
         if(s.points===true||s.sigmaKey)for(const d of visible){if(!validY(d[s.key]))continue;const px=x(d.x),py=y(d[s.key]),sigma=d[s.sigmaKey];if(s.sigmaKey&&Number.isFinite(sigma)&&sigma>0&&validY(d[s.key]-sigma)){const a=y(d[s.key]-sigma),b=y(d[s.key]+sigma);html+=`<path d="M${px},${a}V${b}M${px-3},${a}h6M${px-3},${b}h6" stroke="${s.color}" stroke-width="1" fill="none"/>`;}if(s.points===true)html+=`<circle cx="${px}" cy="${py}" r="2.6" fill="${s.color}" stroke="white" stroke-width=".7"/>`;}
       }

@@ -318,6 +318,18 @@
     }
     Files.checkRCStudy(d.rcStudy);Files.checkACStudy(d.acStudy);Files.checkOpampStudy(d.opampStudy);Files.checkMetrologyStudy(d.metrologyStudy);Files.checkParameterStudy(d.parameterStudy);
     Trials.validate(d,CATALOG);
+    const source=d.circuits['common-source'];
+    if(source?.sweepPoints===undefined&&source?.sweepMax===base.sweepMax){
+      // The old A4 inherited an unused 10 Vpp range from the op-amp defaults.
+      const trial=d.guidedTrials?.['common-source'];
+      const context={...d,experiment:'common-source',analysis:trial?.preset==='bode'?'bode':'time'};
+      const matches=trial?.baseline===Trials.fingerprint(context,CATALOG);
+      Object.assign(source,Semiconductor.extra.sourceSweep);
+      if(matches){
+        if(trial.preset==='bias'&&source.wave1.kind==='dc'&&source.wave1.frequency===50)source.wave1.frequency=10000;
+        trial.baseline=Trials.fingerprint(context,CATALOG);
+      }
+    }
     Semiconductor.extra.validateStudy(d.extraStudy);
     const normalized={...(d.extraStudy===undefined?{}:{extraStudy:d.extraStudy}),...(d.notebookStudy===undefined?{}:{notebookStudy:d.notebookStudy}),...(d.comparisonStudy===undefined?{}:{comparisonStudy:d.comparisonStudy}),...(d.assemblyStudy===undefined?{}:{assemblyStudy:d.assemblyStudy}),...(d.session===undefined?{}:{session:d.session}),...(d.guidedTrials===undefined?{}:{guidedTrials:d.guidedTrials}),experiment:d.experiment,analysis:d.analysis,circuits:d.circuits,layouts,name:typeof d.name==='string'?d.name.slice(0,80):'Il mio laboratorio',...(d.rcStudy===undefined?{}:{rcStudy:d.rcStudy}),...(d.acStudy===undefined?{}:{acStudy:d.acStudy}),...(d.opampStudy===undefined?{}:{opampStudy:d.opampStudy}),...(d.metrologyStudy===undefined?{}:{metrologyStudy:d.metrologyStudy}),...(d.parameterStudy===undefined?{}:{parameterStudy:d.parameterStudy})};Files.readJSON(serialize(normalized));return normalized;
   }

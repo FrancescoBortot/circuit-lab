@@ -177,6 +177,7 @@
       if(project.analysis==='vtc'){
         html+=`<div class="guided-analysis-settings"><h3>Sinusoide della prova</h3>${field('sweepMax','Ampiezza massima in ingresso','voltage','La scansione parte da 0 Vpp.')}${field('wave1.frequency','Frequenza fissa','freq')}${field('wave1.offset','Offset','V')}</div><details class="details-settings" data-analysis-precision${precisionOpen?' open':''}><summary>Risoluzione e calcolo</summary>${field('sweepPoints','Ampiezze da provare','punti','Da 11 a 101. Per ogni ampiezza si calcola la risposta a regime.')}<p class="field-hint">Il regime è verificato confrontando due periodi; Vpp,OUT è misurata sull’ultimo. Puoi annullare il calcolo dal pulsante sopra il grafico.</p></details>`;
         reading='L’asse orizzontale mostra l’ampiezza in ingresso (Vpp), quello verticale l’ampiezza di uscita (Vpp). La linea tratteggiata è la previsione lineare. '+(S.is(p)?'Osserva dove il rapporto OUT/IN si discosta dal guadagno a piccolo segnale.':'Per osservare la saturazione scegli un operazionale con limiti in Componenti.');
+        if(p.type==='common-source')reading+=' Confronta le curve con e senza bypass C₃ mantenendo la stessa frequenza e lo stesso carico.';
       }
       html+=`<details class="details-settings guided-analysis-reading" data-analysis-reading${readingOpen?' open':''}><summary>Come leggere il grafico</summary><p>${reading}</p></details><p class="guided-analysis-auto">Le modifiche avviano il calcolo del grafico in basso.</p>`;
     }

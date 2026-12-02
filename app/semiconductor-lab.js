@@ -94,8 +94,7 @@
   const analysisOptions=p=>{
     if(p.type==='diode-iv')return [['diodeIV','Caratteristica I–V']];
     if(p.type==='mos-iv')return [['mosOutput','Curva Iᴅ–Vᴅₛ'],['mosTransfer','Curva Iᴅ–Vɢₛ']];
-    if(p.type==='common-source')return [['time','Tempo · Transitorio'],['bode','Frequenza · Bode']];
-    if(p.type==='mos-amplifier')return [['time','Tempo · Transitorio'],['bode','Frequenza · Bode'],['vtc','Ampiezza · VTC']];
+    if(['common-source','mos-amplifier'].includes(p.type))return [['time','Tempo · Transitorio'],['bode','Frequenza · Bode'],['vtc','Ampiezza · VTC']];
     return [['time','Tempo · Transitorio']];
   };
 

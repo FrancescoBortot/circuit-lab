@@ -213,6 +213,32 @@ test('Common Source Q, midband gain and resistance trials agree with independent
   near(Q.analyze(without,'time',{refinement:2}).values.ppGain,gain,.01);
 });
 
+test('A4 sweeps sine amplitude at fixed frequency and preserves VTC settings in the project',()=>{
+  const type='common-source',p=trial(type,'gain').parameters;
+  assert.ok(L.analyses(p).some(([key])=>key==='vtc'));
+  const legacy=project(type,{...p,sweepMax:10});
+  delete legacy.circuits[type].sweepPoints;
+  Trials.select(legacy,'gain',L.CATALOG);
+  const restored=L.parse(L.serialize(legacy));
+  assert.deepEqual(restored.circuits[type],p);
+  assert.equal(Trials.current(restored,L.CATALOG).modified,false);
+
+  const result=Q.analyze(p,'vtc');
+  const {data,values}=result;
+  assert.equal(data.length,11);
+  assert.equal(data[0].x,0);
+  near(data[0].out,0,1e-8);
+  assert.equal(data.at(-1).x,.5);
+  assert.ok(data.every(row=>row.steady&&Number.isFinite(row.out)));
+  near(data[1].out,.61954,.003);
+  near(data.at(-1).out,6.108,.04);
+  near(values.fitGain,12.4,.15);
+  assert.ok(data.at(-1).out<data.at(-1).linear);
+  assert.match(L.csv(p,'vtc',data),/Vin_Vpp,Vout_Vpp,Vout_lineare_Vpp/);
+  const customized={...p,sweepMax:.35,sweepPoints:21};
+  assert.deepEqual(L.parse(L.serialize(project(type,customized,'vtc'))).circuits[type],customized);
+});
+
 test('A2 keeps independent channel mappings into one original CSV and compares the selected node',()=>{
   const D=require('../comparison-data'),C=require('../study-context');
   const type='precision-rectifier',p={...L.defaults(type),bench:undefined},doc=project(type,p);

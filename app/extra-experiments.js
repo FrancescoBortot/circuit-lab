@@ -17,6 +17,7 @@
   const is=type=>CATALOG.some(entry=>entry.type===type);
   const wave=(kind,vpp,frequency,offset=0,level=0)=>({kind,vpp,frequency,offset,level,phase:0,duty:50});
   const dc=(level=0)=>wave('dc',0,50,0,level);
+  const sourceSweep={sweepMax:.5,sweepPoints:11};
   const logicPresets=[['00','A = 0 · B = 0'],['01','A = 0 · B = 1'],['10','A = 1 · B = 0'],['11','A = 1 · B = 1'],['logic','Tutte le combinazioni nel tempo']];
   const PRESETS={
     'cmos-nor':logicPresets,'cmos-nand':logicPresets,
@@ -73,7 +74,7 @@
     if(p.type==='precision-rectifier')return Object.assign(p,{R1a:22e3,R1b:22e3,R1c:22e3,R1d:22e3,R2:11e3,wave1:wave('sine',10,1000),bench:probes()});
     if(p.type==='bridge-rectifier')return Object.assign(p,{R1:2200,bridgeLED:false,ledIs:1.5e-20,ledN:2,wave1:wave('sine',10,5),bench:probes()});
     return Object.assign(p,{VDD:15,RD:8200,RS:1500,R1:220e3,R2:680e3,Ri:68e3,RL:6800,C0:100e-9,C1:100e-9,C2:100e-9,C3:100e-6,
-      inputResistor:false,externalLoad:false,bypass:true,wave1:wave('sine',.15,10000),bench:probes(),fmin:1});
+      inputResistor:false,externalLoad:false,bypass:true,wave1:wave('sine',.15,10000),bench:probes(),fmin:1,...sourceSweep});
   }
 
   function normalizeTime(p){
@@ -130,7 +131,7 @@
       p.wave1=wave('sine',p.wave1.vpp||10,key==='diodes-fast'?10:5);
       p.bridgeLED=key==='leds';
     }else{
-      p.wave1=key==='bias'?dc():wave('sine',.15,10000);
+      p.wave1=key==='bias'?wave('dc',0,10000):wave('sine',.15,10000);
       p.inputResistor=key==='rin';
       p.externalLoad=key==='rout';
       p.bypass=key!=='unbypassed';
@@ -434,6 +435,7 @@
     return [show('Vᴅᴅ al punto di lavoro',values.vdd,'V'),show('Vɢ al punto di lavoro',values.vg,'V'),show('Vᴅ al punto di lavoro',values.vd,'V'),show('Vₛ al punto di lavoro',values.vs,'V'),
       show('Vɢₛ al punto di lavoro',values.vgs,'V'),show('Vᴅₛ al punto di lavoro',values.vds,'V'),show('Iᴅ al punto di lavoro',values.id,'A'),
       {label:'Regione al punto di lavoro',value:values.region},show('Rᵢₙ dal partitore',values.rin,'Ω'),show('Rₒᵤₜ stimata a metà banda',values.rout,'Ω'),
+      ...(values.fitGain===undefined?[]:[show('Pendenza VTC · fino a 0,2 Vpp',values.fitGain,'V/V')]),
       ...(values.ppGain===undefined?[]:[show('Guadagno in modulo · Vpp OUT / IN',values.ppGain,'V/V')]),...(values.rinMeasured===undefined?[]:[show('Rᵢₙ dalla prova con Rᵢ',values.rinMeasured,'Ω')])];
   }
 
@@ -479,5 +481,5 @@
     'bridge-rectifier':[['vin','Vg_V'],['a','VA_V'],['b','VB_V'],['out','VB_meno_VA_V'],...[1,2,3,4].map(i=>['iD'+i,'I_D'+i+'_A'])],
     'common-source':[['vin','IN_V'],['out','OUT_V'],['afterRi','Dopo_Ri_V'],['gate','VG_V'],['drain','VD_V'],['source','VS_V'],['current','ID_A']]
   };
-  return {CATALOG,PRESETS,is,isLogic,designSource,sourceResistors,validateStudy,defaults,normalizeTime,fields,switches,applyPreset,presetHint,network,nodeReader,sampleReader,timeValues,sourceValues,metrics,columns};
+  return {CATALOG,PRESETS,is,isLogic,designSource,sourceResistors,sourceSweep,validateStudy,defaults,normalizeTime,fields,switches,applyPreset,presetHint,network,nodeReader,sampleReader,timeValues,sourceValues,metrics,columns};
 });

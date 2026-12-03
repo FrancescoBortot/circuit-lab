@@ -270,20 +270,46 @@
     });
   }
   const drives=mode=>({v1:{V1:1,V2:0},v2:{V1:0,V2:1},common:{V1:1,V2:1},differential:{V1:-.5,V2:.5}})[mode]||{V1:1};
+  function periodicGuess(previous, start, end, nodeCount) {
+    const change=end.map((value,i)=>value-start[i]);
+    if(!previous)return {change,state:end};
+    // Extrapolate the slow charge drift between blocks at the same source phase.
+    // The next actual transient still has to pass the normal periodicity check.
+    let dot=0,norm=0;
+    for(let i=0;i<nodeCount;i++){
+      const difference=change[i]-previous[i];
+      dot+=change[i]*difference;
+      norm+=difference*difference;
+    }
+    const factor=-dot/norm,voltages=end.slice(0,nodeCount);
+    const scale=Math.max(1,...voltages.map(Math.abs));
+    if(!(factor>1&&factor<=4096)||voltages.some((_,i)=>Math.abs(factor*change[i])>scale))return {change,state:end};
+    return {change:null,state:end.map((value,i)=>value+factor*change[i]),fallback:end};
+  }
   function vtc(p,options={}){
     assert(p);if(p.type==='rc')throw new Error('La VTC in ampiezza richiede un amplificatore.');
     const frequency=p.wave1.frequency,period=1/frequency,h=response(p,frequency),count=p.sweepPoints??41,data=[];
+    const commonSource=p.type==='common-source';
+    let previousAmplitudeState=null;
     const interpolate=(rows,t)=>{let lo=0,hi=rows.length-1;while(hi-lo>1){const k=(lo+hi)>>1;if(rows[k].x<=t)lo=k;else hi=k;}const a=rows[lo],b=rows[hi],f=b.x===a.x?0:(t-a.x)/(b.x-a.x);return Object.fromEntries(Object.keys(a.values).map(k=>[k,a.values[k]+f*(b.values[k]-a.values[k])]).concat(Object.keys(a.states||{}).map(k=>[k,a.states[k]+f*(b.states[k]-a.states[k])])));};
     for(let i=0;i<count;i++){
-      if(options.cancelled?.())throw new Error('Calcolo annullato.');const x=p.sweepMax*i/(count-1),q=clone(p);q.drive=p.type==='difference'?p.bodeInput:'v1';Object.assign(q.wave1,{kind:'sine',vpp:x,phase:0});let settled=false,result,cycles,state=null,delta=0;
+      if(options.cancelled?.())throw new Error('Calcolo annullato.');const x=p.sweepMax*i/(count-1),q=clone(p);q.drive=p.type==='difference'?p.bodeInput:'v1';Object.assign(q.wave1,{kind:'sine',vpp:x,phase:0});let settled=false,result,cycles,state=previousAmplitudeState,delta=0,previousChange=null,fallback=null;
+      const d=usesNetwork(q)?network(q,q.drive):Free.example(p.type,q);d.settings.duration=8*period;if(d.settings.duration>100)throw new Error('Per la VTC scegli una frequenza di almeno 0,08 Hz.');d.settings.samples=1024;d.settings.integration='fixed';
+      const sampleTimes=[];for(let n=0;n<=128;n++)sampleTimes.push((6+n/64)*period);
       for(cycles=8;cycles<=128;cycles+=8){
-        const d=usesNetwork(q)?network(q,q.drive):Free.example(p.type,q);d.settings.duration=8*period;if(d.settings.duration>100)throw new Error('Per la VTC scegli una frequenza di almeno 0,08 Hz.');d.settings.samples=1024;d.settings.integration='fixed';
-        const sampleTimes=[];for(let n=0;n<=128;n++)sampleTimes.push((6+n/64)*period);
-        result=Free.simulate(d,{sampleTimes,steps:4096,initialState:state});options.capture?.(result);state=result.finalState;delta=0;let scale=1;
+        if(options.cancelled?.())throw new Error('Calcolo annullato.');
+        try{result=Free.simulate(d,{sampleTimes,steps:4096,initialState:state});}
+        catch(error){if(!fallback)throw error;state=fallback;result=Free.simulate(d,{sampleTimes,steps:4096,initialState:state});}
+        options.capture?.(result);delta=0;let scale=1;
         for(let n=0;n<=64;n++){const a=interpolate(result.data,(6+n/64)*period),b=interpolate(result.data,(7+n/64)*period);for(const k of Object.keys(a)){delta=Math.max(delta,Math.abs(a[k]-b[k]));scale=Math.max(scale,Math.abs(a[k]),Math.abs(b[k]));}}
         if(delta<=1e-5*scale){settled=true;break;}
+        if(commonSource&&state){
+          const guess=periodicGuess(previousChange,state,result.finalState,result.nodes.length);
+          previousChange=guess.change;state=guess.state;fallback=guess.fallback??null;
+        }else state=result.finalState;
       }
       if(!settled)throw new Error('VTC non a regime dopo 128 periodi (ampiezza '+x+' Vpp). Rivedi circuito e frequenza.');
+      if(commonSource)previousAmplitudeState=result.finalState;
       const last=result.data.filter(row=>row.x>=7*period),values=last.map(row=>row.out),out=Math.max(...values)-Math.min(...values);
       data.push({x,out,linear:x*h.magnitude,cycles,steady:true,clipped:last.some(row=>row.clipped),limits:[...new Set(last.flatMap(row=>row.limits||[]))]});options.onProgress?.((i+1)/count);
     }

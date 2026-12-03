@@ -223,7 +223,8 @@ test('A4 sweeps sine amplitude at fixed frequency and preserves VTC settings in 
   assert.deepEqual(restored.circuits[type],p);
   assert.equal(Trials.current(restored,L.CATALOG).modified,false);
 
-  const result=Q.analyze(p,'vtc');
+  assert.equal(p.sweepMax,2);
+  const result=Q.analyze({...p,sweepMax:.5},'vtc');
   const {data,values}=result;
   assert.equal(data.length,11);
   assert.equal(data[0].x,0);
@@ -237,6 +238,18 @@ test('A4 sweeps sine amplitude at fixed frequency and preserves VTC settings in 
   assert.match(L.csv(p,'vtc',data),/Vin_Vpp,Vout_Vpp,Vout_lineare_Vpp/);
   const customized={...p,sweepMax:.35,sweepPoints:21};
   assert.deepEqual(L.parse(L.serialize(project(type,customized,'vtc'))).circuits[type],customized);
+});
+
+test('A4 reaches a periodic response through compression up to 2 Vpp',()=>{
+  const p=trial('common-source','gain').parameters;
+  const {data}=Q.analyze(p,'vtc');
+  assert.equal(data.at(-1).x,2);
+  assert.ok(data.every(row=>row.steady&&Number.isFinite(row.out)));
+  // Independent ngspice transient of the same Level 1 circuit, measured at regime.
+  near(data[3].out,7.284,.08);
+  near(data[8].out,12.699,.13);
+  near(data.at(-1).out,13.107,.14);
+  assert.ok(data.at(-1).out<data.at(-1).linear);
 });
 
 test('A4 voltage transfer plots input and output sampled at the same time',()=>{

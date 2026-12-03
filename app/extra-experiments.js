@@ -17,7 +17,7 @@
   const is=type=>CATALOG.some(entry=>entry.type===type);
   const wave=(kind,vpp,frequency,offset=0,level=0)=>({kind,vpp,frequency,offset,level,phase:0,duty:50});
   const dc=(level=0)=>wave('dc',0,50,0,level);
-  const sourceSweep={sweepMax:.5,sweepPoints:11};
+  const sourceSweep={sweepMax:2,sweepPoints:11};
   const logicPresets=[['00','A = 0 · B = 0'],['01','A = 0 · B = 1'],['10','A = 1 · B = 0'],['11','A = 1 · B = 1'],['logic','Tutte le combinazioni nel tempo']];
   const PRESETS={
     'cmos-nor':logicPresets,'cmos-nand':logicPresets,

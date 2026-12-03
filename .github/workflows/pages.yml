@@ -15,7 +15,7 @@ concurrency:
 jobs:
   verify:
     name: Test e pacchetto pubblico
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       NGSPICE_SHA256: 894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f
@@ -32,19 +32,22 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      - name: Identifica la versione del runner Linux
+        id: runner-platform
+        run: |
+          source /etc/os-release
+          echo "release=$ID-$VERSION_ID" >> "$GITHUB_OUTPUT"
       - name: Ripristina la compilazione di ngspice
         id: ngspice-cache
         uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
         with:
           path: ${{ runner.temp }}/circuit-lab-ngspice/local
-          key: ngspice-ubuntu-24.04-${{ runner.arch }}-${{ env.NGSPICE_SHA256 }}-${{ hashFiles('.github/workflows/pages.yml') }}
+          key: ngspice-${{ steps.runner-platform.outputs.release }}-${{ runner.arch }}-${{ env.NGSPICE_SHA256 }}-${{ hashFiles('.github/workflows/pages.yml') }}
       - name: Compila il riferimento numerico ngspice 47 verificato
         if: steps.ngspice-cache.outputs.cache-hit != 'true'
         run: |
-          if ! command -v gcc >/dev/null || ! command -v make >/dev/null || ! command -v bison >/dev/null || ! command -v flex >/dev/null; then
-            sudo apt-get update
-            sudo apt-get install --yes build-essential bison flex
-          fi
+          sudo apt-get update
+          sudo apt-get install --yes build-essential bison flex
           reference_root="$RUNNER_TEMP/circuit-lab-ngspice"
           mkdir -p "$reference_root"
           curl --fail --location --retry 3 https://downloads.sourceforge.net/project/ngspice/ng-spice-rework/47/ngspice-47.tar.gz --output "$reference_root/source.tar.gz"
@@ -52,7 +55,7 @@ jobs:
           tar -xzf "$reference_root/source.tar.gz" -C "$reference_root"
           cd "$reference_root/ngspice-47"
           ./configure --prefix="$reference_root/local" --with-x=no --with-readline=no --disable-openmp
-          make -j"$(nproc)"
+          make -j2
           make install
       - name: Riesegui i confronti analitici e SPICE
         run: |

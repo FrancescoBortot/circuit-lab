@@ -12,7 +12,29 @@ const captures=new Map(),originalAdd=document.addEventListener.bind(document);do
 const storage=new Map();Object.assign(window,{console,TextEncoder,TextDecoder,Blob,URL,structuredClone,innerWidth:1366,innerHeight:900,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)},matchMedia:()=>({matches:false,addEventListener(){}}),ResizeObserver:class{observe(){}disconnect(){}},requestAnimationFrame:fn=>{frames.push(fn);return frames.length;},cancelAnimationFrame(){},getComputedStyle:()=>({getPropertyValue:()=>'',fontSize:'14px'}),DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return this;}},setTimeout,clearTimeout,setInterval,clearInterval});
 const NativeObserver=window.MutationObserver;window.MutationObserver=class{constructor(cb){this.count=0;this.origin=new Error().stack;this.observations=[];this.inner=new NativeObserver(records=>{records=records.filter(r=>this.observations.some(([node,o])=>(node===r.target||o.subtree&&node.contains(r.target))&&(r.type==='childList'?o.childList:r.type==='attributes'?o.attributes&&(!o.attributeFilter||o.attributeFilter.includes(r.attributeName)):o.characterData)));if(!records.length)return;if(++this.count>3000){console.error('OBSERVER LOOP',this.origin,records.slice(0,2).map(r=>({type:r.type,target:r.target?.id||r.target?.className,attribute:r.attributeName})));this.inner.disconnect();errors.push(Error('Observer loop'));return;}cb(records);});}observe(...args){this.observations.push(args);this.inner.observe(...args);}disconnect(){this.inner.disconnect();}};
 window.URL.createObjectURL=()=> 'blob:test';window.URL.revokeObjectURL=()=>{};
-class Worker{constructor(){this.context={self:{postMessage:data=>setTimeout(()=>this.onmessage?.({data}),0)},TextEncoder,TextDecoder,performance};vm.createContext(this.context);const source=JSON.parse(fs.readFileSync(path.join(root,'solver-source.js'),'utf8').match(/=\s*("[\s\S]*");?\s*$/)[1]);vm.runInContext(source,this.context);}postMessage(data){setTimeout(()=>{try{this.context.self.onmessage({data});}catch(error){errors.push(error);this.onerror?.(error);}},0);}terminate(){this.onmessage=null;}}
+const {Worker:NodeWorker}=require('node:worker_threads');
+const solverSource=JSON.parse(fs.readFileSync(path.join(root,'solver-source.js'),'utf8').match(/=\s*("[\s\S]*");?\s*$/)[1]);
+const workerBridge=`
+const {parentPort}=require('node:worker_threads');
+globalThis.self=globalThis;
+globalThis.module=undefined;
+self.postMessage=data=>parentPort.postMessage(data);
+parentPort.on('message',data=>self.onmessage({data}));
+`;
+class Worker{
+  constructor(){
+    this.thread=new NodeWorker(workerBridge+solverSource,{eval:true});
+    this.thread.on('message',data=>this.onmessage?.({data}));
+    this.thread.on('error',error=>{
+      if(this.terminated)return;
+      errors.push(error);
+      this.onerror?.(error);
+    });
+    this.thread.unref();
+  }
+  postMessage(data){this.thread.postMessage(data);}
+  terminate(){this.terminated=true;this.onmessage=null;this.thread.terminate();}
+}
 window.Worker=Worker;const env={document,console,TextEncoder,TextDecoder,Blob,URL,crypto:require('node:crypto').webcrypto,performance,structuredClone,Intl,innerWidth:1366,innerHeight:900,localStorage:window.localStorage,matchMedia:window.matchMedia,ResizeObserver:window.ResizeObserver,requestAnimationFrame:window.requestAnimationFrame,cancelAnimationFrame:window.cancelAnimationFrame,getComputedStyle:window.getComputedStyle,DOMPoint:window.DOMPoint,setTimeout,clearTimeout,setInterval,clearInterval,Worker,Event:window.Event,CustomEvent:window.CustomEvent,MouseEvent:window.Event,Node:window.Node,HTMLElement:window.HTMLElement,Element:window.Element,MutationObserver:class{constructor(cb){this.count=0;this.origin=new Error().stack;this.observations=[];this.inner=new NativeObserver(records=>{records=records.filter(r=>this.observations.some(([node,o])=>(node===r.target||o.subtree&&node.contains(r.target))&&(r.type==='childList'?o.childList:r.type==='attributes'?o.attributes&&(!o.attributeFilter||o.attributeFilter.includes(r.attributeName)):o.characterData)));if(!records.length)return;if(++this.count>3000){console.error('OBSERVER LOOP',this.origin,records.slice(0,2).map(r=>({type:r.type,target:r.target?.id||r.target?.className,attribute:r.attributeName})));this.inner.disconnect();errors.push(Error('Observer loop'));return;}cb(records);});}observe(...args){this.observations.push(args);this.inner.observe(...args);}disconnect(){this.inner.disconnect();}},addEventListener:document.addEventListener.bind(document),removeEventListener:document.removeEventListener.bind(document),dispatchEvent:document.dispatchEvent.bind(document),navigator:{platform:'MacIntel'},location:{protocol:'https:',href:'https://test.invalid/'}};env.window=env;env.self=env;const scope=vm.createContext(env);for(const src of [...document.querySelectorAll('script[src]')].map(e=>e.getAttribute('src').split('?')[0])){try{vm.runInContext(fs.readFileSync(path.join(root,src),'utf8'),scope,{filename:src,timeout:3000});}catch(error){console.error('SCRIPT FAILED:',src,error);process.exitCode=1;break;}}
 async function flush(){for(let n=0;n<100;n++){await new Promise(r=>setTimeout(r,5));const jobs=frames.splice(0);for(const fn of jobs)fn(performance.now());await Promise.resolve();if(!frames.length&&n>10)break;}if(errors.length)throw errors[0];}
 const q=s=>{const e=document.querySelector(s);assert.ok(e,'missing '+s);return e;},click=s=>{const e=q(s);e.focus();e.click();},change=(s,v)=>{const e=q(s);e.value=v;e.dispatchEvent(new window.Event('change',{bubbles:true}));},fill=(s,v)=>{const e=q(s);defaultValues.set(e,e.getAttribute('value')||'');e.focus();e.value=v;e.dispatchEvent(new window.Event('input',{bubbles:true}));e.dispatchEvent(new window.Event('change',{bubbles:true}));};

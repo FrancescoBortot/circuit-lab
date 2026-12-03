@@ -469,3 +469,69 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
  #plotLegend:has(small){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
  #plotLegend:has(small) .trace-swatch{width:23px;flex:none}
 }
+
+/* Comparison workspace */
+.student-workbench .student-measurement-entry{background:#e8efff;border-color:#bacaf4;padding:9px 14px;gap:8px 12px}
+.student-workbench .student-measurement-entry button{background:#3154d9;border:1px solid #3154d9;color:#fff;font-weight:650;padding:7px 14px;min-height:36px;border-radius:7px}
+.student-workbench .student-measurement-entry button:hover{background:#2544bd}
+.student-workbench .workbench[data-workbench-view=plot] .student-measurement-entry,
+.student-workbench .free-center[data-workbench-view=plot] .student-measurement-entry{display:flex}
+.comparison-dialog[open]{display:flex;flex-direction:column;overflow:hidden;padding:18px}
+.comparison-dialog.student-tool:not(.student-tool-wide){width:min(870px,calc(100vw - 24px))}
+.comparison-dialog.student-minimized{display:none}
+.comparison-dialog>.dialog-heading{position:static;flex-shrink:0;gap:9px}
+.comparison-dialog .comparison-context{margin:8px 0;font-size:13px;color:#415a77}
+.comparison-dialog>details{font-size:12px;margin:2px 0 7px}
+.comparison-dialog .student-import-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:6px 0 12px;flex-shrink:0}
+.comparison-dialog .student-import-steps button{display:flex;align-items:center;text-align:left;gap:6px;min-height:44px;padding:7px;font-size:12px;line-height:1.2}
+.comparison-dialog .student-import-steps button span{display:grid;place-items:center;min-width:21px;height:21px;border-radius:50%;background:#e4ecfc;color:#274ba8;font-weight:700}
+.comparison-stage-body{overflow:auto;min-height:0;flex:1;padding:2px 8px 10px 0;scrollbar-gutter:stable}
+.comparison-stage-body h3{margin:0 0 4px;font-size:19px;color:#1c3251}
+.comparison-stage-body h3+p{margin:0 0 14px;color:#506682;font-size:13px}
+.comparison-dialog .comparison-fields,.comparison-export-actions{background:#f4f7fc;border:1px solid #dae4f3;padding:11px;border-radius:8px}
+.comparison-dialog .comparison-fields{grid-template-columns:repeat(auto-fit,minmax(136px,1fr))}
+.comparison-dialog textarea{display:block;width:100%;min-height:165px;box-sizing:border-box;font-family:ui-monospace,monospace}
+.comparison-dialog [data-cmp-column-feedback],.comparison-mapping{padding:9px 10px;background:#fff2df;border-left:3px solid #b67320;font-size:13px}
+.comparison-dialog [data-cmp-column-feedback][data-ready=true]{background:#e8f6f1;border-color:#2b7d63}
+.comparison-dialog .comparison-primary-actions{margin:12px 0;display:flex;flex-wrap:wrap;gap:8px}
+.comparison-dialog [data-cmp-run]:enabled,.comparison-dialog [data-cmp-import]:enabled{background:#3154d9;border-color:#3154d9;color:white;font-weight:650}
+.comparison-dialog .comparison-plot{height:clamp(190px,32vh,400px);background:#fff;border:1px solid #d5e0ed;border-radius:7px;margin:6px 0}
+.comparison-dialog .comparison-plot:has(#comparisonResidualPlot){height:clamp(150px,23vh,270px)}
+.comparison-results .comparison-extra{margin-top:9px;padding:8px;background:#f4f7fc;border-radius:6px}
+.comparison-export-actions{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}
+.comparison-export-actions .plot-export-options[open]{flex-basis:100%}
+.comparison-export-actions .plot-export-options>div{width:min(100%,520px)}
+.comparison-dialog [data-cmp-status]{min-height:1.2em;margin:4px 0;color:#3e5778}
+.comparison-dialog [data-cmp-status].field-error{color:#8e2a38}
+.comparison-navigation{display:flex;justify-content:space-between;border-top:1px solid #dbe5f1;padding-top:8px;flex-shrink:0}
+.comparison-navigation button:last-child{background:#3154d9;color:#fff;border-color:#3154d9}
+.comparison-dialog [data-cmp-residual-note] button{margin-left:8px}
+@media(max-width:600px){
+ .comparison-dialog[open]{padding:12px}
+ .comparison-dialog .student-import-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .comparison-dialog .student-import-steps button{min-height:34px}
+}
+.comparison-export-preview{margin:12px 0 2px;background:#fff;border:1px solid #d5e0ed;border-radius:8px;overflow:hidden}
+.comparison-export-preview:empty{display:none}
+.comparison-export-preview>svg{display:block;width:100%;height:auto}
+.comparison-dialog [data-cmp-export-residual-hint]{color:#684d22;font-size:13px;margin:6px 0}
+.comparison-dialog [data-cmp-export-residual-hint]:empty{display:none}
+@media(min-width:850px){
+ .comparison-dialog [data-import-step="3"]:not([hidden]){display:grid;grid-template-columns:minmax(235px,.72fr) minmax(0,1.28fr);gap:8px 12px;align-items:start}
+ .comparison-dialog [data-import-step="3"]>h3,.comparison-dialog [data-import-step="3"]>h3+p{grid-column:1/-1;margin-bottom:0}
+ .comparison-dialog [data-import-step="3"]>.comparison-fields{grid-column:1;grid-row:3;grid-template-columns:minmax(0,1fr);margin:0}
+ .comparison-export-actions{grid-column:1;grid-row:4}
+ .comparison-dialog [data-cmp-export-residual-hint]{grid-column:1;grid-row:5}
+ .comparison-export-preview{grid-column:2;grid-row:3/6;margin:0}
+}
+.comparison-dialog.student-tool{top:max(12px,calc(var(--student-chrome-height,132px) - 72px));bottom:16px;box-sizing:border-box}
+.comparison-dialog>.dialog-heading h2{font-size:22px;line-height:1.2;margin:0}
+.comparison-dialog>.dialog-heading button{font-size:12px;min-height:32px;padding:4px 8px}
+.comparison-dialog .comparison-help{margin-top:12px;font-size:13px}
+.comparison-dialog .comparison-context{margin:2px 0 7px}
+.comparison-dialog [data-cmp-status]:empty{display:none}
+.comparison-export-preview>svg{max-height:min(56dvh,510px)}
+@media(max-width:600px){
+ .comparison-dialog.student-tool{top:12px;bottom:12px;min-width:0}
+ .comparison-dialog>.dialog-heading h2{font-size:18px}
+}

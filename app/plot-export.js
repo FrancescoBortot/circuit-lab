@@ -11,8 +11,10 @@
   });
  }
  const themes={
-  laboratory:{font:'Arial, sans-serif',ink:'#182230',grid:'#dce3eb',frame:'#8493a4',data:'#2477a8',fit:'#c92832',model:'#14756e'},
-  vtc:{font:'Arial, sans-serif',ink:'#191919',grid:'#f0f0f0',frame:'#282828',data:'#191919',fit:'#2449c7',model:'#c82831'}
+  laboratory:{profile:'matplotlib',name:'Matplotlib',font:'DejaVu Sans, Arial, sans-serif',ink:'#171717',grid:'#d3d3d3',frame:'#161616',
+    data:'#1f77b4',fit:'#e31717',model:'#117960',legendFrame:'#b2b2b2'},
+  vtc:{profile:'root',name:'ROOT',font:'Helvetica, Arial, sans-serif',ink:'#111',frame:'#111',
+    data:'#101010',fit:'#1414e8',model:'#df1616',legendFrame:'#111'}
  };
  const controls=new WeakMap();
  const category=series=>series.role??(/fit/i.test(series.key)?'fit':series.points===true&&series.line===false?'data':'model');
@@ -53,7 +55,7 @@
   const group=document.createElement('details');
   group.className='plot-export-options';group.setAttribute('data-plot-export-options','');
   group.innerHTML='<summary>Opzioni grafico</summary><div>'+
-    '<label>Stile <select aria-label="Stile del grafico" data-plot-style><option value="laboratory">Griglia chiara</option><option value="vtc">Cornice a contrasto</option></select></label>'+
+    '<label>Stile <select aria-label="Stile del grafico" data-plot-style><option value="laboratory">Matplotlib (Python)</option><option value="vtc">ROOT</option></select></label>'+
     '<label>Dimensioni <select aria-label="Dimensioni del grafico" data-plot-layout><option value="standard">Standard</option><option value="screen">Schermo intero (16:9)</option></select></label>'+
     (withResiduals?'<label>Includi <select aria-label="Contenuto del grafico" data-plot-content><option value="plot">Solo grafico</option><option value="all" selected>Grafico e residui</option></select></label>':'')+
     '<fieldset data-plot-traces><legend>Tracce da scaricare</legend><div></div></fieldset>'+
@@ -96,6 +98,7 @@
    e.stopPropagation();
    if(e.target.dataset.plotChoice!==undefined)selected.set(e.target.dataset.plotChoice,e.target.checked);
    if(e.target.matches('[data-plot-legend],[data-plot-content]'))lists(describe());
+   if(event==='change')group.dispatchEvent(new Event('plot-export-change',{bubbles:true}));
   });
   button.before(group);return group;
  }
@@ -119,7 +122,7 @@
   const screen=options.layout==='screen';
   const {scientific}=traceOptions(plots);
   const items=plots.map(item=>{
-   const {svg,plot,label='',note='',residual}=item;
+   const {svg,plot,label='',note='',residual,xLabel,yLabel}=item;
    const [,,w,h]=(svg.getAttribute('viewBox')||'0 0 700 240').split(/\s+/).map(Number);
    const fullSeries=mainSeries(item);
    const hasData=!options.traces||options.traces.has('data');
@@ -130,16 +133,19 @@
     .map(s=>({series:s,color:traceColor(s,theme,models.indexOf(s),models.length)}))
     .filter(({series:s})=>!options.legendItems||options.legendItems.has(residual?'residual:'+category(s):traceID(s,scientific)));
    if(ref&&options.showLegend!==false&&(!options.legendItems||options.legendItems.has('reference')))legend.push({series:{label:ref.label,dash:'6 4'},color:ref.color});
-   return{svg,plot,series,label,note,residual,ref,legend,fullSeries,models,w,h};
+   return{svg,plot,series,label,note,residual,ref,legend,fullSeries,models,w,h,xLabel,yLabel};
   }).filter(item=>(!item.residual||options.includeResiduals!==false)&&
     (item.series.length||item.ref||(!options.traces&&!item.fullSeries.length&&!item.plot)));
   if(!items.length)throw Error('Seleziona almeno una traccia da scaricare.');
-  const width=screen?1920:Math.max(theme?860:640,...items.map(p=>p.w));
-  let y=24;
-  function text(value,x,top,size=13){
+  const width=screen?1920:theme?1120:Math.max(640,...items.map(p=>p.w));
+  if(theme)root.dataset.plotStyle=theme.profile;
+  let y=screen?34:29;
+  function text(value,x,top,size=13,{center=false,bold=false}={}){
    const node=document.createElementNS(ns,'text');
    node.setAttribute('x',x);node.setAttribute('y',top);
    node.setAttribute('font-size',size);node.setAttribute('fill',theme?.ink||'#23324a');
+   if(center)node.setAttribute('text-anchor','middle');
+   if(bold)node.setAttribute('font-weight','600');
    node.textContent=value;root.append(node);
   }
   function lines(value,size){
@@ -153,50 +159,78 @@
    return wrapped;
   }
   function wrap(value,size){for(const line of lines(value,size)){text(line,16,y,size);y+=size+6;}}
-  const labelSize=screen?20:14,noteSize=screen?16:12,legendSize=screen?17:13,legendStep=screen?25:20;
-  wrap(title,screen?30:17);y+=12;
-  if(options.showLegend!==false)for(const p of options.parameters??[])wrap(p.text,legendSize);
-  const columnCount=screen?3:2,columnWidth=(width-32)/columnCount;
+  const labelSize=screen?19:16,noteSize=screen?16:13,legendSize=screen?21:17,legendStep=screen?31:25;
+  const titleSize=screen?34:23;
+  for(const line of lines(title,titleSize)){text(line,width/2,y,titleSize,{center:true,bold:theme?.profile==='root'});y+=titleSize+7;}
+  function box(x,top,w,h,attribute){
+   const rect=document.createElementNS(ns,'rect');
+   rect.setAttribute(attribute,'');
+   rect.setAttribute('x',x);rect.setAttribute('y',top);rect.setAttribute('width',w);rect.setAttribute('height',h);
+   rect.setAttribute('fill','#fff');rect.setAttribute('stroke',theme?.legendFrame||'#a3afbf');
+   rect.setAttribute('stroke-width',theme?.profile==='root'?'1.5':'1.2');
+   if(theme?.profile==='matplotlib')rect.setAttribute('rx','5');
+   root.append(rect);
+  }
+  const parameters=options.showLegend===false?[]:options.parameters??[];
+  if(parameters.length){
+   const x=22,w=width-44,heading=legendSize+7,data=parameters.flatMap(p=>lines(p.text,legendSize));
+   box(x,y-8,w,heading+data.length*legendStep+10,'data-plot-parameters');
+   text('Parametri',x+13,y+legendSize,legendSize,{bold:true});y+=heading+2;
+   for(const line of data){text(line,x+13,y+legendSize,legendSize);y+=legendStep;}
+   y+=13;
+  }
+  const weights=items.map(item=>item.residual ? 0.47 : 1),totalWeight=weights.reduce((sum,value)=>sum+value,0);
   function legendRows(legend){
    const rows=[];let row=[],used=0;
    for(const item of legend){
-    const span=Math.min(columnCount,Math.max(1,Math.ceil((58+item.series.label.length*legendSize*.62)/columnWidth)));
-    if(used+span>columnCount){rows.push(row);row=[];used=0;}
-    row.push({...item,x:16+used*columnWidth});used+=span;
+    const labels=lines(item.series.label,legendSize);
+    const w=Math.min(width-72,Math.max(134,65+Math.max(0,...labels.map(label=>label.length))*legendSize*.61));
+    if(row.length&&used+w>width-72){rows.push(row);row=[];used=0;}
+    row.push({...item,x:used,w,labels});used+=w;
    }
    if(row.length)rows.push(row);
    return rows;
   }
-  const weights=items.map(item=>item.residual ? 0.62 : 1),totalWeight=weights.reduce((sum,value)=>sum+value,0);
   const rows=items.map(item=>legendRows(item.legend));
-  const reserved=items.reduce((sum,item,index)=>sum+20+lines(item.label,labelSize).length*(labelSize+6)+lines(item.note,noteSize).length*(noteSize+6)+rows[index].length*legendStep,y);
-  const screenHeight=screen?Math.max(1080,reserved+140*items.length):null;
+  const rowHeight=row=>Math.max(1,...row.map(item=>item.labels.length))*legendStep;
+  const legendHeight=rows=>rows.length?rows.reduce((sum,row)=>sum+rowHeight(row),0)+25:0;
+  const reserved=items.reduce((sum,item,index)=>sum+14+lines(item.label,labelSize).length*(labelSize+6)+lines(item.note,noteSize).length*(noteSize+6)+legendHeight(rows[index]),y);
+  const minimumPlotHeight=145;
+  const screenHeight=screen?Math.max(1080,reserved+minimumPlotHeight*items.length):null;
   for(const [index,item] of items.entries()){
    wrap(item.label,labelSize);
-   wrap(item.note,noteSize);
-   for(const row of rows[index]){
-    for(const {series:s,color,x} of row){
-     if(s.line!==false){
-      const line=document.createElementNS(ns,'path');
-      line.setAttribute('d',`M${x} ${y-4}h28`);
-      line.setAttribute('stroke',color);line.setAttribute('stroke-width','2');
-      if(s.dash)line.setAttribute('stroke-dasharray',s.dash);
-      root.append(line);
+   const blocks=rows[index];
+   if(blocks.length){
+    const legendWidth=Math.max(...blocks.map(row=>row.reduce((sum,v)=>sum+v.w,0)))+16;
+    const left=width-30-legendWidth;
+    box(left,y-5,legendWidth,legendHeight(blocks)-10,'data-plot-legend-frame');y+=legendSize+1;
+    for(const row of blocks){
+     for(const {series:s,color,x,labels} of row){
+      const start=left+x+12,mid=y-5;
+      if(s.line!==false||s.sigmaKey){
+       const line=document.createElementNS(ns,'path');
+       const d=s.line===false&&s.sigmaKey?`M${start+16} ${mid-8}v16m-4 -16h8m-8 16h8`:`M${start} ${mid}h34`;
+       line.setAttribute('d',d);line.setAttribute('stroke',color);line.setAttribute('stroke-width',s.line===false?'1.8':'3');
+       if(s.dash&&(theme?.profile!=='root'||s.key==='target'))line.setAttribute('stroke-dasharray',s.dash);
+       root.append(line);
+      }
+      if(s.points){
+       const dot=document.createElementNS(ns,'circle');
+       dot.setAttribute('cx',String(start+16));dot.setAttribute('cy',String(mid));
+       dot.setAttribute('r',screen?'5':'4');dot.setAttribute('fill',color);root.append(dot);
+      }
+      labels.forEach((value,i)=>text(value,start+43,y+i*legendStep,legendSize));
      }
-     if(s.points){
-      const dot=document.createElementNS(ns,'circle');
-      dot.setAttribute('cx',String(x+14));dot.setAttribute('cy',String(y-4));
-      dot.setAttribute('r','3');dot.setAttribute('fill',color);root.append(dot);
-     }
-     text(s.label,x+38,y,legendSize);
+     y+=rowHeight(row);
     }
-    y+=legendStep;
+    y+=24-legendSize;
    }
-  const minimumPlotHeight=140;
    const height=screen?minimumPlotHeight+(screenHeight-reserved-minimumPlotHeight*items.length)*weights[index]/totalWeight:
-     theme&&item.plot?(item.residual?225:330):item.h*width/item.w;
+     theme&&item.plot?(item.residual?220:510):item.h*width/item.w;
    const resized=Boolean(item.plot&&theme&&item.plot.data.length);
-   const copy=resized?item.plot.exportSVG(width,height,{series:item.series,includeReference:Boolean(item.ref),includeGuides:!scientific||!options.traces||options.traces.has('data')}):item.svg.cloneNode(true);
+   const next=items[index+1],sharedX=theme&&resized&&next?.residual&&next.plot?.config.xUnit===item.plot.config.xUnit&&
+      next.plot.view.every((value,i)=>Math.abs(value-item.plot.view[i])<1e-10*Math.max(1,Math.abs(value)));
+   const copy=resized?item.plot.exportSVG(width,height,{profile:theme.profile,hideX:sharedX,xLabel:item.xLabel,yLabel:item.yLabel,series:item.series,includeReference:Boolean(item.ref),includeGuides:!scientific||!options.traces||options.traces.has('data')}):item.svg.cloneNode(true);
    const clones=[copy,...copy.querySelectorAll('*')];
    const ids=new Map(clones.filter(node=>node.id).map(node=>[node.id,'plot-'+index+'-'+node.id]));
    for(const clone of clones){
@@ -208,28 +242,36 @@
    if(theme){
     for(const node of copy.querySelectorAll('text')){
      node.style.setProperty('fill',theme.ink);node.style.setProperty('font-family',theme.font);
-     node.style.setProperty('font-size',node.matches('.axis-unit')?(screen?'20px':'14px'):(screen?'18px':'13px'));
-     if(node.matches('.axis-unit'))node.style.setProperty('font-weight','600');
+     node.style.setProperty('font-size',node.matches('.axis-unit')?(screen?'23px':'18px'):(screen?'20px':'15px'));
+     if(node.matches('.axis-unit')&&theme.profile==='root')node.style.setProperty('font-weight','600');
     }
-    for(const node of copy.querySelectorAll(':scope > path'))node.style.setProperty('stroke',theme.grid);
+    for(const node of copy.querySelectorAll('[data-plot-grid]')){if(theme.grid)node.style.setProperty('stroke',theme.grid);else node.remove();}
+    for(const node of copy.querySelectorAll('[data-plot-tick],[data-plot-zero]')){
+     node.style.setProperty('stroke',theme.ink);node.style.setProperty('stroke-width','1.2');
+    }
     const clip=copy.querySelector('clipPath rect');
     if(clip){
-     const frame=clip.cloneNode(false);frame.style.setProperty('fill','none');frame.style.setProperty('stroke',theme.frame);
+     const frame=clip.cloneNode(false);frame.style.setProperty('fill','none');frame.style.setProperty('stroke',theme.frame);frame.style.setProperty('stroke-width',theme.profile==='root'?'1.7':'1.4');
      copy.append(frame);
     }
     [...copy.querySelectorAll('[data-plot-series]')].forEach((group,i)=>{
      const series=item.series[i];if(!series)return;
      const color=traceColor(series,theme,item.models.indexOf(series),item.models.length);
      for(const path of group.querySelectorAll('path')){
+      const error=path.hasAttribute('data-plot-error');
       path.style.setProperty('stroke',color);
-      path.style.setProperty('stroke-width',series.line===false?'1':'2.2');
-      if(series.line===false)path.style.setProperty('opacity','.62');
+      path.style.setProperty('stroke-width',error?(screen?'2.2':'1.8'):(screen?'3.6':'3'));
+      if(error)path.style.setProperty('opacity',theme.profile==='root'?'.92':'.78');
+      if(!error&&theme.profile==='root'&&category(series)!=='reference')path.removeAttribute('stroke-dasharray');
      }
-     for(const dot of group.querySelectorAll('circle'))dot.style.setProperty('fill',color);
+     for(const dot of group.querySelectorAll('circle')){
+      dot.style.setProperty('fill',color);dot.style.setProperty('stroke-width',theme.profile==='root'?'1.1':'.9');
+     }
+     if(category(series)==='data')group.parentElement.append(group);
     });
    }
    for(const node of copy.querySelectorAll('[id$="-cursor"]'))node.remove();
-   copy.setAttribute('x','0');copy.setAttribute('y',String(y));copy.setAttribute('width',String(width));copy.setAttribute('height',String(height));copy.removeAttribute('tabindex');root.append(copy);y+=height+20;
+   copy.setAttribute('x','0');copy.setAttribute('y',String(y));copy.setAttribute('width',String(width));copy.setAttribute('height',String(height));copy.removeAttribute('tabindex');root.append(copy);y+=height+14;wrap(item.note,noteSize);
   }
   const height=screenHeight??y;
   root.setAttribute('viewBox',`0 0 ${width} ${height}`);root.setAttribute('width',String(width));root.setAttribute('height',String(height));root.style.fontFamily=theme?.font||'Arial, sans-serif';

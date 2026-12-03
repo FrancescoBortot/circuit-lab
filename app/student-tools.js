@@ -105,7 +105,7 @@
  }
  function columnHints(headers,kind='time',{target,paired=false}={}){
   const labels=headers.map(s=>String(s).trim());
-  const sigmaColumn=labels.findIndex(s=>paired?/^u_(?:diff|math|vb_meno_va|v$)/i.test(s):/^u(?:_|$)|sigma|incertezza/i.test(s));
+  const sigmaColumn=labels.findIndex(s=>paired?/^u_(?:diff|math|vb_meno_va|v$)/i.test(s):/^u(?:_|$|[viq](?:_|$|\s|\())|sigma|incertezza/i.test(s));
   const phaseColumn=kind==='bode'?labels.findIndex(s=>/fase|phase/i.test(s)):-1;
   const signalColumn=(pattern,excluded)=>labels.findIndex((s,i)=>i!==sigmaColumn&&i!==phaseColumn&&i!==excluded&&pattern.test(s));
   const xMatch=signalColumn(axisHeaders[kind]||axisHeaders.time,-1);

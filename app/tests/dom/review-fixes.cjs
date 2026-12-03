@@ -37,6 +37,9 @@ const assert=require('node:assert/strict');
  assert.equal(config.data[0].model,2);assert.ok(Math.abs(config.data[0].fit+3)<1e-12);
  assert.equal(config.data[1].model,null);assert.equal(config.data[2].model,null);assert.equal(config.data[2].fit,0);
  assert.equal(config.yUnit,'');assert.match(config.note,/omessi/);
+ assert.equal(config.data[0].normalizedSigma,1);
+ const strict=env.LabPlot.residualConfig([{x:0,model:.2}],references,{yUnit:'V',requireNormalized:true});
+ assert.equal(strict.data[0].model,null);assert.match(strict.note,/Colonne e incertezze/);
  const absolute=env.LabPlot.residualConfig(data.map(({sigma,...row})=>row),references,{yUnit:'V'});
  assert.equal(absolute.yUnit,'V');assert.equal(absolute.data[0].model,.2);
  const exportPlots=[{svg:original,plot:modelPlot,series:modelPlot.series},{svg:original,residual:true,label:'Residui normalizzati'}];
@@ -168,6 +171,10 @@ const assert=require('node:assert/strict');
  console.log('PASS experimental fit works before comparison and stays visible beside the model');
  const sourceGraph=document.querySelector('#comparisonPlot').outerHTML,sourceProject=env.GuidedLab.snapshot();
  const pref='.comparison-dialog [data-plot-export-options]';
+ click('.student-import-steps [data-step="3"]');
+ await waitFor(()=>document.querySelector('.comparison-export-preview svg'));
+ fill('[data-cmp-graph-title]','Caratteristica & residui');
+ await waitFor(()=>document.querySelector('.comparison-export-preview').textContent.includes('Caratteristica & residui'));
  click(pref+' summary');
  const select=(name,checked)=>{
   const input=document.querySelector(pref+' [data-plot-choice="'+name+'"]');
@@ -190,7 +197,7 @@ const assert=require('node:assert/strict');
    const panels=[...img.querySelectorAll('svg svg')];
    assert.equal(panels[0].querySelectorAll('[data-plot-series]').length,[1,2,4].filter(flag=>mask&flag).length);
    assert.equal(panels.length,(mask&1)&&(mask&6)?2:1);
-   assert.ok(panels[0].outerHTML.includes(style==='vtc'?'#282828':'#8493a4'));
+   assert.ok(panels[0].outerHTML.includes(style==='vtc'?'data-plot-tick':'data-plot-grid'));
   }
  }
  change(pref+' [data-plot-content]','plot');

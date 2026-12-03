@@ -30,14 +30,14 @@
       <div id="acResult" hidden><div id="acMetrics" class="rc-metrics"></div><div id="acWarnings" class="rc-fit-warnings" role="status"></div><p id="acFitDetail" class="rc-hint"></p>
       <div class="ac-curves" id="acCurves"><section class="rc-chart"><div class="rc-chart-heading"><h3>Modulo del guadagno</h3><button class="ac-fit-view" data-ac-reset="magnitude">Vista completa</button></div><div id="acLegend" class="rc-legend"></div><div class="rc-chart-area"><svg id="acMagnitudePlot" tabindex="0" role="img" aria-label="Modulo misurato, fit RC e simulazione"></svg></div><p id="acMagnitudeReadout" class="rc-chart-readout"></p></section>
       <section class="rc-chart" id="acPhaseSection"><div class="rc-chart-heading"><h3>Fase Vout − Vin</h3><button class="ac-fit-view" data-ac-reset="phase">Vista completa</button></div><p id="acPhaseNote" class="ac-phase-note"></p><div class="rc-chart-area"><svg id="acPhasePlot" tabindex="0" role="img" aria-label="Fase misurata e confronto con il modello"></svg></div><p id="acPhaseReadout" class="rc-chart-readout"></p></section></div>
-      <details class="ac-residual-details" id="acResidualDetails"><summary>Residui del confronto</summary><div class="rc-chart rc-residual-chart"><div class="rc-chart-heading"><h3>Residui</h3><div class="ac-residual-selects"><select id="acResidualReference" aria-label="Riferimento dei residui"><option value="fit">Dati − fit RC</option><option value="simulation">Dati − simulazione</option></select><select id="acResidualQuantity" aria-label="Grandezza dei residui"><option value="db">Modulo · dB</option><option value="phase">Fase · °</option></select></div></div><div class="rc-chart-area"><svg id="acResidualPlot" tabindex="0" role="img" aria-label="Residui delle misure in frequenza"></svg></div><p id="acResidualReadout" class="rc-chart-readout"></p></div></details>
+      <details class="ac-residual-details" id="acResidualDetails" open><summary>Residui del confronto</summary><div class="rc-chart rc-residual-chart"><div class="rc-chart-heading"><h3>Residui</h3><div class="ac-residual-selects"><select id="acResidualReference" aria-label="Riferimento dei residui"><option value="both">Fit e simulazione</option><option value="fit">Dati − fit RC</option><option value="simulation">Dati − simulazione</option></select><select id="acResidualQuantity" aria-label="Grandezza dei residui"><option value="db">Modulo · dB</option><option value="phase">Fase · °</option></select></div></div><div class="rc-chart-area"><svg id="acResidualPlot" tabindex="0" role="img" aria-label="Residui delle misure in frequenza"></svg></div><p id="acResidualNote" class="rc-chart-readout"></p><p id="acResidualReadout" class="rc-chart-readout"></p></div></details>
       <div class="rc-comparison"><h3>Confronto tra lettura e modelli</h3><div class="rc-table-scroll"><table><thead><tr><th>Grandezza</th><th>Valore</th><th>u standard</th><th>Metodo e riferimento</th></tr></thead><tbody id="acComparisonRows"></tbody></table></div></div>
       <details class="rc-method-notes"><summary>Ipotesi e limiti delle incertezze</summary><p>Le barre indicano le incertezze standard fornite. La propagazione di Vin/Vout in dB è del primo ordine e richiede indipendenza; sistematici condivisi dai canali non sono inclusi. Il fit tratta frequenze esatte ed errori del modulo indipendenti fra punti. La covarianza locale non è riscalata dai residui; senza u(G) non viene assegnata un’incertezza sperimentale.</p><p>Il taglio dai punti interpola i dB in log(f) al livello G₀/√2. La sua u richiede u(G₀), u dei due punti e indipendenza del riferimento; non comprende l’errore dell’interpolazione o u(f). Il fit usa soltanto il modulo: la fase prevista è un confronto indipendente del modello, non un dato adattato.</p><p>La fase misurata viene riportata su un ramo continuo, con il primo punto in [−180°, 180°). Punti troppo radi possono nascondere avvolgimenti; gli originali restano nel progetto. Residui di fase nel ramo [−180°, 180°). Una sola τ è significativa soltanto se il modello a un polo descrive il circuito.</p></details></div></section></div>
       <footer class="rc-footer"><div class="rc-action-status"><button class="button primary rc-compute" id="acCompute">Analizza i dati</button><span id="acSaveNote" role="status">Calcoli sul dispositivo · nessun invio di dati</span></div><div class="rc-exports"><button class="button" id="acExportSummary" disabled>CSV misure</button><button class="button" id="acExportPoints" disabled>CSV dati e residui</button><button class="button" id="acExportSVG" disabled>SVG Bode</button></div></footer><input id="acCSVFile" type="file" accept=".csv,.txt,text/csv,text/plain" hidden>`;
       document.body.append(this.dialog);
       this.magnitudePlot=new window.LabPlot($('acMagnitudePlot'),p=>$('acMagnitudeReadout').textContent=this.readout(p,false));
       this.phasePlot=new window.LabPlot($('acPhasePlot'),p=>$('acPhaseReadout').textContent=this.readout(p,true));
-      this.residualPlot=new window.LabPlot($('acResidualPlot'),p=>$('acResidualReadout').textContent='f = '+F(p.x,'Hz',4)+' · residuo = '+F(p.residual,$('acResidualQuantity').value==='db'?'dB':'°',4));
+      this.residualPlot=new window.LabPlot($('acResidualPlot'),p=>$('acResidualReadout').textContent='f = '+F(p.x,'Hz',4)+' · '+this.residualPlot.series.map(trace=>trace.label+' = '+F(p[trace.key],this.residualPlot.config.yUnit,4)).join(' · '));
       for(const plot of [this.magnitudePlot,this.phasePlot,this.residualPlot])plot.controls.hidden=true;
       this.bind();
     }
@@ -48,7 +48,7 @@
     }
     async open(){
       try{this.owner=window.RCStudyContext.adapter();this.ctx=await window.RCStudyContext.prepare(this.owner);this.simulationReference=this.owner.free?(this.ctx.acReference==='input'?'input':'source'):'after-generator';this.simulation=this.ctx.voltageGain?this.ctx.bode:[];
-        this.state=copy(this.owner.getAC()||{version:1,reference:this.simulationReference,referenceNote:'',from:null,to:null,g0:1,uG0:null,independentReference:false,fit:true,overlay:true,showPhase:true,residualReference:'fit',residualQuantity:'db',dataset:null,stamp:''});
+        this.state=copy(this.owner.getAC()||{version:1,reference:this.simulationReference,referenceNote:'',from:null,to:null,g0:1,uG0:null,independentReference:false,fit:true,overlay:true,showPhase:true,residualReference:'both',residualQuantity:'db',dataset:null,stamp:''});
         this.result=null;this.populate();this.dirty=true;$('acResult').hidden=true;$('acEmpty').hidden=false;$('acError').hidden=true;this.disableExports();(window.StudentDock?.open(this.dialog)||this.dialog.showModal());
       }catch(e){if(e.name!=='AbortError')window.circuitEditor.note(e.message,true);}
     }
@@ -121,7 +121,7 @@
       $('acContextNote').textContent=s.dataset.name+' · '+refs[s.reference]+(s.referenceNote?' · '+s.referenceNote:'')+' · f = '+F(r.from,'Hz',4)+' → '+F(r.to,'Hz',4);
       const metrics=[['fc dai punti',c?.frequency,c?.uFrequency,'Hz'],['fc dal fit RC',f?.frequency,f?.uFrequency,'Hz'],['τ dal fit RC',f?.tau,f?.uTau,'s'],['Punti originali',r.points.length,null,'']];
       $('acMetrics').innerHTML=metrics.map(([label,v,u,unit])=>`<div><span>${label}</span><strong>${v==null?'—':esc(F(v,unit,5))}</strong><small>${unit===''?'Frequenze nell’intervallo':u==null?'u: non disponibile':'u = '+esc(F(u,unit,3))}</small></div>`).join('');
-      const warnings=[...s.dataset.warnings,...r.warnings];if(!this.ctx.onePole&&s.fit)warnings.push('Il circuito attuale non è identificato come RC a un polo: verifica il modello del fit usando i residui.');if(this.comparable()&&(s.overlay||s.residualReference==='simulation')){const missing=r.points.filter(p=>!Number.isFinite(A.interpolate(this.simulation,p.x,'db'))).length;if(missing)warnings.push(missing+' punti fuori dall’intervallo della simulazione: nessuna estrapolazione.');}if(!this.comparable())warnings.push('Simulazione esclusa dal confronto: riferimento differente o guadagno V/V non disponibile.');
+      const warnings=[...s.dataset.warnings,...r.warnings];if(!this.ctx.onePole&&s.fit)warnings.push('Il circuito attuale non è identificato come RC a un polo: verifica il modello del fit usando i residui.');if(this.comparable()&&(s.overlay||s.residualReference!=='fit')){const missing=r.points.filter(p=>!Number.isFinite(A.interpolate(this.simulation,p.x,'db'))).length;if(missing)warnings.push(missing+' punti fuori dall’intervallo della simulazione: nessuna estrapolazione.');}if(!this.comparable())warnings.push('Simulazione esclusa dal confronto: riferimento differente o guadagno V/V non disponibile.');
       if(s.dataset.format.mode==='amplitudes'&&s.dataset.format.columns.uInput!=null)warnings.push('u(G) da Vin/Vout: assunta indipendenza delle ampiezze, propagazione del primo ordine.');
       if(r.points.some((p,i)=>i&&p.phase!==undefined&&Math.abs(A.wrap(p.phase-r.points[i-1].phase))>120))warnings.push('Salti di fase oltre 120° fra punti: il ramo continuo può essere ambiguo.');
       $('acWarnings').innerHTML=[...new Set(warnings)].map(w=>'<p>'+esc(w)+'</p>').join('');
@@ -129,7 +129,8 @@
       this.rows=[['Guadagno G₀ dichiarato',s.g0,s.uG0,'V/V','Riferimento della lettura a −3,0103 dB'],['fc dai punti',c?.frequency??null,c?.uFrequency??null,'Hz',c?'Interpolazione log(f), fra '+F(c.bracket[0],'Hz')+' e '+F(c.bracket[1],'Hz'):'Nessun attraversamento; nessuna estrapolazione'],['τ equivalente dai punti',c?.tau??null,c?.uFrequency!=null?c.tau*c.uFrequency/c.frequency:null,'s','1/(2πfc) dalla lettura; interpretazione valida per un modello a un polo'],['G₀ dal fit RC',f?.g0??null,f?.uG0??null,'V/V','Parametro stimato dal solo modulo'],['fc dal fit RC',f?.frequency??null,f?.uFrequency??null,'Hz','Modello a un polo; può estrapolare'],['τ equivalente dal fit AC',f?.tau??null,f?.uTau??null,'s','1/(2πfc) del modello RC'],['fc della simulazione',simCut?.frequency??null,null,'Hz',refs[this.simulationReference]],['τ del modello del circuito',this.ctx.reference?.tau??null,null,'s',this.ctx.onePole?'Polo del transitorio':'Costante dominante quando disponibile'],['τ dal fit nel tempo',time?.tau??null,time?.uTau??null,'s',time?'Analisi temporale del progetto; verifica stessa esperienza e possibili correlazioni':'Analizza prima un tratto nel pannello Tempo']];
       $('acComparisonRows').innerHTML=this.rows.map(([l,v,u,unit,note])=>`<tr><th>${esc(l)}</th><td>${v===null?'—':esc(F(v,unit,5))}</td><td>${u===null?'—':esc(F(u,unit,3))}</td><td>${esc(note)}</td></tr>`).join('');
       $('acResidualReference').querySelector('[value=fit]').disabled=!f;$('acResidualReference').querySelector('[value=simulation]').disabled=!this.comparable();
-      if(($('acResidualReference').value==='fit'&&!f)||($('acResidualReference').value==='simulation'&&!this.comparable()))$('acResidualReference').value=f?'fit':'simulation';
+      $('acResidualReference').querySelector('[value=both]').disabled=!f||!this.comparable();
+      if($('acResidualReference').selectedOptions[0]?.disabled)$('acResidualReference').value=f?'fit':'simulation';
       $('acResidualQuantity').querySelector('[value=phase]').disabled=r.points[0].phase===undefined;if(r.points[0].phase===undefined)$('acResidualQuantity').value='db';
       this.draw();for(const id of ['acExportSummary','acExportPoints','acExportSVG'])$(id).disabled=false;
     }
@@ -138,15 +139,26 @@
       const r=this.result,s=this.state,f=r.fit,sim=s.overlay&&this.comparable(),map=new Map(),target=20*Math.log10(s.g0)-10*Math.log10(2),first=Math.log(r.from),span=Math.log(r.to/r.from);
       for(let i=0;i<=240;i++){const x=Math.exp(first+span*i/240);map.set(x,{x});}for(const p of r.points)map.set(p.x,{...p});
       const data=[...map.values()].sort((a,b)=>a.x-b.x).map(p=>({...p,fitDb:f?.predictDb(p.x),fitPhase:f?.predictPhase(p.x),simDb:sim?A.interpolate(this.simulation,p.x,'db'):NaN,simPhase:sim?A.interpolate(this.simulation,p.x,'phase'):NaN,target}));
-      const series=[{key:'db',label:'Dati originali',color:'#64748b',points:true,line:false,sigmaKey:'uDb'},...(f?[{key:'fitDb',label:'Fit RC · modulo',color:'#4264ef'}]:[]),...(sim?[{key:'simDb',label:'Simulazione',color:'#149783',dash:'5 4'}]:[]),{key:'target',label:'G₀ / √2 dichiarato',color:'#c59a62',dash:'3 5'}];
+      const series=[{key:'db',label:'Dati originali',color:'#64748b',points:true,line:false,sigmaKey:'uDb'},...(f?[{key:'fitDb',label:'Fit RC · modulo',color:'#4264ef'}]:[]),...(sim?[{key:'simDb',label:'Simulazione',color:'#149783',dash:'5 4'}]:[]),{key:'target',role:'reference',label:'G₀ / √2 dichiarato',color:'#c59a62',dash:'3 5'}];
       $('acLegend').innerHTML=series.map(t=>`<span><i style="background:${t.color}"></i>${t.label}</span>`).join('');
       const config={data,logX:true,xUnit:'Hz',xLabel:'Frequenza',noZero:true,guides:r.cutoff?[{x:r.cutoff.frequency,label:'fc dai punti'}]:[]};
-      this.magnitudePlot.set({...config,yUnit:'dB',series});
+      this.magnitudePlot.set({...config,yUnit:'dB',yLabel:'Modulo del guadagno',series});
       const hasPhase=r.points[0].phase!==undefined;$('acPhaseSection').hidden=!s.showPhase||(!hasPhase&&!f&&!sim);$('acCurves').classList.toggle('single',$('acPhaseSection').hidden);
       $('acPhaseNote').textContent=hasPhase?'Fase su ramo continuo; primo punto in [−180°, 180°). Blu: previsione del fit del modulo.':'Fase non fornita: le curve visibili sono soltanto previsioni dei modelli.';
-      if(s.showPhase)this.phasePlot.set({...config,yUnit:'°',series:[{key:'continuousPhase',label:'Fase misurata',color:'#64748b',points:true,line:false,sigmaKey:'uPhase'},...(f?[{key:'fitPhase',label:'Previsione RC',color:'#4264ef'}]:[]),...(sim?[{key:'simPhase',label:'Simulazione',color:'#149783',dash:'5 4'}]:[])]});
-      const ref=$('acResidualReference').value,quantity=$('acResidualQuantity').value,usable=ref==='fit'?Boolean(f):this.comparable();$('acResidualDetails').hidden=!usable;
-      if(usable){const residuals=r.points.map(p=>{const expected=ref==='fit'?(quantity==='db'?f.predictDb(p.x):f.predictPhase(p.x)):A.interpolate(this.simulation,p.x,quantity);return{...p,residual:quantity==='db'?p.db-expected:p.phase===undefined?NaN:A.wrap(p.phase-expected),u:quantity==='db'?p.uDb:p.uPhase};});this.residualPlot.set({...config,data:residuals,yUnit:quantity==='db'?'dB':'°',noZero:false,series:[{key:'residual',label:'Residuo',color:'#b07831',points:true,line:false,sigmaKey:'u'}]});if(residuals.every(p=>!Number.isFinite(p.residual)))$('acResidualReadout').textContent='Nessun confronto disponibile nell’intervallo: controlla frequenze, fase e riferimento.';}
+      if(s.showPhase)this.phasePlot.set({...config,yUnit:'°',yLabel:'Fase di uscita − ingresso',series:[{key:'continuousPhase',label:'Fase misurata',color:'#64748b',points:true,line:false,sigmaKey:'uPhase'},...(f?[{key:'fitPhase',label:'Previsione RC',color:'#4264ef'}]:[]),...(sim?[{key:'simPhase',label:'Simulazione',color:'#149783',dash:'5 4'}]:[])]});
+      const ref=$('acResidualReference').value,quantity=$('acResidualQuantity').value,modulus=quantity==='db';
+      const references=[...(ref!=='simulation'&&f?[{key:'fitResidual',label:'Misura − fit RC',color:'#345ac8',role:'fit'}]:[]),
+        ...(ref!=='fit'&&this.comparable()?[{key:'simResidual',label:'Misura − simulazione',color:'#b34c13',role:'model'}]:[])];
+      const residuals=r.points.map(p=>{
+        const difference=prediction=>modulus?p.db-prediction:p.phase===undefined?NaN:A.wrap(p.phase-prediction);
+        return {...p,fitResidual:f?difference(modulus?f.predictDb(p.x):f.predictPhase(p.x)):NaN,
+          simResidual:difference(A.interpolate(this.simulation,p.x,quantity)),sigma:modulus?p.uDb:p.uPhase};
+      });
+      $('acResidualDetails').hidden=!references.length;
+      if(references.length){
+        const residualConfig=window.LabPlot.residualConfig(residuals,references,{logX:true,xUnit:'Hz',xLabel:'Frequenza',yUnit:modulus?'dB':'°'});
+        this.residualPlot.set(residualConfig);$('acResidualNote').textContent=residualConfig.note+(references.length===2?' Blu: misura − fit. Arancione: misura − simulazione.':'');
+      }
     }
     download(text,mime,name){const link=document.createElement('a'),url=URL.createObjectURL(new Blob([text],{type:mime}));link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);$('acSaveNote').textContent='Download richiesto: '+name+'. La destinazione dipende dal browser.';}
     summaryCSV(){
@@ -157,12 +169,23 @@
       const s=this.state,r=this.result,f=r.fit,sim=this.comparable();
       return R.csv([['f_Hz','Vin_V','Vout_V','uVin_V','uVout_V','G_V_V','G_dB','uG_dB','fase_originale_deg','uFase_deg','fase_continua_deg','fit_modulo_dB','residuo_modulo_fit_dB','fase_prevista_RC_deg','residuo_fase_RC_deg','sim_modulo_dB','sim_fase_deg','residuo_modulo_sim_dB','residuo_fase_sim_deg'],...r.points.map(p=>{const db=f?.predictDb(p.x),ph=f?.predictPhase(p.x),sd=sim?A.interpolate(this.simulation,p.x,'db'):NaN,sp=sim?A.interpolate(this.simulation,p.x,'phase'):NaN;return[p.x,p.input,p.output,p.uInput,p.uOutput,p.gain,p.db,p.uDb,p.phase,p.uPhase,p.continuousPhase,db,p.db-db,ph,p.phase===undefined?null:A.wrap(p.phase-ph),sd,sp,p.db-sd,p.phase===undefined?null:A.wrap(p.phase-sp)];})]);
     }
-    exportSVG(){
+    graphExport(){
+      if(this.dirty||!this.result)return null;
       const {state,result}=this;
       const range=refs[state.reference]+' · '+F(result.from,'Hz')+' → '+F(result.to,'Hz');
-      const plots=[{svg:this.magnitudePlot.svg,series:this.magnitudePlot.series,label:'Modulo del guadagno · '+range}];
-      if(!$('acPhaseSection').hidden)plots.push({svg:this.phasePlot.svg,series:this.phasePlot.series,label:'Fase Vout − Vin'});
-      this.download(window.PlotExport.source(plots,'Misure in frequenza RC · '+state.dataset.name),'image/svg+xml','rc-bode-misure.svg');
+      const plots=[{svg:this.magnitudePlot.svg,plot:this.magnitudePlot,series:this.magnitudePlot.series,label:'Modulo del guadagno · '+range}];
+      if(!$('acPhaseSection').hidden)plots.push({svg:this.phasePlot.svg,plot:this.phasePlot,series:this.phasePlot.series,label:'Fase Vout − Vin'});
+      if(!$('acResidualDetails').hidden)plots.push({svg:this.residualPlot.svg,plot:this.residualPlot,series:this.residualPlot.series,label:'Residui del '+($('acResidualQuantity').value==='db'?'modulo':'confronto in fase'),note:this.residualPlot.config.note,residual:true});
+      const p=window.PlotExport.parameter,f=result.fit;
+      return {plots,title:'Misure in frequenza RC · '+state.dataset.name,name:'rc-bode-misure',
+        parameters:f?[p('cutoff','f꜀ dal fit',f.frequency,'Hz',f.uFrequency),p('gain','G₀ dal fit',f.g0,'V/V',f.uG0),
+          p('tau','τ dal fit',f.tau,'s',f.uTau),p('chi2','χ² del fit sul modulo',Number.isFinite(f.reducedChi2)?f.chi2:null),
+          p('reduced-chi2','χ²/ν del fit sul modulo',f.reducedChi2),p('df','ν del fit',f.df)]:
+          [p('cutoff-data','f꜀ interpolata',result.cutoff?.frequency,'Hz')]};
+    }
+    exportSVG(){
+      const spec=this.graphExport();
+      if(spec)window.PlotExport.downloadSVG(spec,this.dialog,this.download.bind(this));
     }
     bind(){
       document.addEventListener('click',e=>{if(e.target.closest('[data-open-ac]')){if(window.rcWorkbench.dialog.open)window.rcWorkbench.dialog.close();this.open();}});

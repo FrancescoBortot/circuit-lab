@@ -8,7 +8,7 @@
   steps.forEach((s,i)=>{s.className='student-import-step';s.dataset.importStep=String(i);});
   const note=document.createElement('p');note.textContent=($('[data-cmp-node]')?'Una tabella per ciascun nodo misurato.':'Una tabella salvata per circuito e tipo di analisi.')+' Riaprendo questo pannello ritrovi i dati: puoi ricalcolare il confronto senza reimportarli. Per sostituirli, carica un altro file o modifica il testo e salva.';steps[0].append(note);steps[0].append(fields[0],$('[data-cmp-raw]'));const instrumentNote=$('[data-cmp-instrument]');if(instrumentNote)steps[0].append(instrumentNote);steps[1].append(fields[1]);const baselineFields=$('[data-cmp-baseline-fields]');if(baselineFields)steps[1].append(baselineFields);
   const independent=$('[data-cmp-independent]')?.closest('label');if(independent)steps[1].append(independent);steps[1].append(preview);
-  for(const selector of ['.comparison-kind-note','.flow-actions','[data-cmp-summary]','.comparison-table']){const el=$(selector);if(el)steps[2].append(el);}
+  for(const selector of ['.comparison-kind-note','.flow-actions','.comparison-fit-controls','[data-cmp-summary]','.comparison-table']){const el=$(selector);if(el)steps[2].append(el);}
   for(const el of [...dialog.querySelectorAll('.comparison-plot')]){
    const table=steps[2].querySelector('.comparison-table'),scope=el.previousElementSibling;
    const cursor=scope?.classList.contains('plot-scope-controls')?scope.previousElementSibling:scope;
@@ -16,6 +16,8 @@
    if(scope?.classList.contains('plot-scope-controls'))steps[2].insertBefore(scope,table);
    steps[2].insertBefore(el,table);
   }
+  const residualNote=$('[data-cmp-residual-note]');
+  if(residualNote)steps[2].insertBefore(residualNote,$('.comparison-table'));
   const controls=document.createElement('div'),back=document.createElement('button'),next=document.createElement('button');
   controls.className='flow-actions';back.textContent='← Indietro';next.textContent='Continua →';controls.append(back,next);
   $('.dialog-heading').after(nav);dialog.append(...steps,controls,status);status.setAttribute('role','status');

@@ -13,3 +13,27 @@
 .rc-file-exports{position:relative;align-self:center}.rc-file-exports>summary{cursor:pointer;font-size:11px;color:#5f7495;padding:8px;white-space:nowrap}.rc-file-exports>div{position:absolute;right:0;bottom:38px;z-index:3;display:grid;gap:7px;padding:12px;background:#fff;border:1px solid #dfe6f2;border-radius:9px;box-shadow:0 8px 30px #24395d20;min-width:160px}.rc-empty-result details{text-align:left;border-top:1px solid #e4eaf4;padding-top:13px;margin-top:16px}.rc-empty-result summary{cursor:pointer;color:#4e6994;font-size:12px}.rc-empty-result details p{font-size:11px;line-height:1.8}.rc-exports #rcContinue{white-space:normal;line-height:1.5;min-height:34px;height:auto;padding-block:7px}@media(max-width:650px){.rc-footer .rc-exports{justify-content:space-between;flex-wrap:wrap}.rc-exports #rcContinue{font-size:11px;min-height:39px}.rc-file-exports>summary{font-size:11px}}
 .rc-exports{align-items:center}
 .rc-launch-panel{min-width:0;height:auto;padding:9px 11px;white-space:normal;overflow-wrap:anywhere;text-align:left}.rc-launch-panel>span{display:block;font-weight:600}.rc-launch-panel>small{display:block;font-size:10px;font-weight:400;margin-top:3px;color:#6a7fa9;line-height:1.6}
+
+.plot-export-options{position:relative;display:inline-block;font-size:12px;color:#25344a}
+.plot-export-options summary{padding:5px 7px;cursor:pointer;white-space:nowrap}
+.plot-export-options>div{position:absolute;z-index:5;right:0;top:100%;display:grid;gap:8px;width:min(310px,calc(100vw - 28px));max-height:min(65vh,490px);overflow:auto;box-sizing:border-box;padding:10px;border:1px solid #9faec1;border-radius:6px;background:#fff;box-shadow:0 6px 18px #21324c24}
+.rc-footer .plot-export-options>div{bottom:100%;top:auto}
+.plot-export-options label,.comparison-fit-controls label{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.plot-export-options select,.comparison-fit-controls input:not([type=checkbox]){min-width:0;padding:4px 6px;border:1px solid #9faec1;border-radius:4px;font:inherit;color:#25344a;background:#fff}
+.comparison-fit-controls{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:8px 0;font-size:12px}
+.comparison-fit-controls[hidden]{display:none}
+.comparison-fit-controls input:not([type=checkbox]){width:8em}
+.comparison-fit-controls p{flex-basis:100%;margin:0}
+.rc-footer .rc-exports{flex-wrap:wrap;flex-shrink:1;justify-content:flex-end}
+.comparison-dialog .plot-export-options[open],.lab-workbench .plot-export-options[open],
+.opamp-workbench .plot-export-options[open]{flex-basis:100%}
+.comparison-dialog .plot-export-options>div,.lab-workbench .plot-export-options>div,
+.rc-file-exports .plot-export-options>div,.opamp-workbench .plot-export-options>div{position:static;width:min(100%,310px);max-height:none;box-shadow:none}
+.rc-file-exports:has(.plot-export-options[open])>div{width:min(330px,calc(100vw - 48px));max-height:70dvh;overflow:auto;box-sizing:border-box}
+.plot-export-options[open] summary{font-weight:600}
+.plot-export-options fieldset{margin:0;padding:5px 8px;min-width:0;border:1px solid #d5deea;border-radius:4px}
+.plot-export-options fieldset[hidden]{display:none}
+.plot-export-options fieldset legend{padding:0 4px;font-weight:600}
+.plot-export-options fieldset>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+.plot-export-options fieldset label,.plot-export-options label.plot-export-check{justify-content:flex-start;line-height:1.35;overflow-wrap:anywhere}
+.plot-export-options input[type=checkbox]{flex:0 0 auto;width:14px;height:14px;min-height:0;margin:2px}

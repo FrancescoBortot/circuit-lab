@@ -1,6 +1,6 @@
 /* Original observations, explicit units and column interpretation. No simulation here. */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./rc-analysis'));else root.ComparisonData=factory(root.RCAnalysis);})(typeof globalThis!=='undefined'?globalThis:this,function(R){
- 'use strict';const X={s:1,ms:1e-3,'µs':1e-6,ns:1e-9,Hz:1,kHz:1e3,MHz:1e6,C:1,nC:1e-9,pC:1e-12,Vpp:1,mVpp:1e-3,V:1,mV:1e-3,A:1,mA:1e-3,'µA':1e-6},Y={V:1,mV:1e-3,'µV':1e-6,'V/V':1,dB:1,'Ω':1,A:1,mA:1e-3,'µA':1e-6};
+ 'use strict';const X={s:1,ms:1e-3,'µs':1e-6,ns:1e-9,Hz:1,kHz:1e3,MHz:1e6,C:1,nC:1e-9,pC:1e-12,Vpp:1,mVpp:1e-3,V:1,mV:1e-3,A:1,mA:1e-3,'µA':1e-6},Y={V:1,mV:1e-3,Vpp:1,mVpp:1e-3,'µV':1e-6,'V/V':1,dB:1,'Ω':1,A:1,mA:1e-3,'µA':1e-6};
  const channels={v2:'V₂',aux:'Vₒ′'};
  const storesRawOnly=(key,f)=>key.startsWith('precision-rectifier:time')||f.subtractColumn!==undefined;
  const channelLabel=f=>channels[f?.target]||(f?.subtractColumn!=null?'Vᴮ − Vᴬ':null);
@@ -8,7 +8,7 @@
  const unitsByAxis={time:['s','ms','µs','ns'],bode:['Hz','kHz','MHz'],charge:['C','nC','pC'],vtc:['Vpp','mVpp'],dc:['V','mV','A','mA','µA'],
   ...Object.fromEntries(currentKinds.map(kind=>[kind,['V','mV']]))};
  const xUnits=kind=>Object.hasOwn(unitsByAxis,kind)?unitsByAxis[kind]:[];
- const yUnits=kind=>kind==='bode'?['V/V','dB','Ω']:currentKinds.includes(kind)?['A','mA','µA']:['V','mV','µV'];
+ const yUnits=kind=>kind==='vtc'?['Vpp','mVpp','V','mV','µV']:kind==='bode'?['V/V','dB','Ω']:currentKinds.includes(kind)?['A','mA','µA']:['V','mV','µV'];
  function parse(raw,format={}){if(typeof raw!=='string'||new TextEncoder().encode(raw).length>200000)throw Error('CSV ammesso fino a 200 kB.');const f={kind:'time',header:true,xColumn:0,yColumn:1,sigmaColumn:null,phaseColumn:null,baselineColumn:null,xUnit:'ms',yUnit:'V',decimal:'.',delimiter:'auto',side:'right',independent:false,...format};
  if(f.target!==undefined&&(f.kind!=='time'||!Object.hasOwn(channels,f.target)))throw Error('Nodo di confronto non valido.');
  const difference=f.subtractColumn!==undefined;

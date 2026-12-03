@@ -38,22 +38,55 @@
    const reference=s.reference.R!==null&&s.reference.C!==null?R.reference(s.reference.R,s.reference.C,s.reference.uR,s.reference.uC,s.reference.rho??0):null;
    if(reference&&!s.reference.independent&&s.reference.rho===undefined)reference.uTau=null;
    const {predict,residuals,...fit}=f;
-   return{source:s.source,origin:s.source==='simulation'?'Campioni della simulazione':s.dataset.name,stamp:current,stale,fit,reference,warnings,method:s.method,finalMode:s.finalMode,points:residuals.map(p=>({x:p.x,y:p.y,fit:p.fit,residual:p.residual,uV:s.source==='experiment'?(p.sigma??s.commonSigma):null}))};
+   const canOverlay=s.source==='experiment'&&s.overlay&&!stale&&context?.stamp===current&&context.points?.length;
+   const pointsWithReferences=residuals.map(p=>{
+    const simulation=canOverlay?R.interpolate(context.points,p.x-(s.deltaTime??0))+(s.deltaVoltage??0):NaN;
+    return {x:p.x,y:p.y,fit:p.fit,residual:p.residual,uV:s.source==='experiment'?(p.sigma??s.commonSigma):null,
+      simulation:Number.isFinite(simulation)?simulation:null,modelResidual:Number.isFinite(simulation)?p.y-simulation:null};
+   });
+   return{source:s.source,origin:s.source==='simulation'?'Campioni della simulazione':s.dataset.name,stamp:current,stale,fit,reference,warnings,method:s.method,finalMode:s.finalMode,points:pointsWithReferences};
   }catch(e){return{source:s.source,error:'Fit RC non allegato: '+e.message};}
  }
  function rcPlot(result,residual=false){
-  const p=result.points,left=68,top=24,width=628,height=173,x0=p[0].x,dx=p.at(-1).x-x0;let min=Infinity,max=-Infinity;
-  for(const row of p){const values=residual?[row.residual]:[row.y,row.fit];for(const v of values){min=Math.min(min,v-(row.uV||0));max=Math.max(max,v+(row.uV||0));}}
-  if(residual){min=Math.min(min,0);max=Math.max(max,0);}const pad=(max-min||Math.max(Math.abs(max),1e-6))*.08;min-=pad;max+=pad;const x=v=>left+(v-x0)/dx*width,y=v=>top+(max-v)/(max-min)*height,coords=key=>p.map(v=>x(v.x).toFixed(2)+','+y(v[key]).toFixed(2)).join(' '),color=residual?'#aa7433':'#77869a';
-  let marks='';for(let i=0;i<=4;i++){const t=x0+dx*i/4,v=min+(max-min)*i/4;marks+='<path d="M'+x(t)+' '+top+'V'+(top+height)+'M'+left+' '+y(v)+'H'+(left+width)+'" stroke="#e5eaf2"/><text x="'+x(t)+'" y="220" text-anchor="middle">'+esc(L.format(t,'s',3))+'</text><text x="60" y="'+(y(v)+4)+'" text-anchor="end">'+esc(L.format(v,'V',3))+'</text>';}
-  const bars=p.filter(v=>v.uV>0).map(v=>{const value=residual?v.residual:v.y;return'<path d="M'+x(v.x).toFixed(2)+' '+y(value-v.uV).toFixed(2)+'V'+y(value+v.uV).toFixed(2)+'" stroke="#9aaac2"/>';}).join('');
-  const observations=result.source==='experiment'?p.map(v=>'<circle cx="'+x(v.x).toFixed(2)+'" cy="'+y(residual?v.residual:v.y).toFixed(2)+'" r="2.5" fill="'+color+'"/>').join(''):'<polyline points="'+coords(residual?'residual':'y')+'" fill="none" stroke="'+color+'" stroke-width="1.4"/>',f=result.fit,curve=Array.from({length:221},(_,i)=>{const t=x0+dx*i/220,value=f.finalValue+f.a*Math.exp(-(t-f.t0)/f.tau);return x(t).toFixed(2)+','+y(value).toFixed(2);}).join(' ');
-  return'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 250" role="img" aria-label="'+(residual?'Residui RC in volt':'Curva RC e fit in volt')+'"><rect width="720" height="250" fill="white"/><g font-family="Arial" font-size="11" fill="#53657f">'+marks+'<text x="382" y="243" text-anchor="middle">Tempo</text></g>'+(residual?'<path d="M'+left+' '+y(0)+'H'+(left+width)+'" stroke="#9baac0" stroke-dasharray="4 3"/>':'')+bars+observations+(residual?'':'<polyline points="'+curve+'" fill="none" stroke="#4264ef" stroke-width="1.8"/>')+'</svg>';
+  const normalized=residual&&result.points.some(point=>point.uV>0);
+  const p=normalized?result.points.filter(point=>point.uV>0).map(point=>({...point,uV:null,
+   residual:point.residual/point.uV,modelResidual:point.modelResidual===null?null:point.modelResidual/point.uV})):result.points;
+  const modelKey=residual?'modelResidual':'simulation';
+  const left=68,top=24,width=628,height=173,x0=result.points[0].x,dx=result.points.at(-1).x-x0;
+  let min=residual?0:Infinity,max=residual?0:-Infinity;
+  for(const point of p)for(const value of (residual?[point.residual,point[modelKey]]:[point.y,point.fit,point[modelKey]])){
+   if(!Number.isFinite(value))continue;
+   min=Math.min(min,value-(point.uV||0));max=Math.max(max,value+(point.uV||0));
+  }
+  const pad=(max-min||Math.max(Math.abs(max),1e-6))*.08;min-=pad;max+=pad;
+  const x=v=>left+(v-x0)/dx*width,y=v=>top+(max-v)/(max-min)*height;
+  const line=(key,color,points=p)=>{
+   let path='',started=false;
+   for(const point of points){if(!Number.isFinite(point[key])){started=false;continue;}path+=(started?'L':'M')+x(point.x).toFixed(2)+' '+y(point[key]).toFixed(2);started=true;}
+   return '<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="1.5"/>';
+  };
+  const dots=(key,color)=>p.filter(point=>Number.isFinite(point[key])).map(point=>'<circle cx="'+x(point.x).toFixed(2)+'" cy="'+y(point[key]).toFixed(2)+'" r="2.3" fill="'+color+'"/>').join('');
+  let marks='';for(let i=0;i<=4;i++){
+   const t=x0+dx*i/4,v=min+(max-min)*i/4;
+   marks+='<path d="M'+x(t)+' '+top+'V'+(top+height)+'M'+left+' '+y(v)+'H'+(left+width)+'" stroke="#e5eaf2"/><text x="'+x(t)+'" y="220" text-anchor="middle">'+esc(L.format(t,'s',3))+'</text><text x="60" y="'+(y(v)+4)+'" text-anchor="end">'+esc(L.format(v,normalized?'':'V',3))+'</text>';
+  }
+  const bars=p.filter(point=>point.uV>0).map(point=>{
+   const value=residual?point.residual:point.y;
+   return '<path d="M'+x(point.x).toFixed(2)+' '+y(value-point.uV).toFixed(2)+'V'+y(value+point.uV).toFixed(2)+'" stroke="#9aaac2"/>';
+  }).join('');
+  const curve=residual?[]:Array.from({length:221},(_,i)=>{
+   const x=x0+dx*i/220,f=result.fit;
+   return {x,fit:f.finalValue+f.a*Math.exp(-(x-f.t0)/f.tau)};
+  });
+  const observations=residual?dots('residual','#4264ef')+dots('modelResidual','#a74925'):
+   (result.source==='experiment'?dots('y','#77869a'):line('y','#77869a'))+line('fit','#4264ef',curve)+line('simulation','#a74925');
+  const axis=residual?(normalized?'Scarto / u':'Scarto (V)'):'Tensione di uscita (V)';
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 250" role="img" aria-label="'+axis+'"><rect width="720" height="250" fill="white"/><g font-family="Arial" font-size="11" fill="#53657f">'+marks+'<text x="68" y="15">'+axis+'</text><text x="382" y="243" text-anchor="middle">Tempo</text></g>'+(residual?'<path d="M'+left+' '+y(0)+'H'+(left+width)+'" stroke="#53657f" stroke-dasharray="4 3"/>':'')+bars+observations+'</svg>';
  }
  function rcSection(result,tbl,format){
   if(!result)return'';if(result.error)return'<h2>Fit RC</h2><p>'+esc(result.error)+'</p>';
   const f=result.fit;
-  return'<h2>Fit RC · '+(result.source==='simulation'?'simulazione':'dati importati')+'</h2><p>'+esc(result.origin)+' · '+f.count+' campioni originali nell’intervallo '+esc(format(f.from,'s'))+'–'+esc(format(f.to,'s'))+'. Risultati ricalcolati dai dati e dalle impostazioni salvate.</p><p>V(t) = V∞ + A exp[−(t − t₀)/τ]. Metodo: '+(result.method==='log'?'retta dei logaritmi':'minimi quadrati sulle tensioni')+'; V∞ '+(result.finalMode==='fixed'?'noto, assunto esatto':'stimato dal fit')+'.</p>'+tbl(['Grandezza','Valore','u standard'],[['τ dal fit',format(f.tau,'s'),format(f.uTau,'s')],['V∞',format(f.finalValue,'V'),format(f.uFinal,'V')],['A',format(f.a,'V'),format(f.uA,'V')],['τ da R·C di confronto',format(result.reference?.tau,'s'),format(result.reference?.uTau,'s')],['RMS residui',format(f.rms,'V'),'—'],['χ² / ν',format(f.reducedChi2),'ν = '+f.df]])+'<p>'+esc(result.source==='simulation'?'Fit numerico della simulazione: nessuna incertezza sperimentale assegnata.':'Fit con tempi assunti esatti e contributi di tensione indipendenti tra punti. Il bilancio metrologico, quando presente, è un calcolo separato con i contributi aggiuntivi dichiarati.')+'</p><p class="note">'+esc(result.warnings.join(' '))+'</p><h3>Dati e fit</h3><p class="note">Grigio: dati · blu: fit. Barre: u(V) standard quando fornite.</p>'+rcPlot(result)+'<h3>Residui · dati − fit</h3>'+rcPlot(result,true);
+  return'<h2>Fit RC · '+(result.source==='simulation'?'simulazione':'dati importati')+'</h2><p>'+esc(result.origin)+' · '+f.count+' campioni originali nell’intervallo '+esc(format(f.from,'s'))+'–'+esc(format(f.to,'s'))+'. Risultati ricalcolati dai dati e dalle impostazioni salvate.</p><p>V(t) = V∞ + A exp[−(t − t₀)/τ]. Metodo: '+(result.method==='log'?'retta dei logaritmi':'minimi quadrati sulle tensioni')+'; V∞ '+(result.finalMode==='fixed'?'noto, assunto esatto':'stimato dal fit')+'.</p>'+tbl(['Grandezza','Valore','u standard'],[['τ dal fit',format(f.tau,'s'),format(f.uTau,'s')],['V∞',format(f.finalValue,'V'),format(f.uFinal,'V')],['A',format(f.a,'V'),format(f.uA,'V')],['τ da R·C di confronto',format(result.reference?.tau,'s'),format(result.reference?.uTau,'s')],['RMS residui',format(f.rms,'V'),'—'],['χ² / ν',format(f.reducedChi2),'ν = '+f.df]])+'<p>'+esc(result.source==='simulation'?'Fit numerico della simulazione: nessuna incertezza sperimentale assegnata.':'Fit con tempi assunti esatti e contributi di tensione indipendenti tra punti. Il bilancio metrologico, quando presente, è un calcolo separato con i contributi aggiuntivi dichiarati.')+'</p><p class="note">'+esc(result.warnings.join(' '))+'</p><h3>Dati e fit</h3><p class="note">Grigio: dati · blu: fit. Barre: u(V) standard quando fornite.</p>'+rcPlot(result)+'<h3>Residui del confronto</h3><p class="note">Blu: dati − fit.'+(result.points.some(point=>Number.isFinite(point.modelResidual))?' Arancione: dati − simulazione.':'')+(result.points.some(point=>point.uV>0)?' Scarti divisi per u(V).':'')+'</p>'+rcPlot(result,true);
  }
  function rcCSV(result){const f=result.fit;return R.csv([['grandezza','valore_SI','u_standard_SI','unita'],['tau_fit',f.tau,f.uTau,'s'],['V_infinito',f.finalValue,f.uFinal,'V'],['A',f.a,f.uA,'V'],['tau_R_C',result.reference?.tau,result.reference?.uTau,'s'],['inizio_fit',f.from,null,'s'],['fine_fit',f.to,null,'s'],['RMS_residui',f.rms,null,'V'],['chi2_ridotto',f.reducedChi2,null,'1'],['origine',result.origin,null,''],['tipo_dati',result.source,null,''],['riferimento_circuito',result.stamp,null,''],...result.warnings.map(w=>['nota',w,null,''])]);}
  function semiconductorSection(doc,guided,tbl,format,simulation){

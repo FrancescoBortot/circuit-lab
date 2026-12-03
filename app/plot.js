@@ -254,7 +254,7 @@
       if(!sameScope&&config.scope){this.splitY=config.defaultSplitY!==false;this.verticalSteps={};this.traceAxes.clear();this.resetDivisionInputs();}
       this.config=config;this.data=config.data;this.series=config.series.filter(s=>s.visible!==false);this.toDomain=config.logX?x=>Math.log10(x):x=>x;this.fromDomain=config.logX?x=>10**x:x=>x;
       this.trajectory=config.parametric?this.data.slice().sort((a,b)=>a.time-b.time):null;
-      this.domain=[this.toDomain(this.data[0].x),this.toDomain(this.data.at(-1).x)];if(this.domain[0]===this.domain[1]){const gap=config.logX?.1:Math.max(Math.abs(this.domain[0])*.05,1e-9);this.domain=[this.domain[0]-gap,this.domain[1]+gap];}if(!same)this.view=[...this.domain];
+      this.domain=(config.xRange??[this.data[0].x,this.data.at(-1).x]).map(this.toDomain);if(this.domain[0]===this.domain[1]){const gap=config.logX?.1:Math.max(Math.abs(this.domain[0])*.05,1e-9);this.domain=[this.domain[0]-gap,this.domain[1]+gap];}if(!same||(config.xRange&&(this.view[0]<this.domain[0]||this.view[1]>this.domain[1])))this.view=[...this.domain];
       this.cursorA=same?window.LabMeasurements.nearest(this.data,ax):this.data[Math.floor((this.data.length-1)*.15)];
       this.cursorB=same?window.LabMeasurements.nearest(this.data,bx):this.data[Math.floor((this.data.length-1)*.65)];
       this.cursor=this.activeCursor==='b'&&this.dual?this.cursorB:this.cursorA;this.syncControls();this.syncScope();this.draw();
@@ -307,11 +307,20 @@
     }
     inspectSample(index){if(!Number.isInteger(index)||!this.data[index])return false;this.activeCursor='a';this.cursorA=this.cursor=this.data[index];const x=this.toDomain(this.cursor.x),span=this.view[1]-this.view[0];if(x<this.view[0]||x>this.view[1]){const start=clamp(x-span/2,this.domain[0],this.domain[1]-span);this.view=[start,start+span];this.draw();}else this.drawCursor();this.syncControls();this.onStateChange?.();return true;}
     setFraction(f){this.inspectDomain(this.domain[0]+clamp(f,0,1)*(this.domain[1]-this.domain[0]),true);}
-    draw(){
+    exportSVG(width,height,options){
+      const target=this.svg.cloneNode(false);
+      this.draw({target,width,height,...options});
+      return target;
+    }
+    draw(exportView){
       if(!this.data.length)return;
-      const split=this.config.scope&&this.splitY&&this.config.series.length>1;
-      const groups=split?['A','B'].map(axis=>({axis,traces:this.series.filter(s=>this.axisFor(s)===axis)})).filter(g=>g.traces.length):[{axis:'A',traces:this.series}];
-      const rect=this.svg.parentElement.getBoundingClientRect(),w=Math.max(250,rect.width),h=Math.max(140,rect.height),left=split?68:60,right=groups.some(g=>g.axis==='B')?68:24,top=21,bottom=35,pw=w-left-right,ph=h-top-bottom;
+      const series=exportView?.series??this.series;
+      const split=this.config.scope&&this.splitY&&(exportView?.series?series.length:this.config.series.length)>1;
+      const groups=split?['A','B'].map(axis=>({axis,traces:series.filter(s=>this.axisFor(s)===axis)})).filter(g=>g.traces.length):[{axis:'A',traces:series}];
+      const rect=exportView??this.svg.parentElement.getBoundingClientRect(),w=Math.max(250,rect.width),h=Math.max(140,rect.height);
+      const widescreen=Boolean(exportView&&w>=1400);
+      const left=widescreen?102:split?68:60,right=groups.some(g=>g.axis==='B')?left:widescreen?44:24;
+      const top=widescreen?32:21,bottom=widescreen?56:35,pw=w-left-right,ph=h-top-bottom;
       const x=value=>left+(this.toDomain(value)-this.view[0])/(this.view[1]-this.view[0])*pw;
       const logY=this.config.logY,domainY=logY?Math.log10:v=>v;
       const validY=v=>Number.isFinite(v)&&(!logY||v>0);
@@ -319,16 +328,16 @@
       const viewSamples=visible.length?visible:this.view.map(v=>window.LabMeasurements.nearest(this.data,this.fromDomain(v)));
       const extentSamples=split?this.data:viewSamples;
       const traceY=new Map();
-      const verticalSteps=new Map(),scope=this.config.scope,activeRef=this.hasActiveReference()?this.referenceTrace:null;
-      const refTarget=activeRef?(this.series.find(s=>s.key===activeRef.key)||this.series.find(s=>s.key==='out')||this.series[0]):null;
+      const verticalSteps=new Map(),scope=this.config.scope,activeRef=exportView?.includeReference!==false&&this.hasActiveReference()?this.referenceTrace:null;
+      const refTarget=activeRef?(series.find(s=>s.key===activeRef.key)||series.find(s=>s.key==='out')||series[0]):null;
       const refAxis=refTarget?this.axisFor(refTarget):'A';
-      this.geometry={w,h,left,right,top,bottom,pw,ph,x,traceY,validY,verticalSteps};
+      if(!exportView)this.geometry={w,h,left,right,top,bottom,pw,ph,x,traceY,validY,verticalSteps};
       const num=v=>new Intl.NumberFormat('it-IT',{maximumSignificantDigits:4}).format(v);
       let html=`<defs><clipPath id="${this.svg.id}-clip"><rect x="${left}" y="${top}" width="${pw}" height="${ph}"/></clipPath></defs>`;
       for(const [index,{axis,traces}] of groups.entries()){
         let min=Infinity,max=-Infinity;
         const manual=this.verticalSteps[axis];
-        const extentTraces=scope&&this.config.sharedAutoY&&manual===undefined?this.series:traces;
+        const extentTraces=scope&&this.config.sharedAutoY&&manual===undefined?series:traces;
         for(const sample of extentSamples)for(const series of extentTraces){
           const value=sample[series.key];
           if(!validY(value))continue;
@@ -370,9 +379,9 @@
           if(split)html+=`<path d="M${edge},${py}h${atRight?5:-5}" stroke="#8496b1"/>`;
           if(!scope||i%2===0||zero)html+=`<text x="${labelX}" y="${py+4}" text-anchor="${anchor}">${tickLabel}</text>`;
         }
-        const unit=this.config.yLabel?this.config.yLabel+' ('+yScale.unit+')':yScale.unit;
+        const unit=this.config.yLabel?[this.config.yLabel,yScale.unit&&('('+yScale.unit+')')].filter(Boolean).join(' '):yScale.unit;
         const channel=scope?(this.splitY?this.axisName(axis):this.config.namedMeasurementPoints?'Asse Y':'Y')+' · ':'';
-        html+=`<text x="${atRight?w-8:8}" y="12" text-anchor="${atRight?'end':'start'}" class="axis-unit" data-y-axis="${axis}">${channel}${unit}</text>`;
+        html+=`<text x="${atRight?w-8:8}" y="${widescreen?23:12}" text-anchor="${atRight?'end':'start'}" class="axis-unit" data-y-axis="${axis}">${channel}${unit}</text>`;
         if(split){
           const spacing=Math.min(21,(pw/2-10)/traces.length);
           for(const [i,s] of traces.entries()){
@@ -387,16 +396,16 @@
         const first=Math.ceil(this.view[0]),last=Math.floor(this.view[1]);
         xticks=last-first>=1?Array.from({length:last-first+1},(_,i)=>10**(first+i)):
           ticks(this.fromDomain(this.view[0]),this.fromDomain(this.view[1]),5);
-      }else xticks=ticks(...this.view,Math.max(3,Math.floor(pw/100)));
+      }else xticks=ticks(...this.view,Math.max(3,Math.floor(pw/(widescreen?170:100))));
       const timeScale=RCModel.scale(this.view[1]-this.view[0],this.config.xUnit);
       const tickEvery=scope?pw<420?5:pw<700?2:1:1;
       for(const [i,v] of xticks.entries()){
         html+=`<path d="M${x(v)},${top}V${h-bottom}" stroke="#f0f3f7"/>`;
-        if(i%tickEvery===0)html+=`<text x="${x(v)}" y="${h-bottom+22}" text-anchor="middle">${this.config.logX?M.format(v,this.config.xUnit):num(v/timeScale.factor)}</text>`;
+        if(i%tickEvery===0)html+=`<text x="${x(v)}" y="${h-bottom+(widescreen?26:22)}" text-anchor="middle">${this.config.logX?M.format(v,this.config.xUnit):num(v/timeScale.factor)}</text>`;
       }
       const xLabel=this.config.xLabel+(this.config.logX||!timeScale.unit?'':' ('+timeScale.unit+')');
-      html+=`<text x="${w-right}" y="${h-2}" text-anchor="end" class="axis-unit">${xLabel}</text><g clip-path="url(#${this.svg.id}-clip)">`;
-      for(const guide of this.config.guides||[]){if(this.toDomain(guide.x)>this.view[0]&&this.toDomain(guide.x)<this.view[1])html+=`<path d="M${x(guide.x)},${top+13}V${h-bottom}" stroke="#bcc9e5" stroke-dasharray="3 5"/><text x="${x(guide.x)+5}" y="${top+10}" class="guide-text">${guide.label}</text>`;}
+      html+=`<text x="${w-right}" y="${h-(widescreen?4:2)}" text-anchor="end" class="axis-unit">${xLabel}</text><g clip-path="url(#${this.svg.id}-clip)">`;
+      for(const guide of (exportView?.includeGuides===false?[]:this.config.guides)||[]){if(this.toDomain(guide.x)>this.view[0]&&this.toDomain(guide.x)<this.view[1])html+=`<path d="M${x(guide.x)},${top+13}V${h-bottom}" stroke="#bcc9e5" stroke-dasharray="3 5"/><text x="${x(guide.x)+5}" y="${top+10}" class="guide-text">${guide.label}</text>`;}
       if(activeRef&&traceY.has('__ref__')){
         const yRef=traceY.get('__ref__'),samples=activeRef.points;let refPath='',started=false;
         for(let i=0;i<samples.length;i++){
@@ -408,12 +417,21 @@
         }
         if(refPath)html+=`<path class="plot-ref-trace" d="${refPath}" stroke="${activeRef.color}" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>`;
       }
-      for(const s of this.series){const y=traceY.get(s.key),ordered=this.trajectory||this.data,samples=s.sparse?ordered.filter(row=>Object.hasOwn(row,s.key)):ordered;let path='',started=false;for(let i=0;i<samples.length;i++){const d=samples[i];if(!validY(d[s.key])){started=false;continue;}const domain=this.toDomain(d.x);if(!this.trajectory&&domain<this.view[0]&&i+1<samples.length&&this.toDomain(samples[i+1].x)<this.view[0])continue;if(!this.trajectory&&domain>this.view[1]&&i>0&&this.toDomain(samples[i-1].x)>this.view[1])continue;path+=(started?'L':'M')+x(d.x).toFixed(2)+','+y(d[s.key]).toFixed(2);started=true;}
+      if(this.config.residual&&groups.length===1){
+        const y=traceY.get(series[0]?.key);
+        if(y)html+=`<path data-plot-zero="" d="M${left},${y(0)}H${w-right}" stroke="#475569" stroke-dasharray="5 4"/>`;
+      }
+      for(const [index,s] of series.entries()){const y=traceY.get(s.key),ordered=this.trajectory||this.data,samples=s.sparse?ordered.filter(row=>Object.hasOwn(row,s.key)):ordered;let path='',started=false;for(let i=0;i<samples.length;i++){const d=samples[i];if(!validY(d[s.key])){started=false;continue;}const domain=this.toDomain(d.x);if(!this.trajectory&&domain<this.view[0]&&i+1<samples.length&&this.toDomain(samples[i+1].x)<this.view[0])continue;if(!this.trajectory&&domain>this.view[1]&&i>0&&this.toDomain(samples[i-1].x)>this.view[1])continue;path+=(started?'L':'M')+x(d.x).toFixed(2)+','+y(d[s.key]).toFixed(2);started=true;}
+        html+=`<g data-plot-series="${index}">`;
         if(s.line!==false)html+=`<path d="${path}" stroke="${s.color}" stroke-width="${s.key==='out'?2.4:1.7}" fill="none" stroke-linejoin="round" stroke-linecap="round"${s.dash?' stroke-dasharray="'+s.dash+'"':''}${this.config.namedMeasurementPoints?' data-measure-curve="'+s.key+'"':''}/>`;
         if(s.points===true||s.sigmaKey)for(const d of visible){if(!validY(d[s.key]))continue;const px=x(d.x),py=y(d[s.key]),sigma=d[s.sigmaKey];if(s.sigmaKey&&Number.isFinite(sigma)&&sigma>0&&validY(d[s.key]-sigma)){const a=y(d[s.key]-sigma),b=y(d[s.key]+sigma);html+=`<path d="M${px},${a}V${b}M${px-3},${a}h6M${px-3},${b}h6" stroke="${s.color}" stroke-width="1" fill="none"/>`;}if(s.points===true)html+=`<circle cx="${px}" cy="${py}" r="2.6" fill="${s.color}" stroke="white" stroke-width=".7"/>`;}
+        html+='</g>';
       }
       html+=`<g id="${this.svg.id}-cursor"></g></g>`;
-      this.svg.setAttribute('viewBox',`0 0 ${w} ${h}`);this.svg.innerHTML=html;this.drawCursor();
+      const target=exportView?.target??this.svg;
+      target.setAttribute('viewBox',`0 0 ${w} ${h}`);target.innerHTML=html;
+      if(exportView)return;
+      this.drawCursor();
       if(this.config.scope){
         this.syncDivisions();
         const travel=this.domain[1]-this.domain[0]-(this.view[1]-this.view[0]);
@@ -445,5 +463,22 @@
     }
 
   }
+  LabPlot.residualConfig=function(rows,references,axes){
+    const comparable=rows.filter(row=>references.some(ref=>Number.isFinite(row[ref.key])));
+    const positive=row=>Number.isFinite(row.sigma)&&row.sigma>0;
+    const normalized=comparable.some(positive);
+    const data=rows.map(row=>({...row,...Object.fromEntries(references.map(({key})=>{
+      const raw=row[key];
+      const value=normalized&&Number.isFinite(raw)?(positive(row)?raw/row.sigma:NaN):raw;
+      return [key,Number.isFinite(value)?value:null];
+    }))}));
+    const omitted=normalized?comparable.filter(row=>!positive(row)).length:0;
+    const note=!comparable.length?'Nessun residuo disponibile nell’intervallo.':normalized?'Residui divisi per l’incertezza standard della misura.'+
+      (omitted?' Punti senza incertezza standard positiva omessi dai residui: '+omitted+'.':''):
+      'Residui nelle unità della misura. Per normalizzarli serve un’incertezza standard positiva.';
+    return {...axes,data,logY:false,noZero:false,residual:true,yUnit:normalized?'':axes.yUnit,
+      yLabel:normalized?'Scarto / u':'Scarto',plainY:normalized,
+      series:references.map(ref=>({...ref,points:true,line:false,sigmaKey:normalized?undefined:'sigma'})),note};
+  };
   window.LabPlot=LabPlot;
 })();

@@ -10,63 +10,232 @@
    for(const key of keys)copies[i].style.setProperty(key,style.getPropertyValue(key));
   });
  }
- function build(plots,title){
-  const root=document.createElementNS(ns,'svg');
-  const items=plots.map(({svg,series=[],label='',note=''})=>{
-   const [,,w,h]=(svg.getAttribute('viewBox')||'0 0 700 240').split(/\s+/).map(Number);
-   return{svg,series,label,note,w,h};
+ const themes={
+  laboratory:{font:'Arial, sans-serif',ink:'#182230',grid:'#dce3eb',frame:'#8493a4',data:'#2477a8',fit:'#c92832',model:'#14756e'},
+  vtc:{font:'Arial, sans-serif',ink:'#191919',grid:'#f0f0f0',frame:'#282828',data:'#191919',fit:'#2449c7',model:'#c82831'}
+ };
+ const controls=new WeakMap();
+ const category=series=>series.role??(/fit/i.test(series.key)?'fit':series.points===true&&series.line===false?'data':'model');
+ const categoryNames={data:'Dati',fit:'Fit',model:'Modello'};
+ function traceColor(series,theme,index=0,total=1){
+  if(!theme)return series.color||'#23324a';
+  if(total>1&&category(series)==='model')return [theme.model,theme.fit,'#6e3d8d','#846400','#00687b','#6d3949','#365d99','#556530'][index%8];
+  return theme[category(series)]||series.color||theme.ink;
+ }
+ function mainSeries(item){
+  return (item.series??[]).filter(series=>series.visible!==false&&
+    (!item.plot?.data||item.plot.data.some(row=>Number.isFinite(row[series.key])&&(!item.plot.config?.logY||row[series.key]>0))));
+ }
+ function traceOptions(plots){
+  const main=plots.filter(item=>!item.residual);
+  const scientific=main.some(item=>mainSeries(item).some(series=>['data','fit'].includes(category(series))));
+  const choices=new Map();
+  for(const item of main){
+   for(const series of mainSeries(item)){
+    const role=category(series);
+    const id=scientific&&categoryNames[role]?role:'trace:'+series.key;
+    choices.set(id,{label:scientific&&categoryNames[role]?categoryNames[role]:series.label});
+   }
+   if(item.plot?.hasActiveReference?.())choices.set('reference',{label:item.plot.referenceTrace.label});
+  }
+  return {scientific,choices};
+ }
+ function traceID(series,scientific){
+  const role=category(series);
+  return scientific&&categoryNames[role]?role:'trace:'+series.key;
+ }
+ function parameter(id,label,value,unit='',uncertainty){
+  if(!Number.isFinite(value))return null;
+  const format=v=>window.LabModel.format(v,unit,5);
+  return {id,label,text:label+' = '+format(value)+(Number.isFinite(uncertainty)?' ± '+format(uncertainty):'')};
+ }
+ function addControls(button,withResiduals=false,describe=()=>null){
+  const group=document.createElement('details');
+  group.className='plot-export-options';group.setAttribute('data-plot-export-options','');
+  group.innerHTML='<summary>Opzioni grafico</summary><div>'+
+    '<label>Stile <select aria-label="Stile del grafico" data-plot-style><option value="laboratory">Griglia chiara</option><option value="vtc">Cornice a contrasto</option></select></label>'+
+    '<label>Dimensioni <select aria-label="Dimensioni del grafico" data-plot-layout><option value="standard">Standard</option><option value="screen">Schermo intero (16:9)</option></select></label>'+
+    (withResiduals?'<label>Includi <select aria-label="Contenuto del grafico" data-plot-content><option value="plot">Solo grafico</option><option value="all" selected>Grafico e residui</option></select></label>':'')+
+    '<fieldset data-plot-traces><legend>Tracce da scaricare</legend><div></div></fieldset>'+
+    '<label class="plot-export-check"><input type="checkbox" data-plot-legend checked> Mostra legenda</label>'+
+    '<fieldset data-plot-legend-items><legend>Voci in legenda</legend><div></div></fieldset>'+
+    '<fieldset data-plot-parameters><legend>Parametri in legenda</legend><div></div></fieldset></div>';
+  const selected=new Map();
+  function lists(spec){
+   const {choices}=traceOptions(spec?.plots??[]);
+   const legend=group.querySelector('[data-plot-legend]').checked!==false;
+   const content=group.querySelector('[data-plot-content]')?.value!=='plot';
+   const legendEntries=[...choices];
+   if(content){
+    const residualEntries=new Map();
+    for(const item of spec?.plots??[])if(item.residual){
+     for(const s of mainSeries(item))residualEntries.set('residual:'+category(s),{label:s.label});
+    }
+    legendEntries.push(...residualEntries);
+   }
+   for(const [selector,entries,checked] of [['traces',choices,true],['legend-items',legendEntries,true],
+    ['parameters',new Map((spec?.parameters??[]).filter(Boolean).map(p=>[p.id,p])),false]]){
+    const field=group.querySelector('[data-plot-'+selector+']'),list=field.querySelector('div');
+    field.hidden=Array.from(entries).length===0||(selector!=='traces'&&!legend);
+    const keys=Array.from(entries,([key,item])=>key+':'+item.label).join('|');
+    if(list.dataset.keys===keys)continue;
+    list.dataset.keys=keys;
+    list.replaceChildren();
+    for(const [key,item] of entries){
+     const label=document.createElement('label'),input=document.createElement('input');
+     input.type='checkbox';input.dataset.plotChoice=selector+':'+key;
+     input.checked=selected.get(input.dataset.plotChoice)??checked;
+     label.append(input,document.createTextNode(item.label));list.append(label);
+    }
+   }
+  }
+  controls.set(group,{describe,lists,selected});
+  group.querySelector('summary').addEventListener('click',()=>lists(describe()));
+  group.addEventListener('toggle',()=>{if(group.open)lists(describe());});
+  for(const event of ['input','change'])group.addEventListener(event,e=>{
+   e.stopPropagation();
+   if(e.target.dataset.plotChoice!==undefined)selected.set(e.target.dataset.plotChoice,e.target.checked);
+   if(e.target.matches('[data-plot-legend],[data-plot-content]'))lists(describe());
   });
-  const width=Math.max(640,...items.map(p=>p.w));
+  button.before(group);return group;
+ }
+ function settings(group,spec){
+  const control=controls.get(group);
+  if(control&&spec)control.lists(spec);
+  const options={style:group?.querySelector('[data-plot-style]')?.value||'laboratory',layout:group?.querySelector('[data-plot-layout]')?.value,
+    includeResiduals:group?.querySelector('[data-plot-content]')?.value!=='plot',showLegend:group?.querySelector('[data-plot-legend]')?.checked!==false};
+  if(control){
+   const inputs=selector=>[...group.querySelectorAll('[data-plot-'+selector+'] input')];
+   const selected=selector=>new Set(inputs(selector).filter(input=>input.checked).map(input=>input.dataset.plotChoice.slice(selector.length+1)));
+   if(inputs('traces').length)options.traces=selected('traces');
+   if(inputs('legend-items').length)options.legendItems=selected('legend-items');
+   options.parameters=(spec?.parameters??[]).filter(p=>p&&selected('parameters').has(p.id));
+  }
+  return options;
+ }
+ function build(plots,title,options={}){
+  const root=document.createElementNS(ns,'svg');
+  const theme=themes[options.style];
+  const screen=options.layout==='screen';
+  const {scientific}=traceOptions(plots);
+  const items=plots.map(item=>{
+   const {svg,plot,label='',note='',residual}=item;
+   const [,,w,h]=(svg.getAttribute('viewBox')||'0 0 700 240').split(/\s+/).map(Number);
+   const fullSeries=mainSeries(item);
+   const hasData=!options.traces||options.traces.has('data');
+   const series=fullSeries.filter(s=>!options.traces||(residual?hasData&&options.traces.has(category(s)):options.traces.has(traceID(s,scientific))));
+   const ref=plot?.hasActiveReference?.()&&(!options.traces||options.traces.has('reference'))?plot.referenceTrace:null;
+   const models=fullSeries.filter(s=>category(s)==='model');
+   const legend=options.showLegend===false?[]:series
+    .map(s=>({series:s,color:traceColor(s,theme,models.indexOf(s),models.length)}))
+    .filter(({series:s})=>!options.legendItems||options.legendItems.has(residual?'residual:'+category(s):traceID(s,scientific)));
+   if(ref&&options.showLegend!==false&&(!options.legendItems||options.legendItems.has('reference')))legend.push({series:{label:ref.label,dash:'6 4'},color:ref.color});
+   return{svg,plot,series,label,note,residual,ref,legend,fullSeries,models,w,h};
+  }).filter(item=>(!item.residual||options.includeResiduals!==false)&&
+    (item.series.length||item.ref||(!options.traces&&!item.fullSeries.length&&!item.plot)));
+  if(!items.length)throw Error('Seleziona almeno una traccia da scaricare.');
+  const width=screen?1920:Math.max(theme?860:640,...items.map(p=>p.w));
   let y=24;
   function text(value,x,top,size=13){
    const node=document.createElementNS(ns,'text');
    node.setAttribute('x',x);node.setAttribute('y',top);
-   node.setAttribute('font-size',size);node.setAttribute('fill','#23324a');
+   node.setAttribute('font-size',size);node.setAttribute('fill',theme?.ink||'#23324a');
    node.textContent=value;root.append(node);
   }
-  function wrap(value,size){
-   let line='';
+  function lines(value,size){
+   let line='';const wrapped=[];
    const capacity=Math.floor((width-32)/(size*.58));
    for(const word of value.split(/\s+/)){
-    if(line&&(line+' '+word).length>capacity){text(line,16,y,size);y+=size+6;line='';}
+    if(line&&(line+' '+word).length>capacity){wrapped.push(line);line='';}
     line+=(line?' ':'')+word;
    }
-   if(line){text(line,16,y,size);y+=size+6;}
+   if(line)wrapped.push(line);
+   return wrapped;
   }
-  wrap(title,17);y+=12;
-  for(const [index,item] of items.entries()){
-   wrap(item.label,14);
-   wrap(item.note,12);
-   for(const s of item.series.filter(s=>s.visible!==false)){
-    const color=s.color||'#23324a';
-    if(s.line!==false){
-     const line=document.createElementNS(ns,'path');
-     line.setAttribute('d',`M16 ${y-4}h28`);
-     line.setAttribute('stroke',color);line.setAttribute('stroke-width','2');
-     if(s.dash)line.setAttribute('stroke-dasharray',s.dash);
-     root.append(line);
-    }
-    if(s.points){
-     const dot=document.createElementNS(ns,'circle');
-     dot.setAttribute('cx','30');dot.setAttribute('cy',String(y-4));
-     dot.setAttribute('r','3');dot.setAttribute('fill',color);root.append(dot);
-    }
-    text(s.label,54,y);y+=20;
+  function wrap(value,size){for(const line of lines(value,size)){text(line,16,y,size);y+=size+6;}}
+  const labelSize=screen?20:14,noteSize=screen?16:12,legendSize=screen?17:13,legendStep=screen?25:20;
+  wrap(title,screen?30:17);y+=12;
+  if(options.showLegend!==false)for(const p of options.parameters??[])wrap(p.text,legendSize);
+  const columnCount=screen?3:2,columnWidth=(width-32)/columnCount;
+  function legendRows(legend){
+   const rows=[];let row=[],used=0;
+   for(const item of legend){
+    const span=Math.min(columnCount,Math.max(1,Math.ceil((58+item.series.label.length*legendSize*.62)/columnWidth)));
+    if(used+span>columnCount){rows.push(row);row=[];used=0;}
+    row.push({...item,x:16+used*columnWidth});used+=span;
    }
-   const copy=item.svg.cloneNode(true),clones=[copy,...copy.querySelectorAll('*')];
+   if(row.length)rows.push(row);
+   return rows;
+  }
+  const weights=items.map(item=>item.residual ? 0.62 : 1),totalWeight=weights.reduce((sum,value)=>sum+value,0);
+  const rows=items.map(item=>legendRows(item.legend));
+  const reserved=items.reduce((sum,item,index)=>sum+20+lines(item.label,labelSize).length*(labelSize+6)+lines(item.note,noteSize).length*(noteSize+6)+rows[index].length*legendStep,y);
+  const screenHeight=screen?Math.max(1080,reserved+140*items.length):null;
+  for(const [index,item] of items.entries()){
+   wrap(item.label,labelSize);
+   wrap(item.note,noteSize);
+   for(const row of rows[index]){
+    for(const {series:s,color,x} of row){
+     if(s.line!==false){
+      const line=document.createElementNS(ns,'path');
+      line.setAttribute('d',`M${x} ${y-4}h28`);
+      line.setAttribute('stroke',color);line.setAttribute('stroke-width','2');
+      if(s.dash)line.setAttribute('stroke-dasharray',s.dash);
+      root.append(line);
+     }
+     if(s.points){
+      const dot=document.createElementNS(ns,'circle');
+      dot.setAttribute('cx',String(x+14));dot.setAttribute('cy',String(y-4));
+      dot.setAttribute('r','3');dot.setAttribute('fill',color);root.append(dot);
+     }
+     text(s.label,x+38,y,legendSize);
+    }
+    y+=legendStep;
+   }
+  const minimumPlotHeight=140;
+   const height=screen?minimumPlotHeight+(screenHeight-reserved-minimumPlotHeight*items.length)*weights[index]/totalWeight:
+     theme&&item.plot?(item.residual?225:330):item.h*width/item.w;
+   const resized=Boolean(item.plot&&theme&&item.plot.data.length);
+   const copy=resized?item.plot.exportSVG(width,height,{series:item.series,includeReference:Boolean(item.ref),includeGuides:!scientific||!options.traces||options.traces.has('data')}):item.svg.cloneNode(true);
+   const clones=[copy,...copy.querySelectorAll('*')];
    const ids=new Map(clones.filter(node=>node.id).map(node=>[node.id,'plot-'+index+'-'+node.id]));
    for(const clone of clones){
     if(clone.id)clone.id=ids.get(clone.id);
     const clip=clone.getAttribute('clip-path');
     if(clip)clone.setAttribute('clip-path',clip.replace(/url\(#([^)]*)\)/g,(value,id)=>ids.has(id)?'url(#'+ids.get(id)+')':value));
    }
-   copyStyles(item.svg,copy,plotStyles);
-   copy.setAttribute('x','0');copy.setAttribute('y',String(y));copy.setAttribute('width',String(width));copy.setAttribute('height',String(item.h*width/item.w));copy.removeAttribute('tabindex');root.append(copy);y+=item.h*width/item.w+20;
+   if(!resized)copyStyles(item.svg,copy,plotStyles);
+   if(theme){
+    for(const node of copy.querySelectorAll('text')){
+     node.style.setProperty('fill',theme.ink);node.style.setProperty('font-family',theme.font);
+     node.style.setProperty('font-size',node.matches('.axis-unit')?(screen?'20px':'14px'):(screen?'18px':'13px'));
+     if(node.matches('.axis-unit'))node.style.setProperty('font-weight','600');
+    }
+    for(const node of copy.querySelectorAll(':scope > path'))node.style.setProperty('stroke',theme.grid);
+    const clip=copy.querySelector('clipPath rect');
+    if(clip){
+     const frame=clip.cloneNode(false);frame.style.setProperty('fill','none');frame.style.setProperty('stroke',theme.frame);
+     copy.append(frame);
+    }
+    [...copy.querySelectorAll('[data-plot-series]')].forEach((group,i)=>{
+     const series=item.series[i];if(!series)return;
+     const color=traceColor(series,theme,item.models.indexOf(series),item.models.length);
+     for(const path of group.querySelectorAll('path')){
+      path.style.setProperty('stroke',color);
+      path.style.setProperty('stroke-width',series.line===false?'1':'2.2');
+      if(series.line===false)path.style.setProperty('opacity','.62');
+     }
+     for(const dot of group.querySelectorAll('circle'))dot.style.setProperty('fill',color);
+    });
+   }
+   for(const node of copy.querySelectorAll('[id$="-cursor"]'))node.remove();
+   copy.setAttribute('x','0');copy.setAttribute('y',String(y));copy.setAttribute('width',String(width));copy.setAttribute('height',String(height));copy.removeAttribute('tabindex');root.append(copy);y+=height+20;
   }
-  root.setAttribute('viewBox',`0 0 ${width} ${y}`);root.setAttribute('width',String(width));root.setAttribute('height',String(y));root.style.fontFamily='Arial, sans-serif';
+  const height=screenHeight??y;
+  root.setAttribute('viewBox',`0 0 ${width} ${height}`);root.setAttribute('width',String(width));root.setAttribute('height',String(height));root.style.fontFamily=theme?.font||'Arial, sans-serif';
   const bg=document.createElementNS(ns,'rect');bg.setAttribute('width','100%');bg.setAttribute('height','100%');bg.setAttribute('fill','white');root.prepend(bg);return root;
  }
- function source(plots,title){return new XMLSerializer().serializeToString(build(plots,title));}
+ function source(plots,title,options){return new XMLSerializer().serializeToString(build(plots,title,options));}
  async function savePNG(svg,name){
   const markup=new XMLSerializer().serializeToString(svg);
   const url=URL.createObjectURL(new Blob([markup],{type:'image/svg+xml'}));
@@ -89,8 +258,8 @@
    window.circuitEditor.download(blob,'image/png',name+'.png');
   }finally{URL.revokeObjectURL(url);}
  }
- async function save(plots,title,name,format='png'){
-  const svg=build(plots,title);
+ async function save(plots,title,name,format='png',options){
+  const svg=build(plots,title,options);
   if(format==='svg'){window.circuitEditor.download(new XMLSerializer().serializeToString(svg),'image/svg+xml',name+'.svg');return;}
   await savePNG(svg,name);
  }
@@ -131,8 +300,26 @@
    }catch(error){editor.note(error.message,true);}
   });
  }
+ function downloadSVG(spec,dialog,download){
+  try{
+   const options=settings(dialog.querySelector('[data-plot-export-options]'),spec);
+   download(source(spec.plots,spec.title,options),'image/svg+xml',spec.name+'.svg');
+  }catch(error){window.circuitEditor.note(error.message,true);}
+ }
  for(const [anchor,id,free]of [['exportSVG','exportPNG',false],['freeSVG','freePNG',true]]){
   const svgButton=document.getElementById(anchor),pngButton=document.createElement('button');
+  function describe(){
+   const editor=window.circuitEditor;
+   const doc=free?editor?.doc:window.GuidedLab.document();
+   if(!doc)return null;
+   const analysis=free?doc.settings.analysis:doc.analysis;
+   const plot=free?editor?.plot:window.GuidedLab.outputPlot?.();
+   const config=free?(editor.result&&!editor.busy&&!editor.fieldError&&editor.lastPlotAnalysis===analysis?plot.config:null):window.GuidedLab.plotSnapshot();
+   if(analysis==='op'||!config?.data?.length)return null;
+   const title=doc.name+' · '+({time:'Transitorio',bode:'Bode',dc:'Scansione DC',vtc:'VTC',xy:'VTC · V_out rispetto a V_in',charge:'Caratteristica in carica',diodeIV:'Caratteristica del diodo',mosOutput:'Curva Iᴅ–Vᴅₛ',mosTransfer:'Curva Iᴅ–Vɢₛ'}[analysis]||'Analisi');
+   return {title,analysis,doc,plots:[{svg:document.getElementById(free?'freePlot':'plot'),plot,series:config.series}]};
+  }
+  const choices=addControls(svgButton,false,describe);
   pngButton.id=id;pngButton.className='text-button';pngButton.textContent='PNG';
   pngButton.setAttribute('aria-label','Scarica grafico PNG'+(free?' del circuito libero':''));
   svgButton.after(pngButton);
@@ -140,17 +327,18 @@
    const editor=window.circuitEditor;
    try{
     if(free?!editor.readFields():window.GuidedLab.snapshot()===null)throw Error('Correggi i valori prima di esportare.');
-    const doc=free?editor.doc:window.GuidedLab.document();
-    const analysis=free?doc.settings.analysis:doc.analysis;
-    const config=free?(editor.result&&!editor.busy&&!editor.fieldError&&editor.lastPlotAnalysis===analysis?editor.plot.config:null):window.GuidedLab.plotSnapshot();
-    if(analysis==='op'||!config?.data?.length)throw Error('Calcola prima un risultato attuale.');
-    const title=doc.name+' · '+({time:'Transitorio',bode:'Bode',dc:'Scansione DC',vtc:'VTC',xy:'VTC · V_out rispetto a V_in',charge:'Caratteristica in carica',diodeIV:'Caratteristica del diodo',mosOutput:'Curva Iᴅ–Vᴅₛ',mosTransfer:'Curva Iᴅ–Vɢₛ'}[analysis]||'Analisi');
-    const name=format==='png'?'circuit-lab-grafico':free?'circuito-libero':window.GuidedTrials.stem(doc,window.LabModel.CATALOG)+'-'+analysis;
-    await save([{svg:document.getElementById(free?'freePlot':'plot'),series:config.series}],title,name,format);
+    const spec=describe();
+    if(!spec)throw Error('Calcola prima un risultato attuale.');
+    const name=format==='png'?'circuit-lab-grafico':free?'circuito-libero':window.GuidedTrials.stem(spec.doc,window.LabModel.CATALOG)+'-'+spec.analysis;
+    await save(spec.plots,spec.title,name,format,settings(choices,spec));
    }catch(error){editor.note(error.message,true);}
   }
   svgButton.addEventListener('click',()=>exportPlot('svg'));
   pngButton.addEventListener('click',()=>exportPlot('png'));
  }
- window.PlotExport={build,source,save};
+ for(const [id,workbench,residuals] of [['rcExportSVG','rcWorkbench',true],['acExportSVG','acWorkbench',true],['opSVG','opampWorkbench',true],['psSVG','parameterWorkbench',false]]){
+  const button=document.getElementById(id);
+  if(button)addControls(button,residuals,()=>window[workbench]?.graphExport());
+ }
+ window.PlotExport={build,source,save,addControls,settings,parameter,downloadSVG};
 })();

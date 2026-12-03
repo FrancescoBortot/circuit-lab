@@ -8,6 +8,19 @@ test('datasets survive guided and free reopening; model edits preserve observati
 test('event-side interpolation distinguishes left and right samples and never crosses the domain',()=>{const rows=[{x:0,out:0},{x:1,out:0},{x:1,out:5},{x:2,out:5}];assert.equal(E.interpolate(rows,1,'left'),0);assert.equal(E.interpolate(rows,1,'right'),5);assert.equal(E.interpolate(rows,-1,'right'),null);});
 test('free DC observations match a divider even when the configured model sweep descends',()=>{const doc=M.example('rc');Object.assign(doc.components.find(c=>c.type==='C'),{type:'R',value:10000});Object.assign(doc.settings,{dcStart:5,dcStop:0,dcPoints:11});const r=E.compare(doc,D.parse('V,Vout\n0,0\n2,1\n5,2.5\n6,3',{kind:'dc',xUnit:'V'}));assert.equal(r.stats.compared,3);assert.equal(r.stats.outside,1);assert.ok(r.stats.maxAbsolute<1e-10);assert.equal(r.rows[3].theory,null);});
 test('VTC data use peak-to-peak voltage rather than instantaneous amplitudes',()=>{const p=L.defaults('inverting');p.opamp='ideal';const doc={experiment:p.type,circuits:{[p.type]:p},analysis:'vtc'},r=E.compare(doc,D.parse('Vpp,Vppout\n0.2,'+(.2*p.Rf/p.R1)+'\n0.4,'+(.4*p.Rf/p.R1),{kind:'vtc',xUnit:'Vpp'}));assert.equal(r.stats.compared,2);assert.ok(r.stats.maxAbsolute<1e-8);assert.match(r.warnings.join(),/VTC in ampiezza/);});
+test('linear VTC fit honors the selected interval and calibrated uncertainties',()=>{
+ const {linearFit}=require('../measurements');
+ const points=D.parse('Vin_mVpp;Vout_mVpp;uOut_mVpp\n100;500;10\n200;900;20\n300;1300;40\n400;2000;10',{
+   kind:'vtc',xUnit:'mVpp',yUnit:'mVpp',sigmaColumn:2,delimiter:';'
+ }).points;
+ const fit=linearFit(points,.31);
+ assert.equal(fit.count,3);assert.equal(fit.weighted,true);
+ assert.ok(Math.abs(fit.slope-4)<1e-12);assert.ok(Math.abs(fit.intercept-.1)<1e-12);
+ assert.ok(Math.abs(fit.predict(.25)-1.1)<1e-12);
+ assert.equal(linearFit(points.map(({sigma,...point})=>point),.31).weighted,false);
+ assert.throws(()=>linearFit(points,.15),/tre misure/);
+ assert.throws(()=>linearFit(points.map(point=>({...point,x:.2}))),/distinte/);
+});
 test('charge observations retain nominal Qin and baseline-subtracted peaks',()=>{const p=L.defaults('preamp');p.opamp='ideal';p.chargePoints=3;const doc={experiment:p.type,circuits:{[p.type]:p},analysis:'charge'},rows=L.charge(p),raw='Q_C,V\n'+rows.map(r=>r.x+','+(r.out+.01)).join('\n'),result=E.compare(doc,D.parse(raw,{kind:'charge',xUnit:'C'}));assert.equal(result.stats.compared,3);assert.ok(result.rows.every(r=>Math.abs(r.residual-.01)<1e-10));assert.match(result.warnings.join(),/baseline/);});
 test('comparison exports preserve originals, missing values, signed numbers, units and current-model provenance',()=>{const doc=project(),dataset={...D.parse('t,V\n-1,-2\n0,0\n1,-0.2',{xUnit:'s'}),name:'<img src=x onerror=alert(1)>',conditions:'CH2 < GND'},result=E.compare(doc,dataset),before=JSON.stringify({doc,dataset}),info=require('../model-info').describe(L.circuit(doc)),html=E.report(result,dataset,doc,info),csv=E.csv(result);assert.ok(html.includes('t,V\n-1,-2\n0,0\n1,-0.2'));assert.match(html,/&lt;img/);assert.doesNotMatch(html,/<img/);assert.match(html,/u misura \/ V/);assert.match(html,/fuori intervallo/);assert.match(html,/Interpretazione delle colonne/);assert.match(csv,/-2\.000000000000e\+0,,/);assert.equal(JSON.stringify({doc,dataset}),before);doc.circuits.rc.R*=2;assert.throws(()=>E.report(result,dataset,doc,info),/cambiato/);});
 

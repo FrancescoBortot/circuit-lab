@@ -11,7 +11,7 @@ assert.ok(!fit.error,fit.error);assert.ok(Math.abs(fit.fit.tau/.001-1)<.01);asse
 const options={date:'2026-10-26 · collaudo riproducibile',rcContext:context,simulation,budget,netlist:N.exportText(doc).text};
 const archive=F.archive(doc,options),entries=F.unzip(archive),html=F.report(doc,options);
 assert.deepEqual(M.parse(F.projectFromArchive(archive)),doc);
-assert.match(html,/Fit RC · dati importati/);assert.match(html,/Bilancio metrologico/);assert.match(html,/Residui · dati − fit/);
+assert.match(html,/Fit RC · dati importati/);assert.match(html,/Bilancio metrologico/);assert.match(html,/Blu: dati − fit/);assert.match(html,/aria-label="Scarto \/ u"/);
 assert.ok(entries['rc-misure.csv']&&entries['rc-dati-residui.csv']&&entries['bilancio.csv']);
 const rows=R.rows(new TextDecoder().decode(entries['rc-dati-residui.csv']),',').rows;assert.equal(rows.length,fit.fit.count+1);
 fs.mkdirSync(destination,{recursive:true});

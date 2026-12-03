@@ -5,7 +5,7 @@ function fixture(){const d=clone(require('../esempi/rc-tempo-e-frequenza.json'))
 test('RC report reconstructs the same fit as the measurement panel without changing observations',()=>{
  const d=fixture(),before=clone(d),s=d.rcStudy,fit=R.fit(s.dataset.points,{...s,source:s.source}),r=F.rcResults(d);
  assert.equal(r.fit.tau,fit.tau);assert.equal(r.fit.uTau,fit.uTau);assert.deepEqual(r.points.map(p=>[p.x,p.y]),fit.residuals.map(p=>[p.x,p.y]));assert.deepEqual(d,before);
- const html=F.report(d,{date:'test'});assert.match(html,/Fit RC · dati importati/);assert.match(html,/Residui · dati − fit/);assert.match(html,/tempi assunti esatti/);assert.match(html,/Curva RC e fit in volt/);assert.doesNotMatch(html,/NaN|Infinity|src="https?:/);
+ const html=F.report(d,{date:'test'});assert.match(html,/Fit RC · dati importati/);assert.match(html,/Blu: dati − fit/);assert.match(html,/tempi assunti esatti/);assert.match(html,/Tensione di uscita \(V\)/);assert.doesNotMatch(html,/NaN|Infinity|src="https?:/);
 });
 test('RC archive includes complete fit values, residuals and unchanged project',()=>{
  const d=fixture(),r=F.rcResults(d),z=F.unzip(F.archive(d,{date:'test'})),decode=x=>new TextDecoder().decode(x);
@@ -15,9 +15,9 @@ test('RC archive includes complete fit values, residuals and unchanged project',
  assert.match(decode(z['rc-misure.csv']),/tau_fit/);
 });
 test('report draws original observations separately from a smooth exponential model',()=>{
- const d=fixture(),h=F.report(d),plots=[...h.matchAll(/<svg[^>]*aria-label="(?:Curva RC e fit in volt|Residui RC in volt)"[\s\S]*?<\/svg>/g)].map(m=>m[0]);
+ const d=fixture(),h=F.report(d),plots=[...h.matchAll(/<svg[^>]*aria-label="(?:Tensione di uscita \(V\)|Scarto \/ u)"[\s\S]*?<\/svg>/g)].map(m=>m[0]);
  assert.equal(plots.length,2);for(const plot of plots)assert.equal((plot.match(/<circle /g)||[]).length,d.rcStudy.dataset.points.length);
- const curve=plots[0].match(/<polyline points="([^"]+)"[^>]*stroke="#4264ef"/);assert.ok(curve);assert.equal(curve[1].split(' ').length,221);assert.match(h,/name="viewport"/);
+ const curve=plots[0].match(/<path d="([^"]+)"[^>]*stroke="#4264ef"/);assert.ok(curve);assert.equal((curve[1].match(/[ML]/g)||[]).length,221);assert.match(h,/name="viewport"/);
 });
 test('simulation report follows analytic RC charge and discharge across six time decades',()=>{
  for(const tau of [1e-6,1e-3,1])for(const charge of [true,false]){
@@ -29,7 +29,7 @@ test('simulation report follows analytic RC charge and discharge across six time
 test('simulated fits require a current context and reject an electrically stale curve',()=>{
  const d=fixture(),ctx=C.build(M.serialize(d));Object.assign(d.rcStudy,{source:'simulation',from:ctx.parts[0][0].x,to:ctx.parts[0].at(-1).x,segment:0,stamp:ctx.stamp});
  assert.ok(F.rcResults(d).error);assert.ok(!F.rcResults(d,ctx).error);d.components.find(c=>c.type==='R').value*=2;
- assert.match(F.rcResults(d,ctx).error,/aggiornare/);assert.doesNotMatch(F.report(d,{rcContext:ctx}),/Curva RC e fit in volt/);
+ assert.match(F.rcResults(d,ctx).error,/aggiornare/);assert.doesNotMatch(F.report(d,{rcContext:ctx}),/aria-label="Tensione di uscita/);
 });
 test('circuit edits do not replace experimental observations and are declared in the report',()=>{
  const d=fixture(),tau=F.rcResults(d).fit.tau,observations=clone(d.rcStudy.dataset);d.components.find(c=>c.type==='R').value*=1.1;
@@ -42,7 +42,7 @@ test('uncertainties remain unavailable when absent and R/C correlation is explic
 });
 test('RC report escapes imported names and declares an invalid fit instead of inventing a result',()=>{
  const d=fixture();d.rcStudy.dataset.name='<img src=x onerror=alert(1)>';let h=F.report(d);assert.match(h,/&lt;img/);assert.doesNotMatch(h,/<img src=x|<script/);
- d.rcStudy.from=100;d.rcStudy.to=101;assert.match(F.rcResults(d).error,/Fit RC non allegato/);h=F.report(d);assert.doesNotMatch(h,/Curva RC e fit in volt/);assert.match(h,/Fit RC non allegato/);
+ d.rcStudy.from=100;d.rcStudy.to=101;assert.match(F.rcResults(d).error,/Fit RC non allegato/);h=F.report(d);assert.doesNotMatch(h,/aria-label="Tensione di uscita/);assert.match(h,/Fit RC non allegato/);
 });
 test('lightweight context identity matches worker context for guided and free RC',()=>{
  const p=L.defaults('rc'),d={name:'RC',experiment:'rc',analysis:'time',circuits:{rc:p},layouts:{}};assert.equal(C.stamp(d),C.build(L.serialize(d)).stamp);

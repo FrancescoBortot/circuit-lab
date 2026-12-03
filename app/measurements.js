@@ -62,5 +62,26 @@
     return maxIndex<0?null:{baseline:value,baselineIndex:explicit?ref.index:baselineIndex,baselineLabel:explicit?ref.label:'Baseline prima dell’impulso',maximum,minimum,maxIndex,minIndex,peak:maximum-value,trough:minimum-value,from:wave.delay,to:Math.min(data.at(-1).x,wave.delay+period)};
   }
   function excitation(doc){if(doc?.mode==='free'){const c=doc.components?.find(c=>c.id===doc.settings?.acSource)||doc.components?.find(c=>c.type==='V'||c.type==='I');return c?.wave?.kind==='pulse'?c.wave:null;}const p=doc?.circuits?.[doc.experiment];return p?.wave1?.kind==='pulse'?p.wave1:null;}
-  return{nearest,stats,pulse,excitation,baseline,reference,validateBaseline};
+  function linearFit(points,maximum=Infinity){
+    const rows=points.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x<=maximum);
+    if(rows.length<3)throw Error('Servono almeno tre misure nell’intervallo del fit.');
+    const from=Math.min(...rows.map(p=>p.x)),to=Math.max(...rows.map(p=>p.x));
+    if(from===to)throw Error('Il fit richiede ampiezze di ingresso distinte.');
+    const weighted=rows.every(p=>Number.isFinite(p.sigma)&&p.sigma>0);
+    const minimum=weighted?Math.min(...rows.map(p=>p.sigma)):1;
+    const weights=rows.map(p=>weighted?(minimum/p.sigma)**2:1);
+    const sum=weights.reduce((a,b)=>a+b,0);
+    const mean=key=>rows.reduce((total,row,i)=>total+weights[i]*row[key],0)/sum;
+    const xMean=mean('x'),yMean=mean('y');
+    let xx=0,xy=0;
+    rows.forEach((row,i)=>{
+      xx+=weights[i]*(row.x-xMean)**2;
+      xy+=weights[i]*(row.x-xMean)*(row.y-yMean);
+    });
+    const slope=xy/xx,intercept=yMean-slope*xMean;
+    if(!Number.isFinite(slope)||!Number.isFinite(intercept))throw Error('Il fit richiede ampiezze di ingresso distinte.');
+    return {slope,intercept,weighted,count:rows.length,from,to,
+      predict:x=>yMean+slope*(x-xMean)};
+  }
+  return{nearest,stats,pulse,excitation,baseline,reference,validateBaseline,linearFit};
 });

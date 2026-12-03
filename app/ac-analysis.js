@@ -118,7 +118,7 @@
   function validateStudy(s){
     if(s===undefined)return;
     try{
-      if(!record(s)||s.version!==1||!['source','input','after-generator','custom'].includes(s.reference)||typeof s.referenceNote!=='string'||s.referenceNote.length>160||!['fit','simulation'].includes(s.residualReference)||!['db','phase'].includes(s.residualQuantity)||typeof s.stamp!=='string'||s.stamp.length>80)throw Error();
+      if(!record(s)||s.version!==1||!['source','input','after-generator','custom'].includes(s.reference)||typeof s.referenceNote!=='string'||s.referenceNote.length>160||!['fit','simulation','both'].includes(s.residualReference)||!['db','phase'].includes(s.residualQuantity)||typeof s.stamp!=='string'||s.stamp.length>80)throw Error();
       for(const key of ['fit','overlay','showPhase','independentReference'])if(typeof s[key]!=='boolean')throw Error();
       if([s.from,s.to].some(v=>v!==null&&(!finite(v)||v<=0||v>1e12))||s.from!==null&&s.to!==null&&s.to<=s.from||!finite(s.g0)||s.g0<1e-15||s.g0>1e15||s.uG0!==null&&(!finite(s.uG0)||s.uG0<0||s.uG0>1e15))throw Error();
       if(s.dataset!==null){const d=s.dataset;if(!record(d)||typeof d.name!=='string'||d.name.length>120||typeof d.raw!=='string'||new TextEncoder().encode(d.raw).length>200000||!Array.isArray(d.warnings)||d.warnings.length>10||d.warnings.some(v=>typeof v!=='string'||v.length>300))throw Error();checkFormat(d.format);validatePoints(d.points);}

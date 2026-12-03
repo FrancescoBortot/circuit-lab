@@ -87,14 +87,19 @@ test('AC exports use the current plot series and include phase only when visible
   bench.result=AC.analyze(d.acStudy.dataset.points,d.acStudy);
   Object.assign(bench.magnitudePlot,{svg:get('acMagnitudePlot'),series:[{label:'Misure originali'}]});
   Object.assign(bench.phasePlot,{svg:get('acPhasePlot'),series:[{label:'Fase misurata'}]});
+  Object.assign(bench.residualPlot,{svg:get('acResidualPlot'),series:[{label:'Misura − fit'}],config:{note:'Scarto normalizzato'}});
   let args,artifact;
-  window.PlotExport={source:(...values)=>{args=values;return '<svg/>';}};
+  window.PlotExport={parameter:(id,label,value)=>({id,label,value}),downloadSVG:(spec,dialog,download)=>{
+    args=[spec.plots,spec.title,spec.parameters];download('<svg/>','image/svg+xml',spec.name+'.svg');
+  }};
   bench.download=(text,mime,name)=>{artifact={text,mime,name};};
   bench.exportSVG();
   assert.equal(artifact.mime,'image/svg+xml');
   assert.match(args[1],/A & B <misure>/);
-  assert.deepEqual(Array.from(args[0],p=>p.series[0].label),['Misure originali','Fase misurata']);
+  assert.equal(args[2].find(p=>p.id==='reduced-chi2').value,bench.result.fit.reducedChi2);
+  assert.deepEqual(Array.from(args[0],p=>p.series[0].label),['Misure originali','Fase misurata','Misura − fit']);
+  assert.equal(args[0][2].residual,true);
   get('acPhaseSection').hidden=true;
   bench.exportSVG();
-  assert.equal(args[0].length,1);
+  assert.equal(args[0].length,2);
 });

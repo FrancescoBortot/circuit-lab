@@ -2,7 +2,7 @@
   "reference": "ngspice · native R/C, matched generic behavioral opamp equations",
   "version": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n******",
   "hashes": {
-    "measurements.js": "3ad51f8da4e181459e87e3fcf6c77bb6d713c046f757a258d3fba6db4505abaf",
+    "measurements.js": "c36113505568f7b7753775f4d57048e658b6af19711cc397979b813a745bbd5d",
     "free-model.js": "dfdae55bb2e5b8d7b2f54f87589a8ca2884f5b3723c91f6f795f0c115f3e10b5",
     "radiation-model.js": "8ddbe6ea310ea1ba10e58137a15c27a7fc8887e688e7a4f156f25389baf5f63c",
     "lab-model.js": "f95f783c031458f7521627c7b20ee0ebfc43064561bb62038b6855debcd0f10e",

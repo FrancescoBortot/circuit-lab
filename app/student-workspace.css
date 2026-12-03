@@ -535,3 +535,42 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
  .comparison-dialog.student-tool{top:12px;bottom:12px;min-width:0}
  .comparison-dialog>.dialog-heading h2{font-size:18px}
 }
+
+/* Each SVG fills its own viewport. Its labels cannot paint over neighbouring controls. */
+:is(.comparison-plot,.diode-comparison-plot,.rc-chart-area,.ps-plot-area,.plot-area,.free-plot-area){position:relative;overflow:hidden;min-width:0}
+:is(.comparison-plot,.diode-comparison-plot,.rc-chart-area,.ps-plot-area,.plot-area,.free-plot-area)>svg{
+ position:absolute;inset:0;display:block;width:100%;height:100%;max-width:100%;max-height:100%;min-width:0;min-height:0;overflow:hidden
+}
+.comparison-results .comparison-plot:focus-within{outline:2px solid #3158db;outline-offset:1px}
+.comparison-results .cursor-toolbar{column-gap:5px;flex-wrap:wrap}
+.comparison-results .plot-activation-hint{white-space:normal;overflow-wrap:anywhere}
+.comparison-dialog.student-tool{bottom:56px}
+.comparison-dialog .student-import-steps{grid-template-columns:repeat(5,minmax(0,1fr))}
+.comparison-dialog .student-import-steps button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.comparison-dialog .comparison-context{overflow-wrap:anywhere}
+.comparison-stage-body{isolation:isolate}
+.plot-export-options [data-plot-legend-items]>div:has(.plot-legend-entry){grid-template-columns:minmax(0,1fr)}
+.plot-legend-entry{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;margin:2px 0}
+.plot-legend-entry input[type=text],.plot-design :is(select,input){min-width:0;max-width:100%;border:1px solid #aebed4;background:#fff;border-radius:4px;padding:4px 6px;font:inherit}
+.plot-legend-entry input[type=text]{width:100%;color:#223c61}
+.plot-design{border:1px solid #d5deea;border-radius:5px}
+.plot-design>div{display:grid;gap:6px;padding:5px 8px 8px}
+.plot-design input[type=number]{width:5.5em}
+.plot-design input[type=color]{height:32px;width:52px;padding:2px}
+.plot-design label{min-width:0;overflow-wrap:anywhere}
+.comparison-dialog .table-fields{margin:8px 0}
+.comparison-dialog .table-fields .table-check{flex-direction:row;align-items:center}
+.table-fields input[type=checkbox]{flex-shrink:0}
+.table-hint{color:#4b6584;font-size:13px;margin:8px 0}
+.table-image-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.table-image-actions label{display:flex;align-items:center;gap:6px}
+.table-image-actions button{border:1px solid #a9bad6;border-radius:6px;background:#fff;padding:6px 10px}
+.table-image-actions [data-table-png]{background:#3154d9;border-color:#3154d9;color:#fff}
+.table-pages{display:flex;align-items:center;gap:6px;min-width:0}
+.table-pages [data-table-page]{min-width:7em;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+.table-image-preview{min-width:0;border:1px solid #d0dbe9;border-radius:8px;background:#f7f9fc;overflow:auto}
+.table-image-preview>svg{display:block;width:100%;height:auto;min-width:min(100%,520px)}
+@media(max-width:720px){
+ .comparison-dialog .student-import-steps{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .comparison-dialog.student-tool{bottom:52px}
+}

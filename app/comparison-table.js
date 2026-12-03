@@ -1,0 +1,160 @@
+/* The table is a presentation of the saved observations and the current comparison. */
+(() => {
+ 'use strict';
+ const ns='http://www.w3.org/2000/svg';
+ const styles={
+  academic:{font:'Georgia, serif',background:'#fff',text:'#191919',muted:'#505050',accent:'#262626',head:'#fff',headText:'#191919',rule:'#333'},
+  bands:{font:'Arial, sans-serif',background:'#fff',text:'#183733',muted:'#426460',accent:'#174a44',head:'#174a44',headText:'#fff',band:'#eaf4f1',rule:'#adcbc4'},
+  grid:{font:'Arial, sans-serif',background:'#fffdf8',text:'#382b26',muted:'#685b54',accent:'#893d28',head:'#f8e6d9',headText:'#48291e',band:'#fffaf3',rule:'#b38f7c'}
+ };
+ const fallback=new Intl.NumberFormat('it-IT',{maximumSignificantDigits:7,useGrouping:false});
+ const decimal=text=>text.replace('.',',').replace(/^-(?=\d)/,'−');
+ function formatMeasurement(value,uncertainty,digits){
+  if(!Number.isFinite(value))return {value:'—',uncertainty:'—'};
+  if(!(Number.isFinite(uncertainty)&&uncertainty>0))return {value:fallback.format(value),uncertainty:uncertainty===0?'0':'—'};
+  const scientific=uncertainty.toExponential(digits-1),exponent=Number(scientific.split('e')[1]),places=digits-1-exponent;
+  // Derive the last decimal from the rounded uncertainty, including carries such as 0.0999 → 0.10.
+  const rounded=Number(scientific);
+  const scientificScale=Math.abs(value)>=1e8||Math.abs(value)<1e-4&&value!==0||exponent>=5||places>9;
+  if(!scientificScale){
+   const f=n=>decimal(places>=0?n.toFixed(places):(Number((n/10**-places).toFixed(0))*10**-places).toFixed(0));
+   return {value:f(value),uncertainty:f(rounded)};
+  }
+  const scale=Math.max(-300,Math.min(300,Math.floor(Math.log10(Math.abs(value)||uncertainty))));
+  const scaledPlaces=places+scale;
+  if(scaledPlaces>16||scaledPlaces<0||!Number.isFinite(rounded/10**scale)){
+   return {value:decimal(value.toExponential(Math.min(16,Math.max(0,Math.floor(Math.log10(Math.abs(value)||uncertainty))+places)))),
+    uncertainty:decimal(scientific)};
+  }
+  const f=n=>decimal((n/10**scale).toFixed(scaledPlaces))+'e'+(scale>=0?'+':'')+scale;
+  return {value:f(value),uncertainty:f(rounded)};
+ }
+ function wrap(value,limit){
+  const result=[];let line='';
+  for(const word of String(value).trim().split(/\s+/)){
+   const chars=Array.from(word);
+   if(line&&line.length+chars.length+1>limit){result.push(line);line='';}
+   while(chars.length>limit)result.push(chars.splice(0,limit).join(''));
+   if(chars.length)line+=(line?' ':'')+chars.join('');
+  }
+  if(line)result.push(line);
+  return result;
+ }
+ function build(spec,options){
+  const {rows,xUnit,yUnit,xScale,yScale}=spec,theme=styles[options.style]||styles.academic;
+  const perPage=options.perPage,total=Math.max(1,Math.ceil(rows.length/perPage)),page=Math.min(total,Math.max(1,options.page));
+  const offset=(page-1)*perPage,points=rows.slice(offset,offset+perPage);
+  const columns=[[(options.xLabel||'Ascissa'),xUnit],[(options.yLabel||'Misura'),yUnit],
+   [(options.uLabel||'Incertezza standard'),yUnit],...(options.fit?[['Fit',yUnit]]:[]),...(options.model?[['Modello',yUnit]]:[]),...(options.residual?[['Scarto / u','']]:[])];
+  const width=Math.max(760,columns.length*174+72),margin=34,span=(width-2*margin)/columns.length;
+  const svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('role','img');svg.setAttribute('aria-label','Tabella di '+spec.title);
+  svg.setAttribute('font-family',theme.font);svg.setAttribute('data-table-style',options.style);
+  function node(tag,attrs,parent=svg){
+   const el=document.createElementNS(ns,tag);
+   for(const [key,value] of Object.entries(attrs))el.setAttribute(key,String(value));
+   parent.append(el);return el;
+  }
+  function text(value,x,y,{size=15,color=theme.text,weight=400,align='start',space=width-2*margin}={}){
+   const el=node('text',{x,y,fill:color,'font-size':size,'font-weight':weight,'text-anchor':align});
+   if(Array.from(value).length*size*.73>space){
+    el.setAttribute('textLength',space);el.setAttribute('lengthAdjust','spacingAndGlyphs');
+   }
+   el.textContent=value;
+  }
+  function rule(y,stroke=theme.rule,thickness=1){node('path',{d:`M${margin} ${y}H${width-margin}`,stroke,'stroke-width':thickness});}
+  let y=40;
+  const title=options.title||spec.title;
+  for(const line of wrap(title,Math.floor((width-2*margin)/21))){text(line,margin,y,{size:29,weight:700});y+=35;}
+  for(const line of wrap(options.subtitle,Math.floor((width-2*margin)/10))){text(line,margin,y-2,{size:15,color:theme.muted});y+=21;}
+  y+=4;
+  const header=columns.map(([label,unit])=>wrap(label+(unit?' ('+unit+')':''),Math.floor((span-24)/10.5)));
+  const headHeight=20+Math.max(...header.map(lines=>lines.length))*19;
+  node('rect',{x:margin,y,width:width-2*margin,height:headHeight,fill:theme.head});
+  rule(y,theme.accent,2);
+  header.forEach((lines,i)=>lines.forEach((line,j)=>text(line,margin+span*i+12,y+23+j*19,
+   {size:15,color:theme.headText,weight:700,space:span-24})));
+  y+=headHeight;rule(y,theme.accent);
+  const rowHeight=31;
+  points.forEach((row,index)=>{
+   const m=formatMeasurement((row.observed??row.y)/yScale,row.sigma/yScale,options.digits);
+   const cells=[fallback.format(row.x/xScale),m.value,m.uncertainty,
+    ...(options.fit?[Number.isFinite(row.estimated)?fallback.format(row.estimated/yScale):'—']:[]),
+    ...(options.model?[Number.isFinite(row.theory)?fallback.format(row.theory/yScale):'—']:[]),
+    ...(options.residual?[Number.isFinite(row.z)?fallback.format(row.z):'—']:[])];
+   if(theme.band&&index%2===0)node('rect',{x:margin,y,width:width-2*margin,height:rowHeight,fill:theme.band});
+   cells.forEach((value,i)=>text(value,margin+span*(i+1)-13,y+20,{align:'end',space:span-26}));
+   y+=rowHeight;
+   if(options.style==='grid')rule(y,theme.rule,.6);
+  });
+  rule(y,theme.accent,2);
+  if(options.style==='grid')for(let i=0;i<=columns.length;i++){
+   const x=margin+i*span;
+   node('path',{d:`M${x} ${y-points.length*rowHeight-headHeight}V${y}`,stroke:theme.rule,'stroke-width':.7});
+  }
+  y+=24;
+  if(options.note)for(const line of wrap(options.note,Math.floor((width-2*margin)/9))){
+   text(line,margin,y,{size:13,color:theme.muted});y+=18;
+  }
+  text('Righe '+(offset+1)+'–'+(offset+points.length)+' di '+rows.length+' · Pagina '+page+' / '+total,margin,y,
+   {size:12,color:theme.muted});
+  y+=22;
+  svg.prepend(node('rect',{width,height:y,fill:theme.background}));
+  svg.setAttribute('viewBox',`0 0 ${width} ${y}`);svg.setAttribute('width',width);svg.setAttribute('height',y);
+  return {svg,page,total};
+ }
+ function install(section,source){
+  const fields=document.createElement('div');fields.className='comparison-fields table-fields';
+  fields.innerHTML='<label>Stile tabella<select data-table-style><option value="academic">Accademica</option><option value="bands">Bande</option><option value="grid">Griglia</option></select></label>'+
+   '<label>Cifre significative di u<select data-table-digits><option>1</option><option selected>2</option><option>3</option></select></label>'+
+   '<label>Titolo<input data-table-title maxlength="120" placeholder="Nome dei dati"></label>'+
+   '<label>Sottotitolo<input data-table-subtitle maxlength="180"></label>'+
+   '<label>Intestazione X<input data-table-x-label maxlength="52" placeholder="Ascissa"></label>'+
+   '<label>Intestazione misura<input data-table-y-label maxlength="52" placeholder="Misura"></label>'+
+   '<label>Intestazione incertezza<input data-table-u-label maxlength="52" placeholder="Incertezza standard"></label>'+
+   '<label>Nota da stampare<input data-table-note maxlength="220"></label>'+
+   '<label class="table-check"><input type="checkbox" data-table-fit checked> Colonna fit</label>'+
+   '<label class="table-check"><input type="checkbox" data-table-model checked> Colonna modello</label>'+
+   '<label class="table-check"><input type="checkbox" data-table-residual checked> Colonna scarto / u</label>';
+  const footer=document.createElement('div');footer.className='table-image-actions';
+  footer.innerHTML='<label>Righe per immagine <select data-table-per-page><option>10</option><option selected>20</option><option>40</option></select></label>'+
+   '<div class="table-pages"><button type="button" aria-label="Pagina precedente" data-table-prev>←</button>'+
+   '<span data-table-page role="status"></span><button type="button" aria-label="Pagina successiva" data-table-next>→</button></div>'+
+   '<button type="button" data-table-png>Scarica PNG</button><button type="button" data-table-svg>Scarica SVG</button>';
+  const hint=document.createElement('p');hint.className='table-hint';
+  hint.textContent='La misura viene arrotondata alla stessa posizione decimale di u. Il file mostra la pagina visibile.';
+  const preview=document.createElement('div');preview.className='table-image-preview';preview.setAttribute('aria-label','Anteprima della tabella');
+  section.append(fields,hint,footer,preview);
+  const $=name=>section.querySelector('[data-table-'+name+']'),value=name=>$(name).value.trim();
+  let page=1,frame=0,last=null;
+  function refresh(){
+   const spec=source(),ready=Boolean(spec?.rows.length);
+   for(const name of ['png','svg','prev','next'])$(name).disabled=!ready;
+   if(!ready){last=null;$('page').textContent='';preview.textContent='Salva le misure per vedere la tabella.';return;}
+   $('fit').disabled=!spec.hasFit;$('model').disabled=!spec.hasModel;$('residual').disabled=!spec.hasResidual;
+   last=build(spec,{style:value('style'),digits:Number(value('digits')),title:value('title'),subtitle:value('subtitle'),
+    xLabel:value('x-label'),yLabel:value('y-label'),uLabel:value('u-label'),note:value('note'),
+    fit:!$('fit').disabled&&$('fit').checked,model:!$('model').disabled&&$('model').checked,residual:!$('residual').disabled&&$('residual').checked,
+    page,perPage:Number(value('per-page'))});
+   page=last.page;
+   $('page').textContent='Pagina '+page+' / '+last.total;
+   $('prev').disabled=page===1;$('next').disabled=page===last.total;
+   preview.replaceChildren(last.svg);
+  }
+  const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{if(section.isConnected&&!section.hidden)refresh();});};
+  fields.addEventListener('input',schedule);fields.addEventListener('change',schedule);
+  $('per-page').addEventListener('change',()=>{page=1;refresh();});
+  $('prev').addEventListener('click',()=>{page--;refresh();});$('next').addEventListener('click',()=>{page++;refresh();});
+  async function save(format){
+   refresh();if(!last)return;
+   const name='tabella-confronto-'+last.page;
+   try{
+    if(format==='png')await window.PlotExport.savePNG(last.svg,name);
+    else window.circuitEditor.download(new XMLSerializer().serializeToString(last.svg),'image/svg+xml',name+'.svg');
+   }catch(error){preview.textContent=error.message;}
+  }
+  for(const format of ['png','svg'])$(format).addEventListener('click',()=>save(format));
+  return {refresh:schedule};
+ }
+ window.ComparisonTable={install,formatMeasurement,build};
+})();

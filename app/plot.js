@@ -326,6 +326,9 @@
       const bottom=style?(exportView.hideX?14:widescreen?64:57):widescreen?56:35;
       const pw=w-left-right,ph=h-top-bottom,styleTick=widescreen?10:7;
       const rootStyle=style==='root';
+      const readableLength=(value,space,size)=>String(value??'').length*size*.66>space?
+        ` textLength="${Math.max(1,space)}" lengthAdjust="spacingAndGlyphs"`:'';
+      const axisFont=style?(widescreen?23:18):11;
       const x=value=>left+(this.toDomain(value)-this.view[0])/(this.view[1]-this.view[0])*pw;
       const logY=this.config.logY,domainY=logY?Math.log10:v=>v;
       const validY=v=>Number.isFinite(v)&&(!logY||v>0);
@@ -397,8 +400,8 @@
         const channel=scope?(this.splitY?this.axisName(axis):this.config.namedMeasurementPoints?'Asse Y':'Y')+' · ':'';
         if(style&&!split){
           const yPosition=rootStyle?top+2:top+ph/2,axisX=widescreen?31:22;
-          html+=`<text transform="translate(${axisX} ${yPosition}) rotate(-90)" text-anchor="${rootStyle?'end':'middle'}" class="axis-unit">${escapePlot(unit)}</text>`;
-        }else html+=`<text x="${atRight?w-8:8}" y="${widescreen?23:12}" text-anchor="${atRight?'end':'start'}" class="axis-unit" data-y-axis="${axis}">${channel}${escapePlot(unit)}</text>`;
+          html+=`<text transform="translate(${axisX} ${yPosition}) rotate(-90)" text-anchor="${rootStyle?'end':'middle'}" class="axis-unit"${readableLength(unit,ph-6,axisFont)}>${escapePlot(unit)}</text>`;
+        }else html+=`<text x="${atRight?w-8:8}" y="${widescreen?23:12}" text-anchor="${atRight?'end':'start'}" class="axis-unit" data-y-axis="${axis}"${readableLength(channel+unit,split?w*.43:w-20,axisFont)}>${channel}${escapePlot(unit)}</text>`;
         if(split){
           const spacing=Math.min(21,(pw/2-10)/traces.length);
           for(const [i,s] of traces.entries()){
@@ -428,7 +431,7 @@
         if(!exportView?.hideX&&i%tickEvery===0)html+=`<text x="${x(v)}" y="${h-bottom+(widescreen?26:22)}" text-anchor="middle">${this.config.logX?M.format(v,this.config.xUnit):num(v/timeScale.factor)}</text>`;
       }
       const xLabel=(exportView?.xLabel||this.config.xLabel)+(this.config.logX||!timeScale.unit?'':rootStyle?' ['+timeScale.unit+']':' ('+timeScale.unit+')');
-      if(!exportView?.hideX)html+=`<text x="${style&&!rootStyle?left+pw/2:w-right}" y="${h-(style?6:widescreen?4:2)}" text-anchor="${style&&!rootStyle?'middle':'end'}" class="axis-unit">${escapePlot(xLabel)}</text>`;
+      if(!exportView?.hideX)html+=`<text x="${style&&!rootStyle?left+pw/2:w-right}" y="${h-(style?6:widescreen?4:2)}" text-anchor="${style&&!rootStyle?'middle':'end'}" class="axis-unit"${readableLength(xLabel,pw-8,axisFont)}>${escapePlot(xLabel)}</text>`;
       html+=`<g clip-path="url(#${this.svg.id}-clip)">`;
       for(const guide of (exportView?.includeGuides===false?[]:this.config.guides)||[]){if(this.toDomain(guide.x)>this.view[0]&&this.toDomain(guide.x)<this.view[1])html+=`<path d="M${x(guide.x)},${top+13}V${h-bottom}" stroke="#bcc9e5" stroke-dasharray="3 5"/><text x="${x(guide.x)+5}" y="${top+10}" class="guide-text">${guide.label}</text>`;}
       if(activeRef&&traceY.has('__ref__')){

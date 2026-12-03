@@ -10,7 +10,7 @@
  dialog.innerHTML=`<div class="dialog-heading"><h2 id="comparisonTitle">Confronta misure</h2><button data-cmp-close aria-label="Chiudi confronto dati">×</button></div><div class="comparison-fields"><label>Tipo di confronto<select data-cmp-kind>${(L.semiconductor.is(params)?L.analyses(params).filter(([key])=>key!=='xy'):[['time','Transitorio · OUT rispetto a GND'],['bode','Bode · guadagno e fase'],['charge','Carica · picco rispetto alla baseline'],['vtc','VTC · ampiezze Vpp'],...(initial.mode==='free'?[['dc','Scansione DC']]:[])]).map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></label>${precision?'<label>Nodo misurato<select data-cmp-node><option value="">OUT · U1</option><option value="v2">V₂</option><option value="aux">Vₒ′ · U2</option></select></label>':''}${bridge?'<label>Dati del ponte<select data-cmp-bridge><option value="difference">Una colonna Vᴮ − Vᴬ</option><option value="pair">Due canali · CH1 su A, CH2 su B</option></select></label>':''}<label>Nome dei dati<input data-cmp-name maxlength="120" value="I miei dati"></label><label>Condizioni della misura<input data-cmp-conditions maxlength="500" placeholder="Segnale, frequenza, sonde, accoppiamento…"></label><label>Apri CSV<input type="file" data-cmp-file accept=".csv,.txt,.tsv,text/plain,text/csv"></label></div><textarea data-cmp-raw aria-label="Dati sperimentali CSV" placeholder="tempo_ms;tensione_V;u_V&#10;0;0;0.01&#10;1;3.16;0.01"></textarea><p data-cmp-instrument hidden role="status"></p><div class="comparison-fields"><label><input data-cmp-header type="checkbox" checked> Prima riga con intestazioni</label><label>Separatore<select data-cmp-delimiter><option value="auto">Automatico</option><option value=";">Punto e virgola</option><option value=",">Virgola</option><option value="tab">Tab</option></select></label><label>Decimali<select data-cmp-decimal><option value=".">Punto</option><option value=",">Virgola</option></select></label><label>Colonna asse X<input data-cmp-x type="number" min="1" max="41" value="1"></label><label><span data-cmp-y-label>Colonna misura</span><input data-cmp-y type="number" min="1" max="41" value="2"></label><label><span data-cmp-sigma-label>Colonna u standard (opzionale)</span><input data-cmp-sigma type="number" min="1" max="41"></label>${bridge?'<label data-cmp-pair hidden>Colonna CH1 · A<input data-cmp-subtract type="number" min="1" max="41" value="2"></label><label data-cmp-pair hidden>Unità CH1<select data-cmp-subtract-unit><option>V</option><option>mV</option><option>µV</option></select></label>':''}<label>Colonna fase in gradi (Bode, opzionale)<input data-cmp-phase type="number" min="1" max="41"></label><label>Unità X<select data-cmp-xunit></select></label><label><span data-cmp-yunit-label>Unità misura</span><select data-cmp-yunit></select></label><label>Ai fronti esatti<select data-cmp-side><option value="right">Valore subito dopo il fronte</option><option value="left">Valore subito prima del fronte</option></select></label></div><label><input type="checkbox" data-cmp-independent> Dichiaro indipendenti le incertezze standard inserite (contributi comuni non inclusi).</label><div data-cmp-baseline-fields hidden><div class="comparison-baseline-controls"><label>Tensione di uscita nel CSV<select data-cmp-reference><option value="relative">Picco già riferito alla baseline · ΔV</option><option value="absolute">Massimo assoluto Vmax + colonna baseline</option></select></label><label>Colonna baseline (stessa unità di Vmax)<input data-cmp-baseline type="number" min="1" max="41" step="1" disabled></label></div><p class="field-hint">Confrontiamo ΔV = Vmax − Vbase. Il CSV originale resta conservato. L’eventuale colonna u deve contenere l’incertezza di ΔV, includendo la baseline e le sue correlazioni.</p></div><p class="comparison-kind-note"></p><div class="flow-actions"><button data-cmp-import>Controlla e salva i miei dati</button><button data-cmp-run>Confronta col modello attuale</button><button data-cmp-csv disabled>CSV confronto</button><button data-cmp-report disabled>Relazione HTML</button><button data-cmp-png disabled>Grafici PNG</button><button data-cmp-svg disabled>Grafici SVG</button><button data-cmp-original disabled>CSV originale</button></div><p data-cmp-status role="status"></p><div data-cmp-summary></div><div class="comparison-plot"><svg id="comparisonPlot" aria-label="Dati misurati e modello teorico"></svg></div><div class="comparison-plot"><svg id="comparisonResidualPlot" aria-label="Residui misura meno modello"></svg></div><div class="comparison-table"></div>`;
  const contextLabel=document.createElement('p');contextLabel.className='comparison-context';contextLabel.textContent='Circuito: '+(initial.mode==='free'?initial.name:window.LabModel.CATALOG.find(c=>c.id===initial.experiment).name)+' · Le misure sono confrontate con i parametri attuali di questo circuito.';dialog.querySelector('.dialog-heading').after(contextLabel);const help=document.createElement('details');help.className='comparison-extra comparison-help';help.innerHTML='<summary>Quale confronto usare?</summary><p><strong>Questo pannello:</strong> confronta le tue misure con il modello del circuito attuale. Per VTC in ampiezza, linearità in carica e diodo puoi calcolare anche un fit delle misure. I dati restano nel progetto JSON.</p><p><strong>Confronto tra simulazioni:</strong> sovrappone curve calcolate in condizioni diverse; non importa misure.</p><p><strong>Fit RC:</strong> stima τ o la frequenza di taglio dalle misure RC, con residui e incertezze. È uno studio separato e non riutilizza automaticamente la tabella di questo pannello.</p><button data-open-rc>Apri lo studio specifico RC</button>';help.querySelector('button').addEventListener('click',()=>dialog.close());dialog.querySelector('.dialog-heading').after(help);document.body.append(dialog);const $=s=>dialog.querySelector(s),tasks=new window.CircuitTasks();let dataset=null,result=null,resultDoc=null,revision=0,fileTicket=0,originalRaw=null,displayedRaw=null,wasInstrument=false;
  const plot=new window.LabPlot($('#comparisonPlot'),()=>{}),residual=new window.LabPlot($('#comparisonResidualPlot'),()=>{});
- const exporter=window.PlotExport,exportChoices=exporter.addControls($('[data-cmp-png]'),true,graphExport);
+ const exporter=window.PlotExport,exportChoices=exporter.addControls($('[data-cmp-png]'),true,graphExport,true);
  const fitAxes={vtc:{xUnit:'Vpp',unit:'Vpp'},charge:{xUnit:'C',unit:'V'},diodeIV:{xUnit:'V',unit:'A'}};
  const fitControls=document.createElement('div');fitControls.className='comparison-fit-controls';fitControls.hidden=true;
  fitControls.innerHTML='<label><input type="checkbox" data-cmp-fit> <span data-cmp-fit-label>Fit lineare delle misure</span></label><label><span data-cmp-fit-unit>Fino a (Vpp)</span> <input data-cmp-fit-max inputmode="decimal" placeholder="Ultima misura" disabled></label><p data-cmp-fit-note role="status"></p>';
@@ -90,16 +90,27 @@
  async function calculate(){if(!dataset)throw Error('Controlla e salva prima i dati.');clearResult();const runRevision=revision,doc=current(),modelStamp=C.stamp(doc);status('Calcolo del modello in corso…');const calculated=await tasks.run('compareObservations',{doc,dataset});if(runRevision!==revision)return;if(modelStamp!==C.stamp(current())){clearResult();status('Il circuito è cambiato durante il calcolo: dati conservati, confronto da ricalcolare.');return;}result=calculated;resultDoc=doc;const s=result.stats;status(`${s.compared} punti confrontati · ${s.outside} fuori intervallo.`,s.compared===0);$('[data-cmp-summary]').innerHTML=`<p><strong>RMS residui:</strong> ${esc(L.format(s.rms,result.unit,5))} · <strong>Scarto massimo:</strong> ${esc(L.format(s.maxAbsolute,result.unit,5))}${s.chi2!==null?' · χ² = '+esc(L.format(s.chi2))+' (nessun parametro stimato)':''}</p><p>${result.previousModelChanged?'Il modello è cambiato rispetto all’importazione; confronto ricalcolato, dati originali conservati. ':''}${result.channel?'':esc(result.warnings.join(' '))}</p>`+(result.channel?'<details><summary>Ipotesi del confronto</summary><p>'+esc(result.warnings.join(' '))+'</p></details>':'');
  drawPlots();
  $('.comparison-table').innerHTML='<table><thead><tr><th>X</th><th>Misura</th><th>Modello</th><th>u standard</th><th>Scarto</th><th>Scarto / u</th><th>Fase Δ°</th><th>Stato</th></tr></thead><tbody>'+result.rows.map(p=>'<tr>'+[L.format(p.x,result.xUnit,5),L.format(p.observed??p.y,result.unit,5),L.format(p.theory,result.unit,5),L.format(p.sigma,result.unit,5),L.format(p.residual,result.unit,5),L.format(p.z,'',4),L.format(p.phaseResidual,'°',4),p.status].map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';for(const s of ['csv','report','png','svg'])$('[data-cmp-'+s+']').disabled=false;}
- function drawPlots(){
-  if(!dataset||!sameContext())return;
-  const kind=dataset.format.kind;
-  const diode=kind==='diodeIV',charge=kind==='charge';
-  const model=Boolean(result),currentCurve=D.currentKinds.includes(kind),format=dataset.format;
+ function comparisonData(){
+  const format=dataset.format,kind=format.kind;
+  const currentCurve=D.currentKinds.includes(kind),charge=kind==='charge';
   const xUnit=currentCurve?'V':{time:'s',bode:'Hz',charge:'C',vtc:'Vpp',dc:['A','mA','µA'].includes(format.xUnit)?'A':'V'}[kind];
   const unit=currentCurve?'A':kind==='bode'?format.yUnit:kind==='vtc'?'Vpp':'V';
-  const data=result??{xUnit,unit,kind,curve:[],channel:D.channelLabel(format),rows:(dataset.points??D.parse(dataset.raw,format).points).map(row=>({
+  return result??{xUnit,unit,kind,curve:[],channel:D.channelLabel(format),rows:(dataset.points??D.parse(dataset.raw,format).points).map(row=>({
     ...row,observed:charge&&row.baseline!==undefined?row.y-row.baseline:row.y,residual:null
   }))};
+ }
+ function tableSpec(){
+  if(!dataset||!sameContext()||(result&&C.stamp(current())!==result.modelStamp))return null;
+  const {rows,kind}=comparisonData(),format=dataset.format;
+  const yUnit=kind==='vtc'?(['Vpp','mVpp'].includes(format.yUnit)?format.yUnit:'Vpp'):format.yUnit;
+  const fitAt=row=>fit&&row.x>=fit.from&&row.x<=fit.to&&(kind!=='diodeIV'||row.observed>0)?fit.predict(row.x):null;
+  return {title:dataset.name,xUnit:format.xUnit,yUnit,xScale:D.X[format.xUnit],yScale:D.Y[yUnit],
+   rows:fit?rows.map(row=>({...row,estimated:fitAt(row)})):rows,
+   hasFit:Boolean(fit),hasModel:rows.some(row=>Number.isFinite(row.theory)),hasResidual:rows.some(row=>Number.isFinite(row.z))};
+ }
+ function drawPlots(){
+  if(!dataset||!sameContext())return;
+  const data=comparisonData(),kind=data.kind,diode=kind==='diodeIV',charge=kind==='charge',model=Boolean(result);
   const chart=E.chartData(data);
   const fitUnit=charge?'pC':diode?'V':'Vpp';
   const fitToggle=$('[data-cmp-fit]'),limitInput=$('[data-cmp-fit-max]'),fitNote=$('[data-cmp-fit-note]');
@@ -143,7 +154,8 @@
   if(hasResiduals)residual.set(config);else residual.clear();
   residual.svg.parentElement.hidden=!hasResiduals;
   residual.controls.hidden=!hasResiduals;
-  residualNote.replaceChildren(document.createTextNode(config.note));
+  const note=hasResiduals?config.note.replace(/^Residui divisi per l’incertezza standard della misura\.\s*/,''):config.note;
+  residualNote.replaceChildren(document.createTextNode(note));
   if(!hasResiduals&&!data.rows.some(row=>row.sigma>0)){
    const edit=document.createElement('button');edit.type='button';edit.textContent='Imposta colonna u';
    edit.addEventListener('click',()=>wizard?.show(1));residualNote.append(edit);
@@ -157,7 +169,7 @@
   const name=$('[data-cmp-graph-title]')?.value.trim();
   const xLabel=$('[data-cmp-graph-x]')?.value.trim(),yLabel=$('[data-cmp-graph-y]')?.value.trim();
   const plots=[{svg:plot.svg,plot,series:plot.config.series,xLabel,yLabel}];
-  if(residual.series.length)plots.push({svg:residual.svg,plot:residual,series:residual.config.series,xLabel,label:'Residui normalizzati',note:residual.config.note,residual:true});
+  if(residual.series.length)plots.push({svg:residual.svg,plot:residual,series:residual.config.series,xLabel,residual:true});
   return {title:name||dataset.name+' · '+circuit,name:'confronto-misure-modello',plots,parameters:[
    ...(fit?[p('slope','Pendenza del fit',fit.slope,diode?'V⁻¹':kind==='charge'?'V/C':'V/V'),
     p('intercept',diode?'Intercetta ln(I/A) del fit':'Intercetta del fit',fit.intercept,diode?'':kind==='vtc'?'Vpp':'V'),
@@ -184,7 +196,7 @@
   try{detectInstrument();status('Verifica le colonne e salva il confronto.');}catch(e){status(e.message,true);}
  });
  for(const input of dialog.querySelectorAll('input,textarea,select'))if(!input.closest('[data-plot-export-options],.comparison-fit-controls')&&!input.matches('[data-cmp-kind],[data-cmp-file],[data-cmp-node],[data-cmp-bridge]'))input.addEventListener('input',()=>{fileTicket++;clearResult();dataset=null;status('Impostazioni modificate: controlla e salva prima del confronto.');$('[data-cmp-original]').disabled=true;if(input.matches('[data-cmp-raw]'))try{detectInstrument();}catch(e){status(e.message,true);}});
- function changed(){if(!sameContext()){fileTicket++;clearResult();status('Pannello di un’altra esperienza: torna al circuito indicato o chiudi e riapri. Bozza conservata.',true);return;}status('Circuito del pannello attivo.');if(result&&C.stamp(current())!==result.modelStamp){clearResult();status('Il circuito è cambiato: dati conservati, confronto da ricalcolare.');drawPlots();}}
+ function changed(){if(!sameContext()){fileTicket++;clearResult();status('Pannello di un’altra esperienza: torna al circuito indicato o chiudi e riapri. Bozza conservata.',true);return;}status('Circuito del pannello attivo.');if(result&&C.stamp(current())!==result.modelStamp){clearResult();status('Il circuito è cambiato: dati conservati, confronto da ricalcolare.');drawPlots();}wizard?.refreshTable();}
  for(const event of ['guided-lab-state','circuit-lab-document','circuit-lab-mode'])document.addEventListener(event,changed);dialog.addEventListener('close',()=>{fileTicket++;revision++;tasks.cancel();plot.destroy();residual.destroy();for(const event of ['guided-lab-state','circuit-lab-document','circuit-lab-mode'])document.removeEventListener(event,changed);dialog.remove();});
  if(precision){
    const select=$('[data-cmp-node]'),byProbe={'R2:a':'v2','U2:out':'aux'};
@@ -192,7 +204,7 @@
    for(const option of select.options)if(records[key(initial,'time',option.value)])option.textContent+=' · dati salvati';
    select.value=byProbe[params.bench?.channels?.[1]?.target]||(records[key(initial,'time','')]?'':Object.keys(D.channels).find(channel=>records[key(initial,'time',channel)])||'');
  }
- const analysis=initial.mode==='free'?initial.settings.analysis:initial.analysis;$('[data-cmp-kind]').value=D.xUnits(analysis).length?analysis:'time';loadKind();detectInstrument();if(dataset){status('Dati salvati per questa analisi.');drawPlots();}wizard=window.ComparisonWizard?.install(dialog,{saved:Boolean(dataset),hasPlot:()=>plot.data.length>0,previewGraph:()=>{
+ const analysis=initial.mode==='free'?initial.settings.analysis:initial.analysis;$('[data-cmp-kind]').value=D.xUnits(analysis).length?analysis:'time';loadKind();detectInstrument();if(dataset){status('Dati salvati per questa analisi.');drawPlots();}wizard=window.ComparisonWizard?.install(dialog,{saved:Boolean(dataset),tableSpec,hasPlot:()=>plot.data.length>0,previewGraph:()=>{
   const spec=graphExport();
   if(!spec)throw Error('Grafico da aggiornare. Torna al confronto e ricalcola.');
   const content=exportChoices.querySelector('[data-plot-content]');

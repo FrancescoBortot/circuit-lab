@@ -51,7 +51,7 @@
   const format=v=>window.LabModel.format(v,unit,5);
   return {id,label,text:label+' = '+format(value)+(Number.isFinite(uncertainty)?' ± '+format(uncertainty):'')};
  }
- function addControls(button,withResiduals=false,describe=()=>null){
+ function addControls(button,withResiduals=false,describe=()=>null,editable=false){
   const group=document.createElement('details');
   group.className='plot-export-options';group.setAttribute('data-plot-export-options','');
   group.innerHTML='<summary>Opzioni grafico</summary><div>'+
@@ -60,9 +60,44 @@
     (withResiduals?'<label>Includi <select aria-label="Contenuto del grafico" data-plot-content><option value="plot">Solo grafico</option><option value="all" selected>Grafico e residui</option></select></label>':'')+
     '<fieldset data-plot-traces><legend>Tracce da scaricare</legend><div></div></fieldset>'+
     '<label class="plot-export-check"><input type="checkbox" data-plot-legend checked> Mostra legenda</label>'+
-    '<fieldset data-plot-legend-items><legend>Voci in legenda</legend><div></div></fieldset>'+
+    '<fieldset data-plot-legend-items><legend>Legenda</legend><div></div></fieldset>'+
     '<fieldset data-plot-parameters><legend>Parametri in legenda</legend><div></div></fieldset></div>';
-  const selected=new Map();
+  const selected=new Map(),names=new Map(),design=new Map();
+  if(editable){
+   const details=document.createElement('details');details.className='plot-design';
+   details.innerHTML='<summary>Design</summary><div>'+
+    '<label>Traccia <select data-plot-design-target></select></label>'+
+    '<label>Colore personalizzato <input type="checkbox" data-plot-custom-color></label>'+
+    '<label>Colore <input type="color" data-plot-color value="#1f77b4" disabled></label>'+
+    '<label>Spessore linea <input type="number" step="0.5" min="0.5" max="9" placeholder="Stile" data-plot-line-width></label>'+
+    '<label>Tratteggio <select data-plot-dash><option value="">Stile</option><option value="solid">Continua</option><option value="dash">Tratteggiata</option><option value="dot">Punteggiata</option></select></label>'+
+    '<label>Dimensione punto <input type="number" step="0.5" min="1" max="12" placeholder="Stile" data-plot-point-size></label>'+
+    '<label>Forma punto <select data-plot-shape><option value="">Stile</option><option value="circle">Cerchio</option><option value="square">Quadrato</option><option value="diamond">Rombo</option><option value="triangle">Triangolo</option><option value="cross">Croce</option></select></label>'+
+    '<button type="button" data-plot-design-reset>Ripristina questa traccia</button></div>';
+   group.firstElementChild.nextElementSibling.append(details);
+  }
+  const field=name=>group.querySelector('[data-plot-'+name+']');
+  function loadDesign(){
+   const target=field('design-target');if(!target)return;
+   const values=design.get(target.value)||{};
+   const theme=themes[field('style').value]||themes.laboratory;
+   field('custom-color').checked=Boolean(values.color);
+   field('color').disabled=!values.color;
+   field('color').value=values.color||theme[target.value.split(':').at(-1)]||theme.ink.replace(/^#111$/,'#111111');
+   for(const name of ['line-width','point-size','dash','shape'])field(name).value=values[name]??'';
+  }
+  function choicesForDesign(entries){
+   const target=field('design-target');if(!target)return;
+   const signature=JSON.stringify(entries.map(([id,item])=>[id,item.label]));
+   if(target.dataset.signature===signature)return;
+   const previous=target.value;
+   target.replaceChildren(...entries.map(([key,item])=>{
+    const option=document.createElement('option');option.value=key;option.textContent=item.label;return option;
+   }));
+   if(entries.some(([key])=>key===previous))target.value=previous;
+   else if(entries.length)target.value=entries[0][0];
+   target.dataset.signature=signature;loadDesign();
+  }
   function lists(spec){
    const {choices}=traceOptions(spec?.plots??[]);
    const legend=group.querySelector('[data-plot-legend]').checked!==false;
@@ -75,6 +110,7 @@
     }
     legendEntries.push(...residualEntries);
    }
+   choicesForDesign(legendEntries);
    for(const [selector,entries,checked] of [['traces',choices,true],['legend-items',legendEntries,true],
     ['parameters',new Map((spec?.parameters??[]).filter(Boolean).map(p=>[p.id,p])),false]]){
     const field=group.querySelector('[data-plot-'+selector+']'),list=field.querySelector('div');
@@ -87,18 +123,39 @@
      const label=document.createElement('label'),input=document.createElement('input');
      input.type='checkbox';input.dataset.plotChoice=selector+':'+key;
      input.checked=selected.get(input.dataset.plotChoice)??checked;
-     label.append(input,document.createTextNode(item.label));list.append(label);
+     label.append(input,document.createTextNode(item.label));
+     if(editable&&selector==='legend-items'){
+      const row=document.createElement('div'),rename=document.createElement('input');
+      row.className='plot-legend-entry';rename.type='text';rename.maxLength=100;
+      rename.dataset.plotLegendName=key;rename.setAttribute('aria-label','Testo in legenda: '+item.label);
+      rename.placeholder=item.label;rename.value=names.get(key)||'';
+      row.append(label,rename);list.append(row);
+     }else list.append(label);
     }
    }
   }
-  controls.set(group,{describe,lists,selected});
+  controls.set(group,{lists,names,design});
   group.querySelector('summary').addEventListener('click',()=>lists(describe()));
   group.addEventListener('toggle',()=>{if(group.open)lists(describe());});
   for(const event of ['input','change'])group.addEventListener(event,e=>{
    e.stopPropagation();
    if(e.target.dataset.plotChoice!==undefined)selected.set(e.target.dataset.plotChoice,e.target.checked);
    if(e.target.matches('[data-plot-legend],[data-plot-content]'))lists(describe());
-   if(event==='change')group.dispatchEvent(new Event('plot-export-change',{bubbles:true}));
+   if(e.target.dataset.plotLegendName!==undefined)names.set(e.target.dataset.plotLegendName,e.target.value.trim());
+   const target=field('design-target');
+   if(target){
+    if(e.target===target||e.target===field('style'))loadDesign();
+    if(e.target.closest('.plot-design')&&e.target!==target){
+     const read=(name,min,max)=>field(name).value===''?undefined:Math.max(min,Math.min(max,Number(field(name).value)));
+     field('color').disabled=!field('custom-color').checked;
+     design.set(target.value,{color:field('custom-color').checked?field('color').value:undefined,
+      'line-width':read('line-width',.5,9),'point-size':read('point-size',1,12),dash:field('dash').value,shape:field('shape').value});
+    }
+   }
+   if(event==='change'||e.target.dataset.plotLegendName!==undefined||e.target.closest('.plot-design'))group.dispatchEvent(new Event('plot-export-change',{bubbles:true}));
+  });
+  field('design-reset')?.addEventListener('click',()=>{
+   design.delete(field('design-target').value);loadDesign();group.dispatchEvent(new Event('plot-export-change',{bubbles:true}));
   });
   button.before(group);return group;
  }
@@ -108,13 +165,36 @@
   const options={style:group?.querySelector('[data-plot-style]')?.value||'laboratory',layout:group?.querySelector('[data-plot-layout]')?.value,
     includeResiduals:group?.querySelector('[data-plot-content]')?.value!=='plot',showLegend:group?.querySelector('[data-plot-legend]')?.checked!==false};
   if(control){
-   const inputs=selector=>[...group.querySelectorAll('[data-plot-'+selector+'] input')];
+   const inputs=selector=>[...group.querySelectorAll('[data-plot-'+selector+'] [data-plot-choice]')];
    const selected=selector=>new Set(inputs(selector).filter(input=>input.checked).map(input=>input.dataset.plotChoice.slice(selector.length+1)));
    if(inputs('traces').length)options.traces=selected('traces');
    if(inputs('legend-items').length)options.legendItems=selected('legend-items');
+   options.legendNames=control.names;options.design=control.design;
    options.parameters=(spec?.parameters??[]).filter(p=>p&&selected('parameters').has(p.id));
   }
   return options;
+ }
+ const appearanceID=(s,scientific,residual)=>residual?'residual:'+category(s):traceID(s,scientific);
+ const dashPattern={dash:'10 6',dot:'2 5'};
+ function marker(x,y,r,shape,color){
+  const node=document.createElementNS(ns,shape&&shape!=='circle'?'path':'circle');
+  if(node.localName==='circle'){
+   node.setAttribute('cx',x);node.setAttribute('cy',y);node.setAttribute('r',r);
+  }else{
+   const paths={square:`M${x-r} ${y-r}h${2*r}v${2*r}h${-2*r}Z`,
+    diamond:`M${x} ${y-r}L${x+r} ${y} ${x} ${y+r} ${x-r} ${y}Z`,
+    triangle:`M${x} ${y-r}L${x+r} ${y+r} ${x-r} ${y+r}Z`,
+    cross:`M${x-r} ${y}h${2*r}M${x} ${y-r}v${2*r}`};
+   node.setAttribute('d',paths[shape]);node.setAttribute('data-point-shape',shape);
+   if(shape==='cross'){node.setAttribute('stroke',color);node.setAttribute('stroke-width',Math.max(1.6,r*.35));}
+  }
+  node.setAttribute('fill',shape==='cross'?'none':color);return node;
+ }
+ function appearance(s,theme,models,options,scientific,residual){
+  const id=appearanceID(s,scientific,residual),values=options.design?.get(id)||{};
+  const dash=values.dash?dashPattern[values.dash]:theme?.profile==='root'&&category(s)!=='reference'?null:s.dash;
+  return {id,label:options.legendNames?.get(id)||s.label,color:values.color||traceColor(s,theme,models.indexOf(s),models.length),
+   width:values['line-width'],size:values['point-size'],shape:values.shape,dash};
  }
  function build(plots,title,options={}){
   const root=document.createElementNS(ns,'svg');
@@ -130,9 +210,12 @@
    const ref=plot?.hasActiveReference?.()&&(!options.traces||options.traces.has('reference'))?plot.referenceTrace:null;
    const models=fullSeries.filter(s=>category(s)==='model');
    const legend=options.showLegend===false?[]:series
-    .map(s=>({series:s,color:traceColor(s,theme,models.indexOf(s),models.length)}))
+    .map(s=>({series:s,...appearance(s,theme,models,options,scientific,residual)}))
     .filter(({series:s})=>!options.legendItems||options.legendItems.has(residual?'residual:'+category(s):traceID(s,scientific)));
-   if(ref&&options.showLegend!==false&&(!options.legendItems||options.legendItems.has('reference')))legend.push({series:{label:ref.label,dash:'6 4'},color:ref.color});
+   const referenceDesign=options.design?.get('reference');
+   if(ref&&options.showLegend!==false&&(!options.legendItems||options.legendItems.has('reference')))legend.push({
+    series:{label:ref.label},id:'reference',label:options.legendNames?.get('reference')||ref.label,
+    color:referenceDesign?.color||ref.color,width:referenceDesign?.['line-width'],dash:referenceDesign?.dash?dashPattern[referenceDesign.dash]:'6 4'});
    return{svg,plot,series,label,note,residual,ref,legend,fullSeries,models,w,h,xLabel,yLabel};
   }).filter(item=>(!item.residual||options.includeResiduals!==false)&&
     (item.series.length||item.ref||(!options.traces&&!item.fullSeries.length&&!item.plot)));
@@ -148,14 +231,16 @@
    if(bold)node.setAttribute('font-weight','600');
    node.textContent=value;root.append(node);
   }
-  function lines(value,size){
-   let line='';const wrapped=[];
-   const capacity=Math.floor((width-32)/(size*.58));
-   for(const word of value.split(/\s+/)){
-    if(line&&(line+' '+word).length>capacity){wrapped.push(line);line='';}
-    line+=(line?' ':'')+word;
+  function lines(value,size,space=width-36){
+   const capacity=Math.max(1,Math.floor(space/(size*.68)));
+   const wrapped=[];let row='';
+   for(const word of String(value).trim().split(/\s+/)){
+    const chars=Array.from(word);
+    if(row&&(row.length+word.length+1>capacity)){wrapped.push(row);row='';}
+    while(chars.length>capacity)wrapped.push(chars.splice(0,capacity).join(''));
+    if(chars.length)row+=(row?' ':'')+chars.join('');
    }
-   if(line)wrapped.push(line);
+   if(row)wrapped.push(row);
    return wrapped;
   }
   function wrap(value,size){for(const line of lines(value,size)){text(line,16,y,size);y+=size+6;}}
@@ -171,60 +256,48 @@
    if(theme?.profile==='matplotlib')rect.setAttribute('rx','5');
    root.append(rect);
   }
-  const parameters=options.showLegend===false?[]:options.parameters??[];
-  if(parameters.length){
-   const x=22,w=width-44,heading=legendSize+7,data=parameters.flatMap(p=>lines(p.text,legendSize));
-   box(x,y-8,w,heading+data.length*legendStep+10,'data-plot-parameters');
-   text('Parametri',x+13,y+legendSize,legendSize,{bold:true});y+=heading+2;
-   for(const line of data){text(line,x+13,y+legendSize,legendSize);y+=legendStep;}
-   y+=13;
-  }
+  const parameters=options.showLegend===false?[]:(options.parameters??[]).flatMap(p=>lines(p.text,legendSize,width-92));
   const weights=items.map(item=>item.residual ? 0.47 : 1),totalWeight=weights.reduce((sum,value)=>sum+value,0);
-  function legendRows(legend){
-   const rows=[];let row=[],used=0;
-   for(const item of legend){
-    const labels=lines(item.series.label,legendSize);
-    const w=Math.min(width-72,Math.max(134,65+Math.max(0,...labels.map(label=>label.length))*legendSize*.61));
-    if(row.length&&used+w>width-72){rows.push(row);row=[];used=0;}
-    row.push({...item,x:used,w,labels});used+=w;
-   }
-   if(row.length)rows.push(row);
-   return rows;
+  const unique=new Map();
+  for(const item of items)for(const entry of item.legend){
+   unique.set(entry.id+'|'+entry.label,entry);
   }
-  const rows=items.map(item=>legendRows(item.legend));
+  const blocks=[];let row=[],used=0;
+  for(const item of unique.values()){
+   const labels=lines(item.label,legendSize,width-150);
+   const w=Math.min(width-72,Math.max(134,67+Math.max(0,...labels.map(label=>label.length))*legendSize*.68));
+   if(row.length&&used+w>width-72){blocks.push(row);row=[];used=0;}
+   row.push({...item,x:used,w,labels});used+=w;
+  }
+  if(row.length)blocks.push(row);
   const rowHeight=row=>Math.max(1,...row.map(item=>item.labels.length))*legendStep;
-  const legendHeight=rows=>rows.length?rows.reduce((sum,row)=>sum+rowHeight(row),0)+25:0;
-  const reserved=items.reduce((sum,item,index)=>sum+14+lines(item.label,labelSize).length*(labelSize+6)+lines(item.note,noteSize).length*(noteSize+6)+legendHeight(rows[index]),y);
+  if(blocks.length||parameters.length){
+   const legendWidth=parameters.length?width-60:Math.max(...blocks.map(row=>row.reduce((sum,v)=>sum+v.w,0)))+16;
+   const left=width-30-legendWidth,rowsHeight=blocks.reduce((sum,row)=>sum+rowHeight(row),0);
+   box(left,y-5,legendWidth,rowsHeight+parameters.length*legendStep+18,'data-plot-legend-frame');y+=legendSize+1;
+   for(const row of blocks){
+    for(const {series:s,color,x,labels,width,size,shape,dash} of row){
+     const start=left+x+12,mid=y-5;
+     if(s.line!==false||s.sigmaKey){
+      const line=document.createElementNS(ns,'path');
+      line.setAttribute('d',s.line===false&&s.sigmaKey?`M${start+16} ${mid-8}v16m-4 -16h8m-8 16h8`:`M${start} ${mid}h34`);
+      line.setAttribute('stroke',color);line.setAttribute('stroke-width',s.line===false?'1.8':String(width??3));
+      if(dash)line.setAttribute('stroke-dasharray',dash);
+      root.append(line);
+     }
+     if(s.points)root.append(marker(start+16,mid,Math.min(9,size??(screen?5:4)),shape,color));
+     labels.forEach((value,i)=>text(value,start+43,y+i*legendStep,legendSize));
+    }
+    y+=rowHeight(row);
+   }
+   for(const line of parameters){text(line,left+13,y,legendSize);y+=legendStep;}
+   y+=24-legendSize;
+  }
+  const reserved=items.reduce((sum,item)=>sum+14+lines(item.label,labelSize).length*(labelSize+6)+lines(item.note,noteSize).length*(noteSize+6),y);
   const minimumPlotHeight=145;
   const screenHeight=screen?Math.max(1080,reserved+minimumPlotHeight*items.length):null;
   for(const [index,item] of items.entries()){
    wrap(item.label,labelSize);
-   const blocks=rows[index];
-   if(blocks.length){
-    const legendWidth=Math.max(...blocks.map(row=>row.reduce((sum,v)=>sum+v.w,0)))+16;
-    const left=width-30-legendWidth;
-    box(left,y-5,legendWidth,legendHeight(blocks)-10,'data-plot-legend-frame');y+=legendSize+1;
-    for(const row of blocks){
-     for(const {series:s,color,x,labels} of row){
-      const start=left+x+12,mid=y-5;
-      if(s.line!==false||s.sigmaKey){
-       const line=document.createElementNS(ns,'path');
-       const d=s.line===false&&s.sigmaKey?`M${start+16} ${mid-8}v16m-4 -16h8m-8 16h8`:`M${start} ${mid}h34`;
-       line.setAttribute('d',d);line.setAttribute('stroke',color);line.setAttribute('stroke-width',s.line===false?'1.8':'3');
-       if(s.dash&&(theme?.profile!=='root'||s.key==='target'))line.setAttribute('stroke-dasharray',s.dash);
-       root.append(line);
-      }
-      if(s.points){
-       const dot=document.createElementNS(ns,'circle');
-       dot.setAttribute('cx',String(start+16));dot.setAttribute('cy',String(mid));
-       dot.setAttribute('r',screen?'5':'4');dot.setAttribute('fill',color);root.append(dot);
-      }
-      labels.forEach((value,i)=>text(value,start+43,y+i*legendStep,legendSize));
-     }
-     y+=rowHeight(row);
-    }
-    y+=24-legendSize;
-   }
    const height=screen?minimumPlotHeight+(screenHeight-reserved-minimumPlotHeight*items.length)*weights[index]/totalWeight:
      theme&&item.plot?(item.residual?220:510):item.h*width/item.w;
    const resized=Boolean(item.plot&&theme&&item.plot.data.length);
@@ -254,18 +327,34 @@
      const frame=clip.cloneNode(false);frame.style.setProperty('fill','none');frame.style.setProperty('stroke',theme.frame);frame.style.setProperty('stroke-width',theme.profile==='root'?'1.7':'1.4');
      copy.append(frame);
     }
+    const ref=copy.querySelector('.plot-ref-trace'),refDesign=options.design?.get('reference');
+    if(ref&&refDesign){
+     if(refDesign.color)ref.setAttribute('stroke',refDesign.color);
+     if(refDesign['line-width'])ref.setAttribute('stroke-width',refDesign['line-width']);
+     if(refDesign.dash){
+      const pattern=dashPattern[refDesign.dash];
+      if(pattern)ref.setAttribute('stroke-dasharray',pattern);else ref.removeAttribute('stroke-dasharray');
+     }
+    }
     [...copy.querySelectorAll('[data-plot-series]')].forEach((group,i)=>{
      const series=item.series[i];if(!series)return;
-     const color=traceColor(series,theme,item.models.indexOf(series),item.models.length);
+     const drawn=appearance(series,theme,item.models,options,scientific,item.residual);
      for(const path of group.querySelectorAll('path')){
       const error=path.hasAttribute('data-plot-error');
-      path.style.setProperty('stroke',color);
-      path.style.setProperty('stroke-width',error?(screen?'2.2':'1.8'):(screen?'3.6':'3'));
+      path.style.setProperty('stroke',drawn.color);
+      path.style.setProperty('stroke-width',error?(screen?'2.2':'1.8'):String(drawn.width??(screen?3.6:3)));
       if(error)path.style.setProperty('opacity',theme.profile==='root'?'.92':'.78');
-      if(!error&&theme.profile==='root'&&category(series)!=='reference')path.removeAttribute('stroke-dasharray');
+      else if(drawn.dash)path.setAttribute('stroke-dasharray',drawn.dash);
+      else path.removeAttribute('stroke-dasharray');
      }
      for(const dot of group.querySelectorAll('circle')){
-      dot.style.setProperty('fill',color);dot.style.setProperty('stroke-width',theme.profile==='root'?'1.1':'.9');
+      const r=drawn.size??Number(dot.getAttribute('r'));
+      if(drawn.shape&&drawn.shape!=='circle'){
+       dot.replaceWith(marker(Number(dot.getAttribute('cx')),Number(dot.getAttribute('cy')),r,drawn.shape,drawn.color));
+      }else{
+       dot.setAttribute('r',String(r));dot.style.setProperty('fill',drawn.color);
+       dot.style.setProperty('stroke-width',theme.profile==='root'?'1.1':'.9');
+      }
      }
      if(category(series)==='data')group.parentElement.append(group);
     });
@@ -382,5 +471,5 @@
   const button=document.getElementById(id);
   if(button)addControls(button,residuals,()=>window[workbench]?.graphExport());
  }
- window.PlotExport={build,source,save,addControls,settings,parameter,downloadSVG};
+ window.PlotExport={build,source,save,savePNG,addControls,settings,parameter,downloadSVG};
 })();

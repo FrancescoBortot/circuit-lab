@@ -167,7 +167,7 @@ const assert=require('node:assert/strict');
  await waitFor(()=>document.querySelector('[data-cmp-summary]').textContent.includes('RMS'));
  assert.equal(document.querySelectorAll('#comparisonPlot [data-plot-series]').length,3);
  assert.equal(document.querySelectorAll('#comparisonResidualPlot [data-plot-series]').length,2);
- assert.match(document.querySelector('[data-cmp-residual-note]').textContent,/incertezza standard/);
+ assert.match(document.querySelector('#comparisonResidualPlot').textContent,/Scarto \/ u/);
  console.log('PASS experimental fit works before comparison and stays visible beside the model');
  const sourceGraph=document.querySelector('#comparisonPlot').outerHTML,sourceProject=env.GuidedLab.snapshot();
  const pref='.comparison-dialog [data-plot-export-options]';
@@ -197,9 +197,25 @@ const assert=require('node:assert/strict');
    const panels=[...img.querySelectorAll('svg svg')];
    assert.equal(panels[0].querySelectorAll('[data-plot-series]').length,[1,2,4].filter(flag=>mask&flag).length);
    assert.equal(panels.length,(mask&1)&&(mask&6)?2:1);
+   assert.equal(img.querySelectorAll('[data-plot-legend-frame]').length,1);
+   assert.doesNotMatch(artifact.contents,/Residui normalizzati/);
    assert.ok(panels[0].outerHTML.includes(style==='vtc'?'data-plot-tick':'data-plot-grid'));
   }
  }
+ fill(pref+' [data-plot-legend-name="data"]','Misure del banco & prova');
+ change(pref+' [data-plot-design-target]','data');
+ const colorToggle=document.querySelector(pref+' [data-plot-custom-color]');
+ colorToggle.checked=true;colorToggle.dispatchEvent(new env.Event('change',{bubbles:true}));
+ fill(pref+' [data-plot-color]','#963855');
+ change(pref+' [data-plot-shape]','diamond');
+ fill(pref+' [data-plot-point-size]','7');
+ change(pref+' [data-plot-design-target]','fit');
+ fill(pref+' [data-plot-line-width]','5.5');
+ change(pref+' [data-plot-dash]','dot');
+ click('[data-cmp-svg]');
+ const custom=downloads.at(-1).contents;
+ assert.match(custom,/Misure del banco &amp; prova/);assert.match(custom,/data-point-shape="diamond"/);
+ assert.match(custom,/#963855/);assert.match(custom,/stroke-width:5.5|stroke-width="5.5"/);assert.match(custom,/stroke-dasharray="2 5"/);
  change(pref+' [data-plot-content]','plot');
  select('parameters:chi2',true);
  select('legend-items:model',false);
@@ -222,6 +238,29 @@ const assert=require('node:assert/strict');
  assert.equal(document.querySelector('#comparisonPlot').outerHTML,sourceGraph);
  assert.equal(env.GuidedLab.snapshot(),sourceProject);
  console.log('PASS every trace combination in both styles, independent legend and fit parameter selection, and recoverable empty selection');
+ click('.student-import-steps [data-step="4"]');
+ await waitFor(()=>document.querySelector('.table-image-preview svg'));
+ assert.equal(env.ComparisonTable.formatMeasurement(1.087,.022,2).value,'1,087');
+ assert.equal(env.ComparisonTable.formatMeasurement(1.087,.022,1).value,'1,09');
+ assert.equal(env.ComparisonTable.formatMeasurement(1.087,.0999,2).uncertainty,'0,10');
+ assert.equal(env.ComparisonTable.formatMeasurement(1.087,undefined,2).uncertainty,'—');
+ fill('[data-table-title]','Misure <diodo>');
+ fill('[data-table-u-label]','u del banco');
+ for(const style of ['academic','bands','grid']){
+  change('[data-table-style]',style);
+  click('[data-table-svg]');
+  const artifact=downloads.at(-1);
+  assert.match(artifact.name,/tabella-confronto-1\.svg/);
+  assert.match(artifact.contents,/Misure &lt;diodo&gt;/);
+  assert.match(artifact.contents,/u del banco/);
+  assert.match(artifact.contents,/Righe 1–4 di 4/);
+  assert.ok(artifact.contents.includes('data-table-style="'+style+'"'));
+ }
+ const page=env.ComparisonTable.build({rows:Array.from({length:43},(_,i)=>({x:i,y:1.102,sigma:.015})),
+   xUnit:'s',yUnit:'V',xScale:1,yScale:1,title:'Esempio'}, {style:'academic',digits:2,subtitle:'',page:3,perPage:20});
+ assert.match(page.svg.textContent,/Righe 41–43 di 43/);assert.equal(page.total,3);
+ assert.equal(env.GuidedLab.snapshot(),sourceProject);
+ console.log('PASS custom legend and trace design, single legend, table precision, paging and all three image styles');
  for(const id of ['exportSVG','freeSVG','rcExportSVG','acExportSVG','opSVG','psSVG']){
   const options=document.getElementById(id).previousElementSibling;
   assert.ok(options.matches('[data-plot-export-options]'),id);

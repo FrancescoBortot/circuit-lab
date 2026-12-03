@@ -1,8 +1,8 @@
 /* Preview and validate the actual import settings without saving observations. */
 (() => {
  'use strict';
- function install(dialog,{saved=false,dirty=()=>{},validate=()=>{},hasPlot=()=>false,previewGraph=()=>null}={}){
-  const $=s=>dialog.querySelector(s),fields=[...dialog.querySelectorAll('.comparison-fields')],steps=[0,1,2,3].map(()=>document.createElement('section'));
+ function install(dialog,{saved=false,dirty=()=>{},validate=()=>{},hasPlot=()=>false,previewGraph=()=>null,tableSpec=()=>null}={}){
+  const $=s=>dialog.querySelector(s),fields=[...dialog.querySelectorAll('.comparison-fields')],steps=[0,1,2,3,4].map(()=>document.createElement('section'));
   const nav=document.createElement('nav'),preview=document.createElement('div'),status=$('[data-cmp-status]');
   let active=saved?2:0,suggestedRaw=saved?$('[data-cmp-raw]').value:null;
   nav.className='student-import-steps';nav.setAttribute('aria-label','Passaggi del confronto dati');
@@ -10,13 +10,15 @@
    ['Dati','Scegli le misure','Apri un CSV oppure incolla la tabella completa di intestazioni.'],
    ['Colonne e incertezze','Associa colonne e unità','Se hai una colonna di incertezze standard, associala per ottenere i residui normalizzati.'],
    ['Confronto','Confronta col modello','Salva la tabella e calcola il confronto con il circuito attuale.'],
-   ['Grafico ed esportazione','Prepara il grafico','Scegli lo stile, le tracce, la legenda e il formato da scaricare.']
+   ['Grafico ed esportazione','Prepara il grafico','Personalizza la legenda e il design nell’anteprima.'],
+   ['Tabella','Prepara la tabella','Imposta precisione, stile e intestazioni, poi scarica l’immagine.']
   ];
   steps.forEach((section,i)=>{
    section.className='student-import-step';section.dataset.importStep=String(i);
    const h=document.createElement('h3'),p=document.createElement('p');
    h.textContent=stages[i][1];h.tabIndex=-1;p.textContent=stages[i][2];section.append(h,p);
   });
+  const table=window.ComparisonTable.install(steps[4],tableSpec);
   const instrumentNote=$('[data-cmp-instrument]');
   steps[0].append(fields[0],$('[data-cmp-raw]'));if(instrumentNote)steps[0].append(instrumentNote);
   const help=$('.comparison-help');if(help)steps[0].append(help);
@@ -127,9 +129,9 @@
     active=index;
     steps.forEach((section,i)=>section.hidden=i!==active);
     for(const button of nav.querySelectorAll('button'))button.setAttribute('aria-current',Number(button.dataset.step)===active?'step':'false');
-    back.disabled=active===0;next.hidden=active===3;
-    next.textContent=active===2?'Prepara grafico →':'Continua →';
-    status.textContent='';container.scrollTop=0;if(index===3)refreshGraph();
+    back.disabled=active===0;next.hidden=active===4;
+    next.textContent=active===2?'Prepara grafico →':active===3?'Prepara tabella →':'Continua →';
+    status.textContent='';container.scrollTop=0;if(index===3)refreshGraph();if(index===4)table.refresh();
     if(focus)steps[index].querySelector('h3').focus({preventScroll:true});
    }catch(error){status.textContent=error.message;}
   }
@@ -144,8 +146,8 @@
     try{renderPreview();}catch(error){preview.replaceChildren();status.textContent=error.message;}
    }else refreshMapping();
   });
-  back.addEventListener('click',()=>show(Math.max(0,active-1)));next.addEventListener('click',()=>show(Math.min(3,active+1)));show(active,false);
-  return{show};
+  back.addEventListener('click',()=>show(Math.max(0,active-1)));next.addEventListener('click',()=>show(Math.min(4,active+1)));show(active,false);
+  return{show,refreshTable:table.refresh};
  }
  window.ComparisonWizard={install};
 })();

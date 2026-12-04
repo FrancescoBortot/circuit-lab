@@ -3,35 +3,36 @@
  'use strict';
  const ns='http://www.w3.org/2000/svg';
  const styles={
-  academic:{font:'Georgia, serif',background:'#fff',text:'#191919',muted:'#505050',accent:'#262626',head:'#fff',headText:'#191919',rule:'#333'},
-  bands:{font:'Arial, sans-serif',background:'#fff',text:'#183733',muted:'#426460',accent:'#174a44',head:'#174a44',headText:'#fff',band:'#eaf4f1',rule:'#adcbc4'},
-  grid:{font:'Arial, sans-serif',background:'#fffdf8',text:'#382b26',muted:'#685b54',accent:'#893d28',head:'#f8e6d9',headText:'#48291e',band:'#fffaf3',rule:'#b38f7c'}
+  academic:{name:'Accademica',font:'Georgia, serif',background:'#fff',text:'#191919',muted:'#505050',accent:'#262626',head:'#fff',headText:'#191919',rule:'#333'},
+  bands:{name:'Bande',font:'Arial, sans-serif',background:'#fff',text:'#183733',muted:'#426460',accent:'#174a44',head:'#174a44',headText:'#fff',band:'#eaf4f1',rule:'#adcbc4'},
+  grid:{name:'Griglia',font:'Arial, sans-serif',background:'#fffdf8',text:'#382b26',muted:'#685b54',accent:'#893d28',head:'#f8e6d9',headText:'#48291e',band:'#fffaf3',rule:'#b38f7c'},
+  focus:{name:'Misure in evidenza',font:'Arial, sans-serif',background:'#fff',text:'#26344a',muted:'#536781',accent:'#193a63',
+    head:'#eef3f8',headText:'#213b5b',rule:'#ccd8e5',focus:'#e4f0fb',focusHead:'#d0e4f6',focusInk:'#0e3c66'}
  };
  const fallback=new Intl.NumberFormat('it-IT',{maximumSignificantDigits:7,useGrouping:false});
  const decimal=text=>text.replace('.',',').replace(/^-(?=\d)/,'−');
  function formatMeasurement(value,uncertainty,digits){
   if(!Number.isFinite(value))return {value:'—',uncertainty:'—'};
   if(!(Number.isFinite(uncertainty)&&uncertainty>0))return {value:fallback.format(value),uncertainty:uncertainty===0?'0':'—'};
-  const scientific=uncertainty.toExponential(digits-1),exponent=Number(scientific.split('e')[1]),places=digits-1-exponent;
-  // Derive the last decimal from the rounded uncertainty, including carries such as 0.0999 → 0.10.
-  const rounded=Number(scientific);
-  const scientificScale=Math.abs(value)>=1e8||Math.abs(value)<1e-4&&value!==0||exponent>=5||places>9;
-  if(!scientificScale){
-   const f=n=>decimal(places>=0?n.toFixed(places):(Number((n/10**-places).toFixed(0))*10**-places).toFixed(0));
-   return {value:f(value),uncertainty:f(rounded)};
-  }
-  const scale=Math.max(-300,Math.min(300,Math.floor(Math.log10(Math.abs(value)||uncertainty))));
+  const scientific=uncertainty.toExponential(digits-1),[mantissa,exp]=scientific.split('e'),exponent=Number(exp);
+  // A carry such as 0.0999 → 0.10 also changes the position of the final rounded digit.
+  const places=digits-1-exponent;
+  const magnitude=Math.max(Math.abs(value),uncertainty);
+  const scientificScale=magnitude>=1e8||magnitude<1e-4||places>9;
+  const scale=scientificScale?Math.max(-308,Math.min(308,Math.floor(Math.log10(magnitude)))):0;
   const scaledPlaces=places+scale;
-  if(scaledPlaces>16||scaledPlaces<0||!Number.isFinite(rounded/10**scale)){
-   return {value:decimal(value.toExponential(Math.min(16,Math.max(0,Math.floor(Math.log10(Math.abs(value)||uncertainty))+places)))),
-    uncertainty:decimal(scientific)};
-  }
-  const f=n=>decimal((n/10**scale).toFixed(scaledPlaces))+'e'+(scale>=0?'+':'')+scale;
-  return {value:f(value),uncertainty:f(rounded)};
+  if(scaledPlaces>16)return {value:decimal(value.toExponential(15)),uncertainty:decimal(scientific)};
+  const suffix=scientificScale?'e'+(scale>=0?'+':'')+scale:'';
+  const rounded=n=>{
+   if(scaledPlaces>=0)return decimal(n.toFixed(scaledPlaces))+suffix;
+   const quantum=10**-scaledPlaces;
+   return decimal((Number((n/quantum).toFixed(0))*quantum).toFixed(0))+suffix;
+  };
+  return {value:rounded(value/10**scale),uncertainty:rounded(Number(mantissa)*10**(exponent-scale))};
  }
  function wrap(value,limit){
   const result=[];let line='';
-  for(const word of String(value).trim().split(/\s+/)){
+  for(const word of String(value??'').trim().split(/\s+/)){
    const chars=Array.from(word);
    if(line&&line.length+chars.length+1>limit){result.push(line);line='';}
    while(chars.length>limit)result.push(chars.splice(0,limit).join(''));
@@ -45,10 +46,11 @@
   const perPage=options.perPage,total=Math.max(1,Math.ceil(rows.length/perPage)),page=Math.min(total,Math.max(1,options.page));
   const offset=(page-1)*perPage,points=rows.slice(offset,offset+perPage);
   const columns=[[(options.xLabel||'Ascissa'),xUnit],[(options.yLabel||'Misura'),yUnit],
-   [(options.uLabel||'Incertezza standard'),yUnit],...(options.fit?[['Fit',yUnit]]:[]),...(options.model?[['Modello',yUnit]]:[]),...(options.residual?[['Scarto / u','']]:[])];
+   [(options.uLabel||'Incertezza standard'),yUnit],...(options.fit?[['Fit',yUnit]]:[]),...(options.model?[['Modello',yUnit]]:[]),...(options.residual?[['Scarto dal modello / u','']]:[])];
   const width=Math.max(760,columns.length*174+72),margin=34,span=(width-2*margin)/columns.length;
   const svg=document.createElementNS(ns,'svg');
-  svg.setAttribute('role','img');svg.setAttribute('aria-label','Tabella di '+spec.title);
+  const title=options.title||spec.title;
+  svg.setAttribute('role','img');svg.setAttribute('aria-label','Tabella di '+title);
   svg.setAttribute('font-family',theme.font);svg.setAttribute('data-table-style',options.style);
   function node(tag,attrs,parent=svg){
    const el=document.createElementNS(ns,tag);
@@ -64,13 +66,16 @@
   }
   function rule(y,stroke=theme.rule,thickness=1){node('path',{d:`M${margin} ${y}H${width-margin}`,stroke,'stroke-width':thickness});}
   let y=40;
-  const title=options.title||spec.title;
   for(const line of wrap(title,Math.floor((width-2*margin)/21))){text(line,margin,y,{size:29,weight:700});y+=35;}
   for(const line of wrap(options.subtitle,Math.floor((width-2*margin)/10))){text(line,margin,y-2,{size:15,color:theme.muted});y+=21;}
+  if(theme.focus){
+   node('rect',{x:margin,y:y+2,width:38,height:3,fill:theme.accent});y+=9;
+  }
   y+=4;
   const header=columns.map(([label,unit])=>wrap(label+(unit?' ('+unit+')':''),Math.floor((span-24)/10.5)));
   const headHeight=20+Math.max(...header.map(lines=>lines.length))*19;
   node('rect',{x:margin,y,width:width-2*margin,height:headHeight,fill:theme.head});
+  if(theme.focusHead)node('rect',{x:margin+span,y,width:2*span,height:headHeight,fill:theme.focusHead});
   rule(y,theme.accent,2);
   header.forEach((lines,i)=>lines.forEach((line,j)=>text(line,margin+span*i+12,y+23+j*19,
    {size:15,color:theme.headText,weight:700,space:span-24})));
@@ -83,9 +88,13 @@
     ...(options.model?[Number.isFinite(row.theory)?fallback.format(row.theory/yScale):'—']:[]),
     ...(options.residual?[Number.isFinite(row.z)?fallback.format(row.z):'—']:[])];
    if(theme.band&&index%2===0)node('rect',{x:margin,y,width:width-2*margin,height:rowHeight,fill:theme.band});
-   cells.forEach((value,i)=>text(value,margin+span*(i+1)-13,y+20,{align:'end',space:span-26}));
+   if(theme.focus)node('rect',{x:margin+span,y,width:2*span,height:rowHeight,fill:theme.focus});
+   cells.forEach((value,i)=>{
+    const emphasize=Boolean(theme.focus)&&(i===1||i===2);
+    text(value,margin+span*(i+1)-13,y+20,{align:'end',space:span-26,weight:emphasize?600:400,color:emphasize?theme.focusInk:theme.text});
+   });
    y+=rowHeight;
-   if(options.style==='grid')rule(y,theme.rule,.6);
+   if(options.style==='grid'||theme.focus)rule(y,theme.rule,.6);
   });
   rule(y,theme.accent,2);
   if(options.style==='grid')for(let i=0;i<=columns.length;i++){
@@ -105,7 +114,8 @@
  }
  function install(section,source){
   const fields=document.createElement('div');fields.className='comparison-fields table-fields';
-  fields.innerHTML='<label>Stile tabella<select data-table-style><option value="academic">Accademica</option><option value="bands">Bande</option><option value="grid">Griglia</option></select></label>'+
+  fields.innerHTML='<label>Stile tabella<select data-table-style>'+
+   Object.entries(styles).map(([id,style])=>`<option value="${id}">${style.name}</option>`).join('')+'</select></label>'+
    '<label>Cifre significative di u<select data-table-digits><option>1</option><option selected>2</option><option>3</option></select></label>'+
    '<label>Titolo<input data-table-title maxlength="120" placeholder="Nome dei dati"></label>'+
    '<label>Sottotitolo<input data-table-subtitle maxlength="180"></label>'+

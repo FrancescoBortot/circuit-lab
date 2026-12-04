@@ -147,7 +147,7 @@
    }else refreshMapping();
   });
   back.addEventListener('click',()=>show(Math.max(0,active-1)));next.addEventListener('click',()=>show(Math.min(4,active+1)));show(active,false);
-  return{show,refreshTable:table.refresh};
+  return{show,refreshGraph,refreshTable:table.refresh};
  }
  window.ComparisonWizard={install};
 })();

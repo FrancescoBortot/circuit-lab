@@ -180,13 +180,13 @@ const assert=require('node:assert/strict');
   const input=document.querySelector(pref+' [data-plot-choice="'+name+'"]');
   assert.ok(input,name);input.checked=checked;input.dispatchEvent(new env.Event('change',{bubbles:true}));
  };
- assert.equal(document.querySelectorAll(pref+' [data-plot-style] option').length,2);
+ assert.equal(document.querySelectorAll(pref+' [data-plot-style] option').length,4);
  for(const id of ['data','fit','model'])assert.ok(document.querySelector(pref+' [data-plot-choice="traces:'+id+'"]'));
  const {DOMParser}=require('linkedom');
  env.XMLSerializer=class{serializeToString(node){return node.toString();}};
  const downloads=[];
  editor.download=(contents,type,name)=>downloads.push({contents,type,name});
- for(const style of ['laboratory','vtc']){
+ for(const style of ['laboratory','vtc','monochrome','contrast']){
   change(pref+' [data-plot-style]',style);
   for(let mask=1;mask<=7;mask++){
    ['data','fit','model'].forEach((id,index)=>select('traces:'+id,Boolean(mask&(1<<index))));
@@ -199,9 +199,23 @@ const assert=require('node:assert/strict');
    assert.equal(panels.length,(mask&1)&&(mask&6)?2:1);
    assert.equal(img.querySelectorAll('[data-plot-legend-frame]').length,1);
    assert.doesNotMatch(artifact.contents,/Residui normalizzati/);
-   assert.ok(panels[0].outerHTML.includes(style==='vtc'?'data-plot-tick':'data-plot-grid'));
+   assert.ok(panels[0].outerHTML.includes(['vtc','monochrome'].includes(style)?'data-plot-tick':'data-plot-grid'));
   }
  }
+ change(pref+' [data-plot-style]','monochrome');
+ click('[data-cmp-svg]');
+ assert.match(downloads.at(-1).contents,/data-point-shape="square"/);
+ assert.match(downloads.at(-1).contents,/data-point-shape="triangle"/);
+ assert.match(downloads.at(-1).contents,/stroke-dasharray="12 5"/);
+ change(pref+' [data-plot-style]','contrast');
+ click('[data-cmp-svg]');
+ assert.match(downloads.at(-1).contents,/#005c94/);
+ assert.match(downloads.at(-1).contents,/#f5f8fc/);
+ const overloaded=env.PlotExport.build([{svg:original,plot:modelPlot,series:modelPlot.series}],
+  'Titolo molto lungo', {style:'contrast',layout:'screen',parameters:Array.from({length:40},()=>({text:'Riga dimostrativa della legenda'}))});
+ assert.equal(overloaded.getAttribute('width'),'1920');assert.equal(overloaded.getAttribute('height'),'1080');
+ const [, ,artWidth,artHeight]=overloaded.getAttribute('viewBox').split(' ').map(Number);
+ assert.ok(Math.abs(artWidth/artHeight-16/9)<1e-10);
  fill(pref+' [data-plot-legend-name="data"]','Misure del banco & prova');
  change(pref+' [data-plot-design-target]','data');
  const colorToggle=document.querySelector(pref+' [data-plot-custom-color]');
@@ -237,16 +251,18 @@ const assert=require('node:assert/strict');
  assert.equal(downloads.length,count+1);
  assert.equal(document.querySelector('#comparisonPlot').outerHTML,sourceGraph);
  assert.equal(env.GuidedLab.snapshot(),sourceProject);
- console.log('PASS every trace combination in both styles, independent legend and fit parameter selection, and recoverable empty selection');
+ console.log('PASS every trace combination in all four styles, independent legend and fit parameter selection, and recoverable empty selection');
  click('.student-import-steps [data-step="4"]');
  await waitFor(()=>document.querySelector('.table-image-preview svg'));
  assert.equal(env.ComparisonTable.formatMeasurement(1.087,.022,2).value,'1,087');
  assert.equal(env.ComparisonTable.formatMeasurement(1.087,.022,1).value,'1,09');
  assert.equal(env.ComparisonTable.formatMeasurement(1.087,.0999,2).uncertainty,'0,10');
  assert.equal(env.ComparisonTable.formatMeasurement(1.087,undefined,2).uncertainty,'—');
+ assert.equal(env.ComparisonTable.formatMeasurement(1.234e-6,2.87e-4,2).value,'0,00000');
+ assert.equal(env.ComparisonTable.formatMeasurement(123000000,2220000,2).value,'1,230e+8');
  fill('[data-table-title]','Misure <diodo>');
  fill('[data-table-u-label]','u del banco');
- for(const style of ['academic','bands','grid']){
+ for(const style of ['academic','bands','grid','focus']){
   change('[data-table-style]',style);
   click('[data-table-svg]');
   const artifact=downloads.at(-1);
@@ -260,12 +276,19 @@ const assert=require('node:assert/strict');
    xUnit:'s',yUnit:'V',xScale:1,yScale:1,title:'Esempio'}, {style:'academic',digits:2,subtitle:'',page:3,perPage:20});
  assert.match(page.svg.textContent,/Righe 41–43 di 43/);assert.equal(page.total,3);
  assert.equal(env.GuidedLab.snapshot(),sourceProject);
- console.log('PASS custom legend and trace design, single legend, table precision, paging and all three image styles');
+ console.log('PASS custom legend and trace design, single legend, table precision, paging and all four image styles');
  for(const id of ['exportSVG','freeSVG','rcExportSVG','acExportSVG','opSVG','psSVG']){
   const options=document.getElementById(id).previousElementSibling;
   assert.ok(options.matches('[data-plot-export-options]'),id);
-  assert.equal(options.querySelectorAll('[data-plot-style] option').length,2,id);
+  assert.equal(options.querySelectorAll('[data-plot-style] option').length,4,id);
  }
  console.log('PASS shared export options across guided, free, RC, Bode, op amp and parameter studies');
+ select('traces:data',true);
+ click('.student-import-steps [data-step="3"]');
+ await waitFor(()=>document.querySelector('.comparison-export-preview svg'));
+ click('[data-experiment="rc"]');
+ await waitFor(()=>document.querySelector('.comparison-export-preview').textContent.includes('Grafico da aggiornare'));
+ assert.equal(document.querySelector('.comparison-export-preview svg'),null);
+ console.log('PASS editing or switching the circuit removes an outdated export preview');
  process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1);});

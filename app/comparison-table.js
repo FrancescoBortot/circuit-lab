@@ -41,12 +41,23 @@
   if(line)result.push(line);
   return result;
  }
+ function tableColumns(spec,options){
+  return [[options.xLabel||'Ascissa',spec.xUnit],[options.yLabel||'Misura',spec.yUnit],
+   [options.uLabel||'Incertezza standard',spec.yUnit],...(options.fit?[['Fit',spec.yUnit]]:[]),
+   ...(options.model?[['Modello',spec.yUnit]]:[]),...(options.residual?[['Scarto dal modello / u','']]:[])];
+ }
+ function tableCells(row,{xScale,yScale},options){
+  const m=formatMeasurement((row.observed??row.y)/yScale,row.sigma/yScale,options.digits);
+  const optional=(value,scale=1)=>Number.isFinite(value)?fallback.format(value/scale):'—';
+  return [fallback.format(row.x/xScale),m.value,m.uncertainty,
+   ...(options.fit?[optional(row.estimated,yScale)]:[]),...(options.model?[optional(row.theory,yScale)]:[]),
+   ...(options.residual?[optional(row.z)]:[])];
+ }
  function build(spec,options){
-  const {rows,xUnit,yUnit,xScale,yScale}=spec,theme=styles[options.style]||styles.academic;
+  const {rows}=spec,theme=styles[options.style]||styles.academic;
   const perPage=options.perPage,total=Math.max(1,Math.ceil(rows.length/perPage)),page=Math.min(total,Math.max(1,options.page));
   const offset=(page-1)*perPage,points=rows.slice(offset,offset+perPage);
-  const columns=[[(options.xLabel||'Ascissa'),xUnit],[(options.yLabel||'Misura'),yUnit],
-   [(options.uLabel||'Incertezza standard'),yUnit],...(options.fit?[['Fit',yUnit]]:[]),...(options.model?[['Modello',yUnit]]:[]),...(options.residual?[['Scarto dal modello / u','']]:[])];
+  const columns=tableColumns(spec,options);
   const width=Math.max(760,columns.length*174+72),margin=34,span=(width-2*margin)/columns.length;
   const svg=document.createElementNS(ns,'svg');
   const title=options.title||spec.title;
@@ -82,11 +93,7 @@
   y+=headHeight;rule(y,theme.accent);
   const rowHeight=31;
   points.forEach((row,index)=>{
-   const m=formatMeasurement((row.observed??row.y)/yScale,row.sigma/yScale,options.digits);
-   const cells=[fallback.format(row.x/xScale),m.value,m.uncertainty,
-    ...(options.fit?[Number.isFinite(row.estimated)?fallback.format(row.estimated/yScale):'—']:[]),
-    ...(options.model?[Number.isFinite(row.theory)?fallback.format(row.theory/yScale):'—']:[]),
-    ...(options.residual?[Number.isFinite(row.z)?fallback.format(row.z):'—']:[])];
+   const cells=tableCells(row,spec,options);
    if(theme.band&&index%2===0)node('rect',{x:margin,y,width:width-2*margin,height:rowHeight,fill:theme.band});
    if(theme.focus)node('rect',{x:margin+span,y,width:2*span,height:rowHeight,fill:theme.focus});
    cells.forEach((value,i)=>{
@@ -112,6 +119,40 @@
   svg.setAttribute('viewBox',`0 0 ${width} ${y}`);svg.setAttribute('width',width);svg.setAttribute('height',y);
   return {svg,page,total};
  }
+ function latex(spec,options){
+  const columns=tableColumns(spec,options),theme=styles[options.style]||styles.academic;
+  const special={'—':'---','−':'-','±':String.raw`\ensuremath{\pm}`,'σ':String.raw`\ensuremath{\sigma}`};
+  const escape=value=>Array.from(String(value??'')).map(ch=>special[ch]||(/[àèéìòùÀÈÉÌÒÙ]/.test(ch)?ch:window.LatexExport.escape(ch))).join('');
+  const define=(name,color)=>String.raw`\definecolor{${name}}{HTML}{${color.slice(1).length===3?Array.from(color.slice(1),v=>v+v).join(''):color.slice(1)}}`;
+  const separator=String.raw` \\`;
+  const head=String.raw`\rowcolor{Testata}`+columns.map(([label,unit],i)=>
+   (theme.focusHead&&(i===1||i===2)?String.raw`\cellcolor{TestataValori}`:'')+
+   String.raw`\textcolor{TestoTestata}{\textbf{${escape(label+(unit?' ('+unit+')':''))}}}`).join(' & ')+separator;
+  const rows=spec.rows.map((row,i)=>{
+   const tint=theme.band&&i%2===0?String.raw`\rowcolor{Riga}`:'';
+   const cells=tableCells(row,spec,options).map((cell,j)=>(theme.focus&&(j===1||j===2)?String.raw`\cellcolor{Valori}\bfseries `:'')+escape(cell));
+   return tint+cells.join(' & ')+separator+(options.style==='grid'?String.raw` \hline`:'');
+  });
+  const colWidth=String.raw`\dimexpr\linewidth/${columns.length}-2\tabcolsep-1pt\relax`;
+  const column=String.raw`>{\raggedleft\arraybackslash}p{${colWidth}}`;
+  const format=options.style==='grid'?'|'+columns.map(()=>column).join('|')+'|':columns.map(()=>column).join('');
+  const line=options.style==='grid'?String.raw`\hline`:String.raw`\toprule`;
+  const bottom=options.style==='grid'?String.raw`\hline`:String.raw`\bottomrule`;
+  const rules=[define('Testata',theme.head),define('TestoTestata',theme.headText),
+   ...(theme.band?[define('Riga',theme.band)]:[]),...(theme.focus?[define('Valori',theme.focus),define('TestataValori',theme.focusHead)]:[])];
+  return [
+   '% Tabella completa. Modifica intestazioni, righe e colori; nessun file dati esterno.',
+   String.raw`\documentclass[a4paper,${columns.length>4?'landscape':'portrait'},10pt]{article}`,
+   String.raw`\usepackage[T1]{fontenc}`,String.raw`\usepackage[utf8]{inputenc}`,
+   String.raw`\usepackage[margin=16mm]{geometry}`,String.raw`\usepackage[table]{xcolor}`,
+   String.raw`\usepackage{longtable,array,booktabs}`,...rules,String.raw`\begin{document}`,
+   String.raw`\section*{${escape(options.title||spec.title)}}`,
+   ...(options.subtitle?[escape(options.subtitle)+String.raw`\par`]:[]),
+   String.raw`\begin{longtable}{${format}}`,line,head,String.raw`\hline\endfirsthead`,line,head,
+   String.raw`\hline\endhead`,bottom,String.raw`\endlastfoot`,...rows,String.raw`\end{longtable}`,
+   ...(options.note?[escape(options.note)+String.raw`\par`]:[]),String.raw`\end{document}`,''
+  ].join('\n');
+ }
  function install(section,source){
   const fields=document.createElement('div');fields.className='comparison-fields table-fields';
   fields.innerHTML='<label>Stile tabella<select data-table-style>'+
@@ -130,7 +171,8 @@
   footer.innerHTML='<label>Righe per immagine <select data-table-per-page><option>10</option><option selected>20</option><option>40</option></select></label>'+
    '<div class="table-pages"><button type="button" aria-label="Pagina precedente" data-table-prev>←</button>'+
    '<span data-table-page role="status"></span><button type="button" aria-label="Pagina successiva" data-table-next>→</button></div>'+
-   '<button type="button" data-table-png>Scarica PNG</button><button type="button" data-table-svg>Scarica SVG</button>';
+   '<button type="button" data-table-png>Scarica PNG</button><button type="button" data-table-svg>Scarica SVG</button>'+
+   '<button type="button" data-table-source>Codice tabella</button>';
   const hint=document.createElement('p');hint.className='table-hint';
   hint.textContent='La misura viene arrotondata alla stessa posizione decimale di u. Il file mostra la pagina visibile.';
   const preview=document.createElement('div');preview.className='table-image-preview';preview.setAttribute('aria-label','Anteprima della tabella');
@@ -139,13 +181,14 @@
   let page=1,frame=0,last=null;
   function refresh(){
    const spec=source(),ready=Boolean(spec?.rows.length);
-   for(const name of ['png','svg','prev','next'])$(name).disabled=!ready;
+   for(const name of ['png','svg','source','prev','next'])$(name).disabled=!ready;
    if(!ready){last=null;$('page').textContent='';preview.textContent='Salva le misure per vedere la tabella.';return;}
    $('fit').disabled=!spec.hasFit;$('model').disabled=!spec.hasModel;$('residual').disabled=!spec.hasResidual;
-   last=build(spec,{style:value('style'),digits:Number(value('digits')),title:value('title'),subtitle:value('subtitle'),
+   const options={style:value('style'),digits:Number(value('digits')),title:value('title'),subtitle:value('subtitle'),
     xLabel:value('x-label'),yLabel:value('y-label'),uLabel:value('u-label'),note:value('note'),
     fit:!$('fit').disabled&&$('fit').checked,model:!$('model').disabled&&$('model').checked,residual:!$('residual').disabled&&$('residual').checked,
-    page,perPage:Number(value('per-page'))});
+    page,perPage:Number(value('per-page'))};
+   last={...build(spec,options),spec,options};
    page=last.page;
    $('page').textContent='Pagina '+page+' / '+last.total;
    $('prev').disabled=page===1;$('next').disabled=page===last.total;
@@ -164,7 +207,19 @@
    }catch(error){preview.textContent=error.message;}
   }
   for(const format of ['png','svg'])$(format).addEventListener('click',()=>save(format));
+  $('source').addEventListener('click',()=>{
+   refresh();if(!last)return;
+   const {spec,options,svg,page}=last;
+   window.SourceDialog.open('Codice della tabella',[
+    {label:'LaTeX · tutte le righe',extension:'.tex',mime:'application/x-tex;charset=utf-8',
+     description:'Documento compilabile con intestazioni, arrotondamento, stile e tutte le righe della tabella.',
+     source:()=>latex(spec,options)},
+    {label:'SVG · pagina '+page,extension:'.svg',mime:'image/svg+xml;charset=utf-8',
+     description:'Sorgente vettoriale della pagina mostrata nell’anteprima.',
+     source:()=>new XMLSerializer().serializeToString(svg)}
+   ],'tabella-confronto');
+  });
   return {refresh:schedule};
  }
- window.ComparisonTable={install,formatMeasurement,build};
+ window.ComparisonTable={install,formatMeasurement,build,latex};
 })();

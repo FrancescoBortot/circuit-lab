@@ -35,7 +35,7 @@
   fileDetails.innerHTML='<summary>Dati, CSV e relazione</summary>';fileDetails.append(files);
   graph.className='comparison-export-actions';
   const options=dialog.querySelector('[data-plot-export-options]');if(options)graph.append(options);
-  graph.append($('[data-cmp-png]'),$('[data-cmp-svg]'));
+  graph.append($('[data-cmp-png]'),$('[data-cmp-svg]'),$('[data-cmp-source]'));
   const labels=document.createElement('div');labels.className='comparison-fields';
   labels.innerHTML='<label>Titolo facoltativo<input maxlength="120" data-cmp-graph-title placeholder="Nome dei dati e del circuito"></label>'+
    '<label>Etichetta X facoltativa<input maxlength="60" data-cmp-graph-x placeholder="Grandezza ricavata dall’analisi"></label>'+

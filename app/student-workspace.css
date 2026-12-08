@@ -574,3 +574,11 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
  .comparison-dialog .student-import-steps{grid-template-columns:repeat(3,minmax(0,1fr))}
  .comparison-dialog.student-tool{bottom:52px}
 }
+.source-dialog{width:min(800px,calc(100vw - 24px));max-height:calc(100dvh - 28px);padding:18px}
+.source-dialog>label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.source-dialog select,.source-dialog button{border:1px solid #aebed4;border-radius:6px;padding:6px 10px;background:#fff}
+.source-dialog textarea{display:block;width:100%;height:clamp(155px,48dvh,520px);box-sizing:border-box;resize:vertical;padding:10px;border:1px solid #b9c9de;border-radius:7px;background:#f7f9fd;color:#213554;font:12px/1.5 ui-monospace,monospace}
+.source-dialog footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.source-dialog .source-status{margin:0;color:#425b79}
+.source-dialog [data-source-save]{background:#3154d9;border-color:#3154d9;color:#fff}
+.plot-source-button{white-space:nowrap}

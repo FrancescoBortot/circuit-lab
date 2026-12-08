@@ -213,10 +213,7 @@
   return {id,label:options.legendNames?.get(id)||s.label,color:values.color||traceColor(s,theme,models.indexOf(s),models.length),
    width:values['line-width'],size:values['point-size'],shape:values.shape||theme?.markers?.[role],dash};
  }
- function build(plots,title,options={}){
-  const root=document.createElementNS(ns,'svg');
-  const theme=themes[options.style];
-  const screen=options.layout==='screen';
+ function selectedPlots(plots,options,theme){
   const {scientific}=traceOptions(plots);
   const items=plots.map(item=>{
    const {svg,plot,label='',note='',residual,xLabel,yLabel}=item;
@@ -237,6 +234,11 @@
   }).filter(item=>(!item.residual||options.includeResiduals!==false)&&
     (item.series.length||item.ref||(!options.traces&&!item.fullSeries.length&&!item.plot)));
   if(!items.length)throw Error('Seleziona almeno una traccia da scaricare.');
+  return {items,scientific};
+ }
+ function build(plots,title,options={}){
+  const root=document.createElementNS(ns,'svg'),theme=themes[options.style],screen=options.layout==='screen';
+  const {items,scientific}=selectedPlots(plots,options,theme);
   const width=screen?1920:theme?1120:Math.max(640,...items.map(p=>p.w));
   if(theme)root.dataset.plotStyle=options.style==='monochrome'||options.style==='contrast'?options.style:theme.profile;
   root.setAttribute('role','img');root.setAttribute('aria-label',title);
@@ -407,6 +409,62 @@
   const bg=document.createElementNS(ns,'rect');
   bg.setAttribute('x',left);bg.setAttribute('width',artWidth);bg.setAttribute('height',height);bg.setAttribute('fill','white');root.prepend(bg);return root;
  }
+ function pythonSource(plots,title,options){
+  const theme=themes[options.style];
+  const {items,scientific}=selectedPlots(plots,options,theme);
+  const markerCodes={circle:'o',square:'s',diamond:'D',triangle:'^',cross:'+'};
+  const lineDash=value=>value?value.split(/\s+/).map(Number):[];
+  const panels=items.map(item=>{
+   const plot=item.plot,config=plot.config;
+   const usesRight=config.scope&&plot.splitY&&item.series.length>1;
+   const axis=s=>usesRight?plot.axisFor(s):'A';
+   const valid=y=>Number.isFinite(y)&&(!config.logY||y>0);
+   const rows=plot.trajectory||plot.data;
+   const series=item.series.map(s=>{
+    const rendered=appearance(s,theme,item.models,options,scientific,item.residual);
+    const points=rows.filter(row=>Number.isFinite(row.x)&&(!s.sparse||Object.hasOwn(row,s.key))).map(row=>{
+     const y=row[s.key],u=row[s.sigmaKey];
+     return [row.x,valid(y)?y:null,s.sigmaKey&&Number.isFinite(u)&&u>0&&valid(y)&&valid(y-u)?u:null];
+    });
+    return {points,label:rendered.label,color:rendered.color,line:s.line!==false,axis:axis(s),
+     marker:s.points?markerCodes[rendered.shape]||'o':null,size:(rendered.size??4.2)*1.5,width:rendered.width??2.2,
+     dash:lineDash(rendered.dash),legend:item.legend.some(entry=>entry.series===s)};
+   });
+   if(item.ref){
+    const ref=item.ref,style=options.design?.get('reference')||{};
+    const target=item.series.find(s=>s.key===ref.key)||item.series[0];
+    series.push({points:ref.points.map(p=>[p.x,valid(p.y)?p.y:null,null]),label:options.legendNames?.get('reference')||ref.label,
+     color:style.color||ref.color,axis:target?axis(target):'A',line:true,marker:null,size:4,width:style['line-width']??1.8,
+     dash:lineDash(style.dash?dashPattern[style.dash]:'6 4'),legend:item.legend.some(entry=>entry.id==='reference')});
+   }
+   const showGuides=!scientific||!options.traces||options.traces.has('data');
+   return {series,label:item.label,note:item.note,residual:Boolean(item.residual||config.residual),
+    xUnit:config.xUnit||'',yUnit:config.yUnit||'',xLabel:item.xLabel||config.xLabel||'',yLabel:item.yLabel||config.yLabel||'',
+    view:plot.view.map(plot.fromDomain),logX:Boolean(config.logX),logY:Boolean(config.logY),guides:showGuides?config.guides||[]:[]};
+  });
+  return window.MatplotlibExport.source({title,plots:panels,wide:options.layout==='screen',grid:theme?.grid??null,
+   panel:theme?.panel||'#ffffff',ticksInside:theme?.profile==='root',
+   legend:options.showLegend!==false,parameters:(options.parameters??[]).map(item=>item.text)});
+ }
+ function showSource(spec,group){
+  if(!spec)throw Error('Calcola prima un risultato attuale.');
+  const options=settings(group,spec);
+  window.SourceDialog.open('Codice del grafico',[
+   {label:'Python · Matplotlib',extension:'.py',mime:'text/x-python;charset=utf-8',
+    description:'Script con dati e incertezze incorporati. Richiede Python e Matplotlib. Personalizza gli assi, le curve e la legenda.',
+    source:()=>pythonSource(spec.plots,spec.title,options)},
+   {label:'SVG · XML',extension:'.svg',mime:'image/svg+xml;charset=utf-8',
+    description:'Sorgente vettoriale dell’anteprima. Puoi modificarlo con un editor di testo o vettoriale.',
+    source:()=>source(spec.plots,spec.title,options)}
+  ],spec.name);
+ }
+ function addSourceButton(anchor,describe,group){
+  const button=document.createElement('button');
+  button.type='button';button.className='text-button plot-source-button';button.textContent='Codice grafico';
+  button.addEventListener('click',()=>{try{showSource(describe(),group);}catch(error){window.circuitEditor.note(error.message,true);}});
+  anchor.after(button);
+  return button;
+ }
  function source(plots,title,options){return new XMLSerializer().serializeToString(build(plots,title,options));}
  async function savePNG(svg,name){
   const markup=new XMLSerializer().serializeToString(svg);
@@ -462,7 +520,23 @@
   return root;
  }
  for(const [button,free] of [['downloadSchematic',false],['downloadFreeSchematic',true]]){
-  document.getElementById(button).addEventListener('click',async()=>{
+  const imageButton=document.getElementById(button),latexButton=document.createElement('button');
+  latexButton.type='button';latexButton.className='text-button schematic-download';
+  latexButton.id=free?'downloadFreeSchematicLatex':'downloadSchematicLatex';
+  latexButton.textContent='LaTeX';latexButton.setAttribute('aria-label','Scarica lo schema in LaTeX');
+  latexButton.title='Scarica lo schema CircuitikZ come file .tex';imageButton.after(latexButton);
+  latexButton.addEventListener('click',()=>{
+   const editor=window.circuitEditor;
+   try{
+    const snapshot=free?editor.snapshot():window.GuidedLab.snapshot();
+    if(!snapshot)throw Error('Correggi i valori prima di scaricare lo schema.');
+    const doc=JSON.parse(snapshot);
+    if(free&&!doc.components.length)throw Error('Aggiungi almeno un componente prima di scaricare lo schema.');
+    const stem=free?window.GuidedTrials.slug(doc.name,60):window.GuidedTrials.stem(doc,window.LabModel.CATALOG);
+    editor.download(window.LatexExport.exportText(doc,{table:false}),'application/x-tex;charset=utf-8',stem+'-schema.tex');
+   }catch(error){editor.note(error.message,true);}
+  });
+  imageButton.addEventListener('click',async()=>{
    const editor=window.circuitEditor;
    try{
     if(free?!editor.readFields():window.GuidedLab.snapshot()===null)throw Error('Correggi i valori prima di scaricare lo schema.');
@@ -495,6 +569,11 @@
   pngButton.id=id;pngButton.className='text-button';pngButton.textContent='PNG';
   pngButton.setAttribute('aria-label','Scarica grafico PNG'+(free?' del circuito libero':''));
   svgButton.after(pngButton);
+  addSourceButton(pngButton,()=>{
+   const spec=describe();
+   if(spec)spec.name=free?'circuito-libero':window.GuidedTrials.stem(spec.doc,window.LabModel.CATALOG)+'-'+spec.analysis;
+   return spec;
+  },choices);
   async function exportPlot(format){
    const editor=window.circuitEditor;
    try{
@@ -510,7 +589,10 @@
  }
  for(const [id,workbench,residuals] of [['rcExportSVG','rcWorkbench',true],['acExportSVG','acWorkbench',true],['opSVG','opampWorkbench',true],['psSVG','parameterWorkbench',false]]){
   const button=document.getElementById(id);
-  if(button)addControls(button,residuals,()=>window[workbench]?.graphExport());
+  if(button){
+   const describe=()=>window[workbench]?.graphExport(),choices=addControls(button,residuals,describe);
+   addSourceButton(button,describe,choices);
+  }
  }
- window.PlotExport={build,source,save,savePNG,addControls,settings,parameter,downloadSVG};
+ window.PlotExport={build,source,save,savePNG,addControls,settings,parameter,downloadSVG,showSource};
 })();

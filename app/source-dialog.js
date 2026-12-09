@@ -35,7 +35,7 @@
    window.circuitEditor.download(editor.value,format.mime,stem+format.extension);
   });
   $('.dialog-heading button').addEventListener('click',()=>dialog.close());
-  dialog.addEventListener('close',()=>{dialog.remove();if(opener?.isConnected)opener.focus({preventScroll:true});});
+  dialog.addEventListener('close',()=>{dialog.remove();window.StudentDock.returnFocus(opener);});
   document.body.append(dialog);show();dialog.showModal();select.focus();
  }
  window.SourceDialog={open};

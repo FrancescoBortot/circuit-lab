@@ -39,7 +39,7 @@ const assert=require('node:assert/strict');
  assert.equal(config.yUnit,'');assert.match(config.note,/omessi/);
  assert.equal(config.data[0].normalizedSigma,1);
  const strict=env.LabPlot.residualConfig([{x:0,model:.2}],references,{yUnit:'V',requireNormalized:true});
- assert.equal(strict.data[0].model,null);assert.match(strict.note,/Colonne e incertezze/);
+ assert.equal(strict.data[0].model,null);assert.match(strict.note,/Verifica colonne/);
  const absolute=env.LabPlot.residualConfig(data.map(({sigma,...row})=>row),references,{yUnit:'V'});
  assert.equal(absolute.yUnit,'V');assert.equal(absolute.data[0].model,.2);
  const exportPlots=[{svg:original,plot:modelPlot,series:modelPlot.series},{svg:original,residual:true,label:'Residui normalizzati'}];
@@ -180,13 +180,13 @@ const assert=require('node:assert/strict');
   const input=document.querySelector(pref+' [data-plot-choice="'+name+'"]');
   assert.ok(input,name);input.checked=checked;input.dispatchEvent(new env.Event('change',{bubbles:true}));
  };
- assert.equal(document.querySelectorAll(pref+' [data-plot-style] option').length,4);
+ assert.equal(document.querySelectorAll(pref+' [data-plot-style] option').length,6);
  for(const id of ['data','fit','model'])assert.ok(document.querySelector(pref+' [data-plot-choice="traces:'+id+'"]'));
  const {DOMParser}=require('linkedom');
  env.XMLSerializer=class{serializeToString(node){return node.toString();}};
  const downloads=[];
  editor.download=(contents,type,name)=>downloads.push({contents,type,name});
- for(const style of ['laboratory','vtc','monochrome','contrast']){
+ for(const style of ['laboratory','vtc','monochrome','contrast','dense','diagnostic']){
   change(pref+' [data-plot-style]',style);
   for(let mask=1;mask<=7;mask++){
    ['data','fit','model'].forEach((id,index)=>select('traces:'+id,Boolean(mask&(1<<index))));
@@ -199,6 +199,8 @@ const assert=require('node:assert/strict');
    assert.equal(panels.length,(mask&1)&&(mask&6)?2:1);
    assert.equal(img.querySelectorAll('[data-plot-legend-frame]').length,1);
    assert.doesNotMatch(artifact.contents,/Residui normalizzati/);
+   if(style==='diagnostic')assert.equal(img.querySelectorAll('[data-residual-band]').length,panels.length===2?2:0);
+   if(style==='dense'&&(mask&1))assert.match(artifact.contents,/opacity="0.5"/);
    assert.ok(panels[0].outerHTML.includes(['vtc','monochrome'].includes(style)?'data-plot-tick':'data-plot-grid'));
   }
  }
@@ -226,10 +228,19 @@ const assert=require('node:assert/strict');
  change(pref+' [data-plot-design-target]','fit');
  fill(pref+' [data-plot-line-width]','5.5');
  change(pref+' [data-plot-dash]','dot');
+ fill(pref+' [data-plot-legend-title]','Caratteristica del banco');
+ fill(pref+' [data-plot-legend-note]','Incertezze standard');
+ change(pref+' [data-plot-legend-position]','bottom');
+ select('parameters:fit-count',true);
  click('[data-cmp-svg]');
  const custom=downloads.at(-1).contents;
+ assert.ok(custom.indexOf('data-plot-legend-frame')>custom.lastIndexOf('data-plot-series'));
+ assert.match(custom,/Caratteristica del banco/);assert.match(custom,/Incertezze standard/);
+ assert.match(custom,/Punti inclusi nel fit = 4/);
+
  assert.match(custom,/Misure del banco &amp; prova/);assert.match(custom,/data-point-shape="diamond"/);
  assert.match(custom,/#963855/);assert.match(custom,/stroke-width:5.5|stroke-width="5.5"/);assert.match(custom,/stroke-dasharray="2 5"/);
+ document.querySelector('[data-cmp-source]').closest('.action-disclosure').open=true;
  click('[data-cmp-source]');
  const graphCode=document.querySelector('.source-dialog');
  assert.ok(graphCode.open);assert.match(graphCode.querySelector('textarea').value,/from matplotlib/);
@@ -237,11 +248,16 @@ const assert=require('node:assert/strict');
  click('.source-dialog [data-source-save]');
  assert.match(downloads.at(-1).name,/confronto-misure-modello\.py$/);
  assert.match(downloads.at(-1).contents,/"residual": true/);
+ assert.match(downloads.at(-1).contents,/"legendPosition": "bottom"/);
  change('.source-dialog select','1');
  click('.source-dialog [data-source-save]');
  assert.equal(downloads.at(-1).contents,custom);
  click('.source-dialog [aria-label="Chiudi codice"]');
  assert.equal(document.activeElement,document.querySelector('[data-cmp-source]'));
+ const menu=document.querySelector('[data-cmp-source]').closest('.action-disclosure');
+ const escape=new env.Event('keydown',{bubbles:true,cancelable:true});escape.key='Escape';
+ document.querySelector('[data-cmp-source]').dispatchEvent(escape);
+ assert.equal(menu.open,false);assert.equal(document.activeElement,menu.querySelector('summary'));
  change(pref+' [data-plot-content]','plot');
  select('parameters:chi2',true);
  select('legend-items:model',false);
@@ -263,7 +279,7 @@ const assert=require('node:assert/strict');
  assert.equal(downloads.length,count+1);
  assert.equal(document.querySelector('#comparisonPlot').outerHTML,sourceGraph);
  assert.equal(env.GuidedLab.snapshot(),sourceProject);
- console.log('PASS every trace combination in all four styles, independent legend and fit parameter selection, and recoverable empty selection');
+ console.log('PASS every trace combination in all six styles, independent legend and fit parameter selection, and recoverable empty selection');
  click('.student-import-steps [data-step="4"]');
  await waitFor(()=>document.querySelector('.table-image-preview svg'));
  assert.equal(env.ComparisonTable.formatMeasurement(1.087,.022,2).value,'1,087');
@@ -284,6 +300,27 @@ const assert=require('node:assert/strict');
   assert.match(artifact.contents,/Righe 1–4 di 4/);
   assert.ok(artifact.contents.includes('data-table-style="'+style+'"'));
  }
+ for(const style of ['compact','checks']){
+  change('[data-table-style]',style);
+  fill('[data-table-threshold]','12');
+  click('[data-table-svg]');
+  const markup=downloads.at(-1).contents;
+  assert.match(markup,new RegExp('data-table-style="'+style+'"'));
+  if(style==='compact'){
+   const svg=new DOMParser().parseFromString(markup,'image/svg+xml').querySelector('svg');
+   assert.ok(Math.abs(Number(svg.getAttribute('height'))/Number(svg.getAttribute('width'))-Math.SQRT2)<.002);
+   assert.match([...svg.querySelectorAll('text')].map(text=>text.textContent).join(' '),/Misura ± u del banco/);
+   assert.ok([...svg.querySelectorAll('text')].some(text=>text.textContent==='±'));
+  }else{
+   assert.match(markup,/data-table-scatter-flag/);
+   assert.match(markup,/≥ 12/);
+  }
+  click('[data-table-source]');
+  const tex=document.querySelector('.source-dialog textarea').value;
+  assert.match(tex,style==='compact'?/\\ensuremath\{\\pm\}/:/\\cellcolor\{Scarto\}/);
+  click('.source-dialog [aria-label="Chiudi codice"]');
+ }
+ change('[data-table-style]','focus');
  click('[data-table-source]');
  assert.match(document.querySelector('.source-dialog textarea').value,/\\begin\{longtable\}/);
  click('.source-dialog [data-source-save]');
@@ -298,11 +335,11 @@ const assert=require('node:assert/strict');
    xUnit:'s',yUnit:'V',xScale:1,yScale:1,title:'Esempio'}, {style:'academic',digits:2,subtitle:'',page:3,perPage:20});
  assert.match(page.svg.textContent,/Righe 41–43 di 43/);assert.equal(page.total,3);
  assert.equal(env.GuidedLab.snapshot(),sourceProject);
- console.log('PASS custom legend and trace design, single legend, table precision, paging and all four image styles');
+ console.log('PASS custom legend and trace design, single legend, table precision, paging and all six image styles');
  for(const id of ['exportSVG','freeSVG','rcExportSVG','acExportSVG','opSVG','psSVG']){
   const options=document.getElementById(id).previousElementSibling;
   assert.ok(options.matches('[data-plot-export-options]'),id);
-  assert.equal(options.querySelectorAll('[data-plot-style] option').length,4,id);
+  assert.equal(options.querySelectorAll('[data-plot-style] option').length,6,id);
  }
  console.log('PASS shared export options across guided, free, RC, Bode, op amp and parameter studies');
  select('traces:data',true);

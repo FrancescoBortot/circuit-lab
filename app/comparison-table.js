@@ -7,7 +7,11 @@
   bands:{name:'Bande',font:'Arial, sans-serif',background:'#fff',text:'#183733',muted:'#426460',accent:'#174a44',head:'#174a44',headText:'#fff',band:'#eaf4f1',rule:'#adcbc4'},
   grid:{name:'Griglia',font:'Arial, sans-serif',background:'#fffdf8',text:'#382b26',muted:'#685b54',accent:'#893d28',head:'#f8e6d9',headText:'#48291e',band:'#fffaf3',rule:'#b38f7c'},
   focus:{name:'Misure in evidenza',font:'Arial, sans-serif',background:'#fff',text:'#26344a',muted:'#536781',accent:'#193a63',
-    head:'#eef3f8',headText:'#213b5b',rule:'#ccd8e5',focus:'#e4f0fb',focusHead:'#d0e4f6',focusInk:'#0e3c66'}
+    head:'#eef3f8',headText:'#213b5b',rule:'#ccd8e5',focus:'#e4f0fb',focusHead:'#d0e4f6',focusInk:'#0e3c66'},
+  compact:{name:'Compatta A4',font:'Arial, sans-serif',background:'#fff',text:'#20282a',muted:'#4a5b5e',accent:'#28545a',
+    head:'#f0f5f4',headText:'#23494e',rule:'#bed0ce',compact:true},
+  checks:{name:'Verifica degli scarti',font:'Arial, sans-serif',background:'#fff',text:'#28283d',muted:'#53516c',accent:'#43396c',
+    head:'#eeedf6',headText:'#39305d',band:'#f8f7fb',rule:'#cbc7dc',attention:'#fae6c6',attentionInk:'#642f0a'}
  };
  const fallback=new Intl.NumberFormat('it-IT',{maximumSignificantDigits:7,useGrouping:false});
  const decimal=text=>text.replace('.',',').replace(/^-(?=\d)/,'−');
@@ -42,23 +46,30 @@
   return result;
  }
  function tableColumns(spec,options){
-  return [[options.xLabel||'Ascissa',spec.xUnit],[options.yLabel||'Misura',spec.yUnit],
-   [options.uLabel||'Incertezza standard',spec.yUnit],...(options.fit?[['Fit',spec.yUnit]]:[]),
+  const compact=styles[options.style]?.compact,yLabel=options.yLabel||'Misura';
+  return [[options.xLabel||'Ascissa',spec.xUnit],[compact?yLabel+' ± '+(options.uLabel||'u'):yLabel,spec.yUnit],
+   ...(!compact?[[options.uLabel||'Incertezza standard',spec.yUnit]]:[]),...(options.fit?[['Fit',spec.yUnit]]:[]),
    ...(options.model?[['Modello',spec.yUnit]]:[]),...(options.residual?[['Scarto dal modello / u','']]:[])];
  }
  function tableCells(row,{xScale,yScale},options){
   const m=formatMeasurement((row.observed??row.y)/yScale,row.sigma/yScale,options.digits);
   const optional=(value,scale=1)=>Number.isFinite(value)?fallback.format(value/scale):'—';
-  return [fallback.format(row.x/xScale),m.value,m.uncertainty,
+  const observed=styles[options.style]?.compact?
+   [m.uncertainty==='—'?m.value:m.value+' ± '+m.uncertainty]:[m.value,m.uncertainty];
+  return [fallback.format(row.x/xScale),...observed,
    ...(options.fit?[optional(row.estimated,yScale)]:[]),...(options.model?[optional(row.theory,yScale)]:[]),
    ...(options.residual?[optional(row.z)]:[])];
  }
+ const threshold=options=>Number.isFinite(options.threshold)&&options.threshold>0?options.threshold:2;
+ const isMarked=(row,options)=>options.style==='checks'&&options.residual&&Number.isFinite(row.z)&&Math.abs(row.z)>=threshold(options);
+ const thresholdNote=options=>options.style==='checks'&&options.residual?
+  'Celle in evidenza per |scarto / u| ≥ '+fallback.format(threshold(options))+'.':'';
  function build(spec,options){
   const {rows}=spec,theme=styles[options.style]||styles.academic;
   const perPage=options.perPage,total=Math.max(1,Math.ceil(rows.length/perPage)),page=Math.min(total,Math.max(1,options.page));
   const offset=(page-1)*perPage,points=rows.slice(offset,offset+perPage);
   const columns=tableColumns(spec,options);
-  const width=Math.max(760,columns.length*174+72),margin=34,span=(width-2*margin)/columns.length;
+  const width=theme.compact?794:Math.max(760,columns.length*174+72),margin=34,span=(width-2*margin)/columns.length;
   const svg=document.createElementNS(ns,'svg');
   const title=options.title||spec.title;
   svg.setAttribute('role','img');svg.setAttribute('aria-label','Tabella di '+title);
@@ -91,17 +102,35 @@
   header.forEach((lines,i)=>lines.forEach((line,j)=>text(line,margin+span*i+12,y+23+j*19,
    {size:15,color:theme.headText,weight:700,space:span-24})));
   y+=headHeight;rule(y,theme.accent);
-  const rowHeight=31;
+  const rowHeight=theme.compact?23:31;
+  function decimalText(value,x,y,space){
+   const [whole,fraction='']=value.split(/(?=[,e])/u,2);
+   text(whole,x,y,{align:'end',space,size:13});
+   if(fraction)text(value.slice(whole.length),x,y,{space,size:13});
+  }
   points.forEach((row,index)=>{
    const cells=tableCells(row,spec,options);
    if(theme.band&&index%2===0)node('rect',{x:margin,y,width:width-2*margin,height:rowHeight,fill:theme.band});
    if(theme.focus)node('rect',{x:margin+span,y,width:2*span,height:rowHeight,fill:theme.focus});
+   const last=cells.length-1,marked=isMarked(row,options);
+   if(marked)node('rect',{x:margin+last*span,y,width:span,height:rowHeight,fill:theme.attention,'data-table-scatter-flag':''});
    cells.forEach((value,i)=>{
-    const emphasize=Boolean(theme.focus)&&(i===1||i===2);
-    text(value,margin+span*(i+1)-13,y+20,{align:'end',space:span-26,weight:emphasize?600:400,color:emphasize?theme.focusInk:theme.text});
+    const column=margin+span*i;
+    if(theme.compact&&i===1){
+     const [measure,error]=value.split(' ± ');
+     decimalText(measure,column+span*.23,y+16,span*.21);
+     if(error!==undefined){
+      text('±',column+span*.53,y+16,{align:'middle',size:13});
+      decimalText(error,column+span*.74,y+16,span*.22);
+     }
+     return;
+    }
+    const focus=Boolean(theme.focus)&&(i===1||i===2),flag=marked&&i===last;
+    text(value,column+span-13,y+(theme.compact?16:20),{align:'end',space:span-26,
+     weight:focus||flag?700:400,color:flag?theme.attentionInk:focus?theme.focusInk:theme.text});
    });
    y+=rowHeight;
-   if(options.style==='grid'||theme.focus)rule(y,theme.rule,.6);
+   if(options.style==='grid'||theme.focus||theme.compact&&index%5===4)rule(y,theme.rule,.6);
   });
   rule(y,theme.accent,2);
   if(options.style==='grid')for(let i=0;i<=columns.length;i++){
@@ -109,19 +138,23 @@
    node('path',{d:`M${x} ${y-points.length*rowHeight-headHeight}V${y}`,stroke:theme.rule,'stroke-width':.7});
   }
   y+=24;
+  const thresholdLabel=thresholdNote(options);
+  if(thresholdLabel){text(thresholdLabel,margin,y,{size:13,color:theme.attentionInk});y+=18;}
   if(options.note)for(const line of wrap(options.note,Math.floor((width-2*margin)/9))){
    text(line,margin,y,{size:13,color:theme.muted});y+=18;
   }
   text('Righe '+(offset+1)+'–'+(offset+points.length)+' di '+rows.length+' · Pagina '+page+' / '+total,margin,y,
    {size:12,color:theme.muted});
   y+=22;
-  svg.prepend(node('rect',{width,height:y,fill:theme.background}));
-  svg.setAttribute('viewBox',`0 0 ${width} ${y}`);svg.setAttribute('width',width);svg.setAttribute('height',y);
+  const height=theme.compact?Math.max(y,Math.round(width*Math.SQRT2)):y;
+  const pageWidth=theme.compact?Math.round(height/Math.SQRT2):width,left=(width-pageWidth)/2;
+  svg.prepend(node('rect',{x:left,width:pageWidth,height,fill:theme.background}));
+  svg.setAttribute('viewBox',`${left} 0 ${pageWidth} ${height}`);svg.setAttribute('width',pageWidth);svg.setAttribute('height',height);
   return {svg,page,total};
  }
  function latex(spec,options){
   const columns=tableColumns(spec,options),theme=styles[options.style]||styles.academic;
-  const special={'—':'---','−':'-','±':String.raw`\ensuremath{\pm}`,'σ':String.raw`\ensuremath{\sigma}`};
+  const special={'—':'---','−':'-','±':String.raw`\ensuremath{\pm}`,'σ':String.raw`\ensuremath{\sigma}`,'≥':String.raw`\ensuremath{\geq}`};
   const escape=value=>Array.from(String(value??'')).map(ch=>special[ch]||(/[àèéìòùÀÈÉÌÒÙ]/.test(ch)?ch:window.LatexExport.escape(ch))).join('');
   const define=(name,color)=>String.raw`\definecolor{${name}}{HTML}{${color.slice(1).length===3?Array.from(color.slice(1),v=>v+v).join(''):color.slice(1)}}`;
   const separator=String.raw` \\`;
@@ -130,7 +163,11 @@
    String.raw`\textcolor{TestoTestata}{\textbf{${escape(label+(unit?' ('+unit+')':''))}}}`).join(' & ')+separator;
   const rows=spec.rows.map((row,i)=>{
    const tint=theme.band&&i%2===0?String.raw`\rowcolor{Riga}`:'';
-   const cells=tableCells(row,spec,options).map((cell,j)=>(theme.focus&&(j===1||j===2)?String.raw`\cellcolor{Valori}\bfseries `:'')+escape(cell));
+   const cells=tableCells(row,spec,options).map((cell,j)=>{
+    const paint=theme.focus&&(j===1||j===2)?String.raw`\cellcolor{Valori}\bfseries `:
+     j===columns.length-1&&isMarked(row,options)?String.raw`\cellcolor{Scarto}\bfseries `:'';
+    return paint+escape(cell);
+   });
    return tint+cells.join(' & ')+separator+(options.style==='grid'?String.raw` \hline`:'');
   });
   const colWidth=String.raw`\dimexpr\linewidth/${columns.length}-2\tabcolsep-1pt\relax`;
@@ -139,7 +176,8 @@
   const line=options.style==='grid'?String.raw`\hline`:String.raw`\toprule`;
   const bottom=options.style==='grid'?String.raw`\hline`:String.raw`\bottomrule`;
   const rules=[define('Testata',theme.head),define('TestoTestata',theme.headText),
-   ...(theme.band?[define('Riga',theme.band)]:[]),...(theme.focus?[define('Valori',theme.focus),define('TestataValori',theme.focusHead)]:[])];
+   ...(theme.band?[define('Riga',theme.band)]:[]),...(theme.focus?[define('Valori',theme.focus),define('TestataValori',theme.focusHead)]:[]),
+   ...(theme.attention?[define('Scarto',theme.attention)]:[])];
   return [
    '% Tabella completa. Modifica intestazioni, righe e colori; nessun file dati esterno.',
    String.raw`\documentclass[a4paper,${columns.length>4?'landscape':'portrait'},10pt]{article}`,
@@ -150,6 +188,7 @@
    ...(options.subtitle?[escape(options.subtitle)+String.raw`\par`]:[]),
    String.raw`\begin{longtable}{${format}}`,line,head,String.raw`\hline\endfirsthead`,line,head,
    String.raw`\hline\endhead`,bottom,String.raw`\endlastfoot`,...rows,String.raw`\end{longtable}`,
+   ...(thresholdNote(options)?[escape(thresholdNote(options))+String.raw`\par`]:[]),
    ...(options.note?[escape(options.note)+String.raw`\par`]:[]),String.raw`\end{document}`,''
   ].join('\n');
  }
@@ -166,13 +205,18 @@
    '<label>Nota da stampare<input data-table-note maxlength="220"></label>'+
    '<label class="table-check"><input type="checkbox" data-table-fit checked> Colonna fit</label>'+
    '<label class="table-check"><input type="checkbox" data-table-model checked> Colonna modello</label>'+
-   '<label class="table-check"><input type="checkbox" data-table-residual checked> Colonna scarto / u</label>';
+   '<label class="table-check"><input type="checkbox" data-table-residual checked> Colonna scarto / u</label>'+
+   '<label hidden>Soglia |scarto / u|<input type="number" min="0.1" max="99" step="0.1" value="2" data-table-threshold></label>';
   const footer=document.createElement('div');footer.className='table-image-actions';
   footer.innerHTML='<label>Righe per immagine <select data-table-per-page><option>10</option><option selected>20</option><option>40</option></select></label>'+
    '<div class="table-pages"><button type="button" aria-label="Pagina precedente" data-table-prev>←</button>'+
    '<span data-table-page role="status"></span><button type="button" aria-label="Pagina successiva" data-table-next>→</button></div>'+
    '<button type="button" data-table-png>Scarica PNG</button><button type="button" data-table-svg>Scarica SVG</button>'+
    '<button type="button" data-table-source>Codice tabella</button>';
+  const files=window.StudentUI.actionDisclosure('Scarica','Scarica tabella',[
+   ...footer.querySelectorAll('[data-table-png],[data-table-svg],[data-table-source]')
+  ]);
+  footer.append(files);
   const hint=document.createElement('p');hint.className='table-hint';
   hint.textContent='La misura viene arrotondata alla stessa posizione decimale di u. Il file mostra la pagina visibile.';
   const preview=document.createElement('div');preview.className='table-image-preview';preview.setAttribute('aria-label','Anteprima della tabella');
@@ -187,7 +231,8 @@
    const options={style:value('style'),digits:Number(value('digits')),title:value('title'),subtitle:value('subtitle'),
     xLabel:value('x-label'),yLabel:value('y-label'),uLabel:value('u-label'),note:value('note'),
     fit:!$('fit').disabled&&$('fit').checked,model:!$('model').disabled&&$('model').checked,residual:!$('residual').disabled&&$('residual').checked,
-    page,perPage:Number(value('per-page'))};
+    page,perPage:Number(value('per-page')),threshold:Number(value('threshold'))};
+   $('threshold').closest('label').hidden=options.style!=='checks'||!options.residual;
    last={...build(spec,options),spec,options};
    page=last.page;
    $('page').textContent='Pagina '+page+' / '+last.total;

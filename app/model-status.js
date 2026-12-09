@@ -15,7 +15,6 @@
  function refresh(){queued=false;const c=context();if(c.key!==contextKey){selection={};seed=null;contextKey=c.key;}if(running&&(runningStamp!==c.stamp||!c.state.valid)){runTicket++;tasks.cancel();running=false;}
   const reference=A.describe(c,selection);
   const summary=!c.state.valid?'Correggi i campi evidenziati: riferimenti sugli ultimi parametri validi.':reference.current.length?'Riferimento ideale · '+reference.current.slice(0,2).map(r=>r.label.replace(/ ideale$/,'')+': '+format(r.value,r.unit)).join(' · '):c.doc.probes.output?'Osserva '+c.doc.probes.output+' rispetto al riferimento scelto.':'Scegli OUT per osservare l’uscita del circuito.';
-  if(freeLauncher){freeLauncher.hidden=!c.free;freeLauncher.querySelector('[data-study-snapshot]').textContent=summary;}
   if(!dialog)return;const name=c.free?c.doc.name:L.CATALOG.find(e=>e.id===c.doc.experiment).name;$('[data-study-context]').textContent=name+' · '+({time:'Transitorio',bode:'Bode',vtc:'VTC',charge:'Carica',op:'Punto DC',dc:'Scansione DC',diodeIV:'Caratteristica I–V',mosOutput:'Curva Iᴅ–Vᴅₛ',mosTransfer:'Curva Iᴅ–Vɢₛ'}[c.analysis]||c.analysis);
   const overview=$('[data-study-overview]');
   overview.hidden=c.free||!c.state.valid;
@@ -62,15 +61,6 @@
  }
  const guidedLauncher=document.getElementById('guidedStudyLauncher');
  guidedLauncher.addEventListener('click',()=>open('plan'));
- const freeAnchor=document.querySelector('#freeWorkspace .student-context');
- const freeLauncher=freeAnchor?document.createElement('section'):null;
- if(freeLauncher){
-  freeLauncher.className='study-launcher';
-  freeLauncher.setAttribute('aria-label','Assistente per questa prova');
-  freeLauncher.innerHTML='<div class="study-actions"><button data-study-open="plan" aria-haspopup="dialog">Assistente di laboratorio</button></div><p data-study-snapshot></p>';
-  freeAnchor.after(freeLauncher);
-  freeLauncher.querySelector('button').addEventListener('click',()=>open('plan'));
- }
  function schedule(){if(!queued){queued=true;requestAnimationFrame(refresh);}}
  for(const event of ['guided-lab-state','circuit-lab-document','circuit-lab-mode','circuit-lab-result','student-context-updated'])document.addEventListener(event,schedule);
  for(const id of ['inspectorContent','freeInspectorContent']){const host=document.getElementById(id);if(host)new MutationObserver(schedule).observe(host,{attributes:true,attributeFilter:['aria-invalid'],subtree:true});}

@@ -3,20 +3,26 @@
  'use strict';
  function install(dialog,{saved=false,dirty=()=>{},validate=()=>{},hasPlot=()=>false,previewGraph=()=>null,tableSpec=()=>null}={}){
   const $=s=>dialog.querySelector(s),fields=[...dialog.querySelectorAll('.comparison-fields')],steps=[0,1,2,3,4].map(()=>document.createElement('section'));
-  const nav=document.createElement('nav'),preview=document.createElement('div'),status=$('[data-cmp-status]');
+  const nav=document.createElement('nav'),workflow=document.createElement('div'),outputs=document.createElement('div');
+  const preview=document.createElement('div'),status=$('[data-cmp-status]');
   let active=saved?2:0,suggestedRaw=saved?$('[data-cmp-raw]').value:null;
   nav.className='student-import-steps';nav.setAttribute('aria-label','Passaggi del confronto dati');
+  workflow.className='comparison-workflow';outputs.className='comparison-outputs';
+  workflow.setAttribute('role','group');workflow.setAttribute('aria-label','Preparazione del confronto');
+  outputs.setAttribute('role','group');outputs.setAttribute('aria-label','Presentazione dei risultati');
+  nav.append(workflow,outputs);
   const stages=[
-   ['Dati','Scegli le misure','Apri un CSV oppure incolla la tabella completa di intestazioni.'],
-   ['Colonne e incertezze','Associa colonne e unità','Se hai una colonna di incertezze standard, associala per ottenere i residui normalizzati.'],
-   ['Confronto','Confronta col modello','Salva la tabella e calcola il confronto con il circuito attuale.'],
-   ['Grafico ed esportazione','Prepara il grafico','Personalizza la legenda e il design nell’anteprima.'],
+   ['Importa','Scegli le misure','Apri un CSV oppure incolla la tabella completa di intestazioni.'],
+   ['Verifica colonne','Controlla colonne e unità','Associa la colonna di incertezza standard per ottenere gli scarti normalizzati.'],
+   ['Confronto','Confronta col modello',''],
+   ['Grafico','Prepara il grafico',''],
    ['Tabella','Prepara la tabella','Imposta precisione, stile e intestazioni, poi scarica l’immagine.']
   ];
   steps.forEach((section,i)=>{
    section.className='student-import-step';section.dataset.importStep=String(i);
    const h=document.createElement('h3'),p=document.createElement('p');
-   h.textContent=stages[i][1];h.tabIndex=-1;p.textContent=stages[i][2];section.append(h,p);
+   h.textContent=stages[i][1];h.tabIndex=-1;p.textContent=stages[i][2];section.append(h);
+   if(p.textContent)section.append(p);
   });
   const table=window.ComparisonTable.install(steps[4],tableSpec);
   const instrumentNote=$('[data-cmp-instrument]');
@@ -28,21 +34,27 @@
   steps[1].append(primary,preview,advanced);
   const baselineFields=$('[data-cmp-baseline-fields]');if(baselineFields)steps[1].append(baselineFields);
   const independent=$('[data-cmp-independent]')?.closest('label');if(independent)steps[1].append(independent);
-  const output=$('.flow-actions'),files=document.createElement('div'),graph=document.createElement('div');
+  const output=$('.flow-actions'),files=document.createElement('div'),graph=document.createElement('div'),settings=document.createElement('div');
   output.classList.add('comparison-primary-actions');files.className='flow-actions comparison-file-actions';
   for(const name of ['csv','report','original'])files.append($('[data-cmp-'+name+']'));
   const fileDetails=document.createElement('details');fileDetails.className='comparison-extra';
   fileDetails.innerHTML='<summary>Dati, CSV e relazione</summary>';fileDetails.append(files);
   graph.className='comparison-export-actions';
+  settings.className='comparison-graph-settings';
   const options=dialog.querySelector('[data-plot-export-options]');if(options)graph.append(options);
-  graph.append($('[data-cmp-png]'),$('[data-cmp-svg]'),$('[data-cmp-source]'));
+  const download=window.StudentUI.actionDisclosure('Scarica','Scarica grafico di confronto',[$('[data-cmp-png]'),$('[data-cmp-svg]'),$('[data-cmp-source]')]);
   const labels=document.createElement('div');labels.className='comparison-fields';
   labels.innerHTML='<label>Titolo facoltativo<input maxlength="120" data-cmp-graph-title placeholder="Nome dei dati e del circuito"></label>'+
    '<label>Etichetta X facoltativa<input maxlength="60" data-cmp-graph-x placeholder="Grandezza ricavata dall’analisi"></label>'+
    '<label>Etichetta Y facoltativa<input maxlength="60" data-cmp-graph-y placeholder="Grandezza ricavata dall’analisi"></label>';
   const figure=document.createElement('div');figure.className='comparison-export-preview';figure.setAttribute('aria-label','Anteprima del grafico esportato');
   const residualHint=document.createElement('p');residualHint.setAttribute('data-cmp-export-residual-hint','');
-  steps[3].append(labels,graph,residualHint,figure);
+  const textControls=document.createElement('details');textControls.className='comparison-graph-labels';
+  textControls.innerHTML='<summary>Titolo e assi</summary>';textControls.append(labels);
+  settings.append(graph,textControls,residualHint);
+  const previewArea=document.createElement('div');previewArea.className='comparison-graph-preview-area';
+  previewArea.append(download,figure);
+  steps[3].append(settings,previewArea);
   let frame=0;
   const refreshGraph=()=>{
    cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{
@@ -116,9 +128,14 @@
    const summary=$('[data-cmp-column-feedback]');if(!summary)return;
    try{
     const {points,format}=validate(),n=points.filter(row=>row.sigma>0).length;
-    summary.textContent=n?n+' su '+points.length+' misure con u standard positiva. I residui saranno normalizzati.':
-     (format.sigmaColumn===null?'Scegli la colonna di u se presente nel CSV.':'La colonna scelta non contiene valori positivi di u.');
-    summary.dataset.ready=String(Boolean(n));
+    const quantities={time:['Tempo','Tensione'],bode:['Frequenza','Risposta'],charge:['Carica','Tensione'],
+     vtc:['Ampiezza ingresso','Ampiezza uscita'],diodeIV:['Tensione diodo','Corrente'],mosOutput:['Tensione drain-source','Corrente'],mosTransfer:['Tensione gate-source','Corrente']};
+    const [x,y]=quantities[format.kind]??['Ascissa','Misura'];
+    const yColumn=format.subtractColumn===undefined?format.yColumn+1:`col. ${format.yColumn+1} − col. ${format.subtractColumn+1}`;
+    const values=[`X · ${x} (${format.xUnit}), col. ${format.xColumn+1}`,`Y · ${y} (${format.yUnit}), ${typeof yColumn==='number'?'col. ':''}${yColumn}`,
+     format.sigmaColumn===null?'u · non associata':`u · col. ${format.sigmaColumn+1}, ${n}/${points.length} valori positivi`];
+    summary.replaceChildren(...values.map(value=>{const span=document.createElement('span');span.textContent=value;return span;}));
+    summary.dataset.ready='true';
    }catch(error){summary.textContent=error.message;summary.dataset.ready='false';}
   }
   function show(index,focus=true){
@@ -129,16 +146,18 @@
     active=index;
     steps.forEach((section,i)=>section.hidden=i!==active);
     for(const button of nav.querySelectorAll('button'))button.setAttribute('aria-current',Number(button.dataset.step)===active?'step':'false');
-    back.disabled=active===0;next.hidden=active===4;
-    next.textContent=active===2?'Prepara grafico →':active===3?'Prepara tabella →':'Continua →';
+    controls.hidden=active>=3;back.hidden=active===0||active>2;next.hidden=active>=2;
+    next.textContent=active===1?'Salva e confronta →':'Verifica colonne →';
     status.textContent='';container.scrollTop=0;if(index===3)refreshGraph();if(index===4)table.refresh();
     if(focus)steps[index].querySelector('h3').focus({preventScroll:true});
-   }catch(error){status.textContent=error.message;}
+    return true;
+   }catch(error){status.textContent=error.message;return false;}
   }
   for(const [i,[label]] of stages.entries()){
    const button=document.createElement('button'),number=document.createElement('span');
-   number.textContent=String(i+1);button.append(number,document.createTextNode(label));
-   button.dataset.step=String(i);button.addEventListener('click',()=>show(i));nav.append(button);
+   if(i<3){number.textContent=String(i+1);number.setAttribute('aria-hidden','true');button.append(number);}
+   button.append(document.createTextNode(label));
+   button.dataset.step=String(i);button.addEventListener('click',()=>show(i));(i<3?workflow:outputs).append(button);
   }
   dialog.addEventListener('change',e=>{
    if(active!==1)return;
@@ -146,7 +165,15 @@
     try{renderPreview();}catch(error){preview.replaceChildren();status.textContent=error.message;}
    }else refreshMapping();
   });
-  back.addEventListener('click',()=>show(Math.max(0,active-1)));next.addEventListener('click',()=>show(Math.min(4,active+1)));show(active,false);
+  back.addEventListener('click',()=>show(active-1));
+  next.addEventListener('click',()=>{
+   if(active===0){show(1);return;}
+   if(!show(2))return;
+   const save=$('[data-cmp-import]'),run=$('[data-cmp-run]');
+   if(!save.disabled)save.click();
+   if(!run.disabled)run.click();
+  });
+  show(active,false);
   return{show,refreshGraph,refreshTable:table.refresh};
  }
  window.ComparisonWizard={install};

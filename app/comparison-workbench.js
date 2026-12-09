@@ -41,7 +41,8 @@
  function status(message,error=false){
   const available=Boolean(dataset)&&sameContext();
   $('[data-cmp-run]').disabled=!available;$('[data-cmp-import]').disabled=Boolean(dataset)||!sameContext();
-  $('[data-cmp-import]').textContent=dataset?'Dati già salvati':'Salva questi dati';
+  $('[data-cmp-import]').hidden=Boolean(dataset);
+  $('[data-cmp-run]').textContent=result?'Ricalcola confronto':'Confronta col modello attuale';
   $('[data-cmp-status]').textContent=message;$('[data-cmp-status]').classList.toggle('field-error',error);
   const count=available?(dataset.points??D.parse(dataset.raw,dataset.format).points).filter(row=>row.sigma>0).length:0;
   mappingLine.hidden=!available;
@@ -141,7 +142,7 @@
   const yLabel=data.channel||({bode:'Modulo del guadagno',vtc:'Ampiezza di uscita',charge:'Picco rispetto alla baseline',diodeIV:'Corrente del diodo',mosOutput:'Corrente di drain',mosTransfer:'Corrente di drain'}[kind]||'Tensione di uscita');
   const overlay=fit?chart.overlay.concat([fit.from,fit.to].map(x=>({x,fit:fit.predict(x)}))).sort((a,b)=>a.x-b.x):chart.overlay;
   plot.set({...axes,yLabel,data:overlay,series:[
-   {key:'observed',label:charge?'Picchi − baseline':'Misure',color:'#397ba5',points:true,line:false,sigmaKey:'sigma'},
+   {key:'observed',label:charge?'Picchi misurati − baseline':'Misure sperimentali',color:'#397ba5',points:true,line:false,sigmaKey:'sigma'},
    ...(fit?[{key:'fit',label:'Fit delle misure',color:'#b32932',sparse:true}]:[]),
    ...(model?[{key:'prediction',label:'Modello Circuit Lab',color:'#244d88',sparse:true,dash:fit?'6 4':undefined}]:[])
   ],logY:diode,noZero:kind==='bode'&&data.unit==='dB'});
@@ -165,17 +166,22 @@
   if(!dataset||!sameContext()||!plot.data.length||(result&&C.stamp(current())!==result.modelStamp))return null;
   const doc=resultDoc||current(),circuit=doc.mode==='free'?doc.name:L.CATALOG.find(entry=>entry.id===doc.experiment)?.name;
   const kind=dataset.format.kind,diode=kind==='diodeIV',p=exporter.parameter;
-  const statistic=fit?.chi2??null;
+  const statistic=fit?.chi2??null,stats=result?.stats;
   const name=$('[data-cmp-graph-title]')?.value.trim();
   const xLabel=$('[data-cmp-graph-x]')?.value.trim(),yLabel=$('[data-cmp-graph-y]')?.value.trim();
   const plots=[{svg:plot.svg,plot,series:plot.config.series,xLabel,yLabel}];
   if(residual.series.length)plots.push({svg:residual.svg,plot:residual,series:residual.config.series,xLabel,residual:true});
+  const fitRange=fit&&{id:'fit-range',label:'Intervallo del fit',
+   text:'Intervallo del fit = '+[fit.from,fit.to].map(value=>L.format(value,plot.config.xUnit,5)).join(' – ')};
   return {title:name||dataset.name+' · '+circuit,name:'confronto-misure-modello',plots,parameters:[
    ...(fit?[p('slope','Pendenza del fit',fit.slope,diode?'V⁻¹':kind==='charge'?'V/C':'V/V'),
     p('intercept',diode?'Intercetta ln(I/A) del fit':'Intercetta del fit',fit.intercept,diode?'':kind==='vtc'?'Vpp':'V'),
+    fitRange,p('fit-count','Punti inclusi nel fit',fit.count),
     p('chi2',diode?'χ² del fit semilogaritmico':'χ² del fit',statistic),
     p('reduced-chi2','χ²/ν del fit',statistic===null?null:statistic/(fit.count-2)),p('df','ν del fit',fit.count-2)]:[]),
-   p('model-chi2','χ² del confronto col modello',result?.stats.chi2)]};
+   p('model-count','Punti confrontati col modello',stats?.compared),
+   p('model-rms','RMS degli scarti dal modello',stats?.rms,result?.unit),
+   p('model-chi2','χ² del confronto col modello',stats?.chi2)]};
  }
  for(const field of [$('[data-cmp-fit]'),$('[data-cmp-fit-max]')])field.addEventListener('change',()=>{if(dataset)drawPlots();});
  dialog.addEventListener('click',async e=>{const target=e.target;try{if(target.closest('[data-cmp-close]')){dialog.close();return;}requireContext();if(target.closest('[data-cmp-import]')){const doc=current(),candidate={...D.parse(rawValue(),options()),name:$('[data-cmp-name]').value.trim()||'I miei dati',conditions:$('[data-cmp-conditions]').value,modelStamp:C.stamp(doc)},study=M.clone(doc.comparisonStudy||{version:1,records:{}});const recordKey=key(doc,candidate.format.kind,candidate.format.target);
@@ -219,6 +225,8 @@
   const residualChoice=[...content.options].find(option=>option.value==='all');residualChoice.disabled=!available;
   $('[data-cmp-export-residual-hint]').textContent=available?'':'Residui disponibili dopo il confronto con un riferimento e con una colonna u valida.';
   return exporter.build(spec.plots,spec.title,exporter.settings(exportChoices,spec));
- },validate:()=>D.parse(rawValue(),options()),dirty:()=>{clearResult();dataset=null;$('[data-cmp-original]').disabled=true;status('Colonne o unità modificate: salva i dati prima del confronto.');}});(window.StudentDock?.open(dialog)||dialog.showModal());}
+ },validate:()=>D.parse(rawValue(),options()),dirty:()=>{clearResult();dataset=null;$('[data-cmp-original]').disabled=true;status('Colonne o unità modificate: salva i dati prima del confronto.');}});(window.StudentDock?.open(dialog)||dialog.showModal());
+ if(dataset)$("[data-cmp-run]").click();
+}
  document.addEventListener('click',e=>{if(e.target.closest('[data-open-comparison]'))open();});window.MeasurementComparison={open};
 })();

@@ -37,3 +37,11 @@
 .plot-export-options fieldset>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
 .plot-export-options fieldset label,.plot-export-options label.plot-export-check{justify-content:flex-start;line-height:1.35;overflow-wrap:anywhere}
 .plot-export-options input[type=checkbox]{flex:0 0 auto;width:14px;height:14px;min-height:0;margin:2px}
+.plot-legend-settings{display:grid;gap:8px;padding:8px;background:#f3f6fb;border:1px solid #d5deea;border-radius:6px}
+.plot-legend-settings [data-plot-legend-settings]{display:grid;gap:8px;min-width:0}
+.plot-legend-settings [data-plot-legend-settings][hidden]{display:none}
+.plot-legend-layout{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:7px}
+.plot-legend-layout label,.plot-legend-settings .plot-legend-note{display:grid;min-width:0;gap:3px}
+.plot-legend-settings input[type=text]{min-width:0;width:100%;padding:5px 6px;border:1px solid #aebed4;background:#fff;border-radius:4px;font:inherit;color:#223c61}
+.plot-legend-settings fieldset[data-plot-parameters]>div{grid-template-columns:minmax(0,1fr)}
+.plot-legend-value{font-variant-numeric:tabular-nums}

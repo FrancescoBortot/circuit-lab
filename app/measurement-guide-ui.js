@@ -2,6 +2,7 @@
  'use strict';
  const lab=window.GuidedLab,board=window.BreadboardWorkbench,guide=window.MeasurementGuide;
  const $=s=>document.querySelector(s),button=$('#openMeasureGuide');
+ const expanded=value=>{for(const entry of [button,$('[data-probe-guide-menu]')])entry?.setAttribute('aria-expanded',String(value));};
  const panel=document.createElement('section');
  panel.id='measurementGuide';panel.className='measurement-guide';panel.hidden=true;
  panel.setAttribute('aria-labelledby','measurementGuideTitle');
@@ -99,7 +100,7 @@
  }
  function close(restore=false){
   active=false;panel.hidden=true;clearMarkers();
-  button.setAttribute('aria-expanded','false');
+  expanded(false);
   if(restore)(!button.hidden&&(!button.getClientRects||button.getClientRects().length)?button:$('.guided-view-tools [aria-pressed="true"]'))?.focus({preventScroll:!narrowViewport.matches});
  }
  function available(){
@@ -112,6 +113,7 @@
   const doc=lab.document(),params=lab.parameters(),key=doc.session?.id+':'+doc.experiment;
   const next=free?[]:guide.forCircuit(params);
   button.hidden=!next.length||onBoard&&boardWorkbench.classList.contains('physical-mode');
+  const menuEntry=$('[data-probe-guide-menu]');if(menuEntry)menuEntry.hidden=button.hidden;
   if(scope!==key){if(scope)close();scope=key;currentId='';}
   if(!active||button.hidden){
    panel.hidden=true;clearMarkers();return;
@@ -161,7 +163,7 @@
   if(lab.snapshot()===null){window.circuitEditor.note('Correggi i valori prima di aprire la guida.',true);return;}
   if(schematicStage.closest('.workbench').dataset.workbenchView==='plot')lab.setWorkspaceView('both');
   active=true;
-  button.setAttribute('aria-expanded','true');
+  expanded(true);
   update();
   if(!panel.hidden){
    if(narrowViewport.matches)lab.showInspector(false);

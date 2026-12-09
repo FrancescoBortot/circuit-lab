@@ -6,6 +6,7 @@
 # Modifica DATI, i parametri di disegno o le chiamate Matplotlib qui sotto.
 import json
 from matplotlib import pyplot as plt
+from matplotlib.legend_handler import HandlerTuple
 from matplotlib.ticker import AutoMinorLocator
 
 DATI = json.loads(__DATA__)
@@ -35,6 +36,9 @@ def disegna(ax, grafico):
         if not grafico["logY"]:
             ax.yaxis.set_minor_locator(AutoMinorLocator())
     if grafico["residual"]:
+        if grafico["bands"]:
+            for level, color in zip((2, 1), grafico["bands"]):
+                ax.axhspan(-level, level, color=color, zorder=0)
         ax.axhline(0, color="0.35", linestyle="--", linewidth=1)
     if grafico["label"]:
         ax.set_title(testo(grafico["label"]), loc="left")
@@ -48,17 +52,21 @@ def disegna(ax, grafico):
         x = [row[0] for row in s["points"]]
         y = [float("nan") if row[1] is None else row[1] for row in s["points"]]
         errors = [(row[0], row[1], row[2]) for row in s["points"] if row[1] is not None and row[2] is not None]
+        barres = None
         if errors:
             ex, ey, eu = zip(*errors)
-            current.errorbar(ex, ey, yerr=eu, fmt="none", ecolor=s["color"], capsize=3)
+            barres = current.errorbar(ex, ey, yerr=eu, fmt="none", ecolor=s["color"], capsize=3,
+                                      alpha=DATI["errorOpacity"], zorder=2)
         curve, = current.plot(x, y, color=s["color"], linewidth=s["width"],
                           linestyle="-" if s["line"] else "None",
                           marker=s["marker"], markersize=s["size"],
-                          zorder=3 if s["marker"] else 2, label=testo(s["label"]))
+                          alpha=DATI["pointOpacity"] if s["marker"] else 1,
+                          zorder=3 if s["line"] or DATI["pointOpacity"] == 1 else 2,
+                          label=testo(s["label"]))
         if s["line"] and s["dash"]:
             curve.set_dashes(s["dash"])
         if s["legend"]:
-            handles.append((curve, testo(s["label"])))
+            handles.append(((barres, curve) if barres is not None else curve, testo(s["label"])))
     for guide in grafico["guides"]:
         ax.axvline(guide["x"], color="0.55", linestyle=":", linewidth=1)
         ax.text(guide["x"], .97, testo(guide["label"]), transform=ax.get_xaxis_transform(),
@@ -72,16 +80,22 @@ fig, axes = plt.subplots(len(DATI["plots"]), 1, squeeze=False, layout="constrain
                          gridspec_kw={"height_ratios": [0.55 if p["residual"] else 1 for p in DATI["plots"]]})
 fig.suptitle(testo(DATI["title"]))
 voci = {}
-for ax, plot in zip(axes[:, 0], DATI["plots"]):
+for i, (ax, plot) in enumerate(zip(axes[:, 0], DATI["plots"])):
+    if plot["shared"]:
+        above = axes[i - 1, 0]
+        ax.sharex(above)
+        above.tick_params(labelbottom=False)
+        above.set_xlabel("")
     for handle, label in disegna(ax, plot):
         voci.setdefault(label, handle)
-if DATI["legend"] and (voci or DATI["parameters"]):
+if DATI["legend"] and (voci or DATI["parameters"] or DATI["legendTitle"] or DATI["legendNote"]):
     from matplotlib.lines import Line2D
-    for value in DATI["parameters"]:
+    for value in DATI["parameters"] + ([DATI["legendNote"]] if DATI["legendNote"] else []):
         voci.setdefault(testo(value), Line2D([], [], linestyle="None"))
+    position = "outside lower center" if DATI["legendPosition"] == "bottom" else "outside upper center"
     fig.legend(voci.values(), voci.keys(),
-               loc="outside upper right", ncols=min(3, len(voci)),
-               fontsize=9, frameon=True)
+               loc=position, ncols=max(1, min(3, len(voci))), title=testo(DATI["legendTitle"]),
+               handler_map={tuple: HandlerTuple(ndivide=1)}, fontsize=9, frameon=True)
 fig.savefig("grafico.svg")
 plt.show()
 `;

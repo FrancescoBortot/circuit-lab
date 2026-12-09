@@ -70,8 +70,8 @@ Usa i valori misurati dal tuo gruppo e controlla le ipotesi del modello. Per inc
 
 | Ti serve… | Usa |
 | --- | --- |
-| Riprendere una prova o trasferirla su un altro dispositivo | **⌄ → Scarica copia JSON** oppure **Copia link al circuito** per condividere i parametri del circuito. Usa il JSON per trasferire anche misure e quaderno. Nell’editor libero usa **Progetto e copie**. Per recuperare un JSON, premi **Apri** e scegli il file. |
-| Archiviare una sessione guidata | Dai un nome alla sessione in alto, poi premi **Salva sessione**. Lo ZIP raccoglie i progetti, gli schemi, le relazioni e i risultati già calcolati. |
+| Riprendere una prova o trasferirla su un altro dispositivo | **File → Archivio ed esportazioni → Scarica copia JSON** oppure **Copia link al circuito** per condividere i parametri del circuito. Usa il JSON per trasferire anche misure e quaderno. Nell’editor libero usa **Progetto e copie**. Per recuperare un JSON, premi **Apri** e scegli il file. |
+| Archiviare una sessione guidata | Dai un nome alla sessione in alto, poi scegli **File → Salva sessione**. Lo ZIP raccoglie i progetti, gli schemi, le relazioni e i risultati già calcolati. |
 | Inserire uno schema o un grafico nella relazione | Usa **Scarica schema** per il PNG dello schema. Per il grafico usa **PNG** o **SVG**. |
 | Consegnare dati e relazione | Esporta i dati in **CSV**. Da **Relazione e file** scarica la relazione HTML e aprila nel browser per stamparla o salvarla in PDF. |
 

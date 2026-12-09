@@ -3,7 +3,7 @@
  'use strict';
  const T=window.StudentTools,selector='input[data-field],input[data-free-field],input[data-bb-field]',before=new WeakMap();
  const feedback=document.createElement('div');feedback.className='student-quantity-feedback';feedback.setAttribute('role','status');feedback.hidden=true;
- document.querySelector('.workbench-flow').after(feedback);let last=null;
+ document.getElementById('appLayout').before(feedback);let last=null;
  const key=()=>{const e=window.circuitEditor,d=window.StudentUI.current();return d.mode==='free'?'free:'+e.projectEpoch:'guided:'+window.GuidedLab.projectEpoch()+':'+d.experiment;};
  const clear=()=>{feedback.hidden=true;last=null;};
  const get=(object,path)=>path.split('.').reduce((o,k)=>o?.[k],object);

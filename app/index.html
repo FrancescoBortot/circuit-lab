@@ -50,23 +50,40 @@
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
 </defs></svg>
 <header class="topbar">
-  <div class="brand"><span class="brand-symbol">▷</span>Circuit<span>Lab</span><i></i></div>
-  <span class="topbar-divider"></span><label class="project-name-group" for="projectName"><span id="projectNameLabel">SESSIONE</span><input id="projectName" class="project-name" value="Il mio laboratorio" maxlength="80" aria-label="Nome della sessione"></label>
-  <div class="topbar-actions"><button class="save-status" id="saveStatus" title="Progetto, copie e funzionamento locale"><i></i>Solo sul dispositivo</button>
-    <button class="button" id="newCircuit" aria-label="Nuovo circuito"><svg><use href="#i-plus"/></svg><span>Nuovo circuito</span></button>
-    <button class="button subtle" id="openProject" aria-label="Apri"><svg><use href="#i-folder"/></svg><span>Apri</span></button>
-    <button class="button primary" id="saveProject" aria-label="Progetto e copie" aria-haspopup="dialog"><svg><use href="#i-save"/></svg><span>Progetto e copie</span></button>
-    <button class="icon-button session-options" id="sessionOptions" aria-label="Opzioni della sessione e salvataggi" title="Opzioni della sessione e salvataggi">⌄</button>
-    <button class="icon-button" id="helpButton" aria-label="Guida: come modificare e simulare"><svg><use href="#i-info"/></svg></button>
-  </div>
+  <button type="button" id="studioLibrary" data-student-library aria-controls="guidedCatalog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg><span>Esperienze</span></button>
+  <div class="brand"><span class="brand-symbol" aria-hidden="true">▷</span>Circuit<span>Lab</span><i></i></div>
+  <label class="project-name-group" for="projectName"><span id="projectNameLabel">SESSIONE</span><input id="projectName" class="project-name" value="Il mio laboratorio" maxlength="80" aria-label="Nome della sessione"></label>
+  <nav class="workbench-flow" aria-label="Comandi del laboratorio" tabindex="-1">
+    <button type="button" data-flow-step="2" aria-haspopup="dialog" aria-controls="studentMeasurements">Misure</button>
+    <details class="student-more-tools">
+      <summary>Strumenti</summary>
+      <div class="tools-menu">
+        <section><h3>Banco e simulazione</h3><button type="button" data-open-bench>Generatore e sonde</button><button type="button" data-open-parameters>Scansioni e tolleranze</button><button type="button" data-studio-settings>Parametri del circuito</button></section>
+        <section data-tool-view><h3>Vista e aiuto</h3><button type="button" id="helpButton">Guida all’interfaccia</button></section>
+      </div>
+    </details>
+    <details class="student-file-menu">
+      <summary>File</summary>
+      <div class="tools-menu">
+        <section>
+          <button type="button" id="newCircuit">Nuovo circuito</button>
+          <button type="button" id="openProject">Apri un file…</button>
+          <button type="button" id="saveProject" aria-haspopup="dialog"><span>Progetto e copie</span></button>
+          <button type="button" id="sessionOptions" aria-haspopup="dialog">Archivio ed esportazioni</button>
+          <button type="button" data-flow-step="3" aria-haspopup="dialog">Versioni e condivisione</button>
+        </section>
+        <section class="studio-file-status"><span class="save-status" id="saveStatus">Solo sul dispositivo</span><span class="offline-note">Calcoli sul tuo dispositivo</span></section>
+      </div>
+    </details>
+  </nav>
 </header>
 <div class="app-layout" id="appLayout">
-  <aside class="library" aria-label="Circuiti del laboratorio">
-    <div class="library-title">IL TUO LABORATORIO</div><div class="library-context"><div class="circuit-kicker" id="circuitKicker">GIORNATA 1 · ESPERIENZA 1a</div><p id="circuitDescription"></p></div>
+  <aside class="library" id="guidedCatalog" aria-labelledby="guidedCatalogTitle" hidden>
+    <header class="studio-library-heading"><h2 id="guidedCatalogTitle">Esperienze guidate</h2><button class="icon-button" type="button" data-close-catalog aria-label="Chiudi catalogo">×</button></header>
+    <label class="sr-only" for="guidedCatalogSearch">Filtra circuiti per nome o giornata</label>
+    <input id="guidedCatalogSearch" class="student-library-search" type="search" placeholder="Cerca circuito o giornata" autocomplete="off">
     <nav id="circuitList" aria-label="Scegli il circuito"></nav>
-    <div class="library-bottom">
-      <span class="offline-note"><i></i>Calcoli sul tuo dispositivo</span>
-    </div>
+    <p class="studio-catalog-empty" role="status" hidden>Nessuna esperienza corrisponde alla ricerca.</p>
   </aside>
   <main class="workbench" data-workbench-view="both">
     <header class="student-context guided-workspace-heading">

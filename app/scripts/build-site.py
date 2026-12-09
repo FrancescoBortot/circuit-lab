@@ -16,7 +16,7 @@ def build():
     html = destination.read_text()
     marker = '<span class="offline-note">'
     if html.count(marker) != 1:
-        raise ValueError('Expected exactly one sidebar download insertion point.')
+        raise ValueError('Expected exactly one File menu download insertion point.')
     links = ('<a class="sheet-link" href="./Circuit-Lab-offline.zip" download="Circuit-Lab-offline.zip">'
              '<svg><use href="#i-download"/></svg><span>Scarica per usarlo offline</span></a>\n'
              '<a class="sheet-link" href="https://github.com/FrancescoBortot/circuit-lab#readme" '

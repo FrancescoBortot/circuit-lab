@@ -55,7 +55,7 @@
   function activate(id){
     if(!applyFields())return;
     const next=M.selectExperience(project,id);if(!next)return;stopPlayback();project=next;quantity='voltage';selected=null;
-    renderNavigation();renderInspector();fitDiagram();calculate();persist();
+    renderNavigation();renderInspector();fitDiagram();calculate();persist();return true;
   }
   function renderNavigation(){
     const groups=[...new Set(M.CATALOG.map(c=>c.group||c.day))];
@@ -70,11 +70,9 @@
       }).join('');
     const c=current();
     $('guidedRCAnalysis').hidden=c.type!=='rc';
-    $('circuitKicker').textContent=c.group==='extra-lessons'?'EXTRA-LEZIONI':(c.group==='extra'?'APPENDICE 1':'GIORNATA '+c.day)+' · ESPERIENZA '+c.step;
     $('circuitTitle').textContent=c.name;
     $('openHalfAdderLesson').hidden=c.type!=='half-adder';
     $('commonSourceDesign').hidden=c.type!=='common-source';
-    $('circuitDescription').textContent=c.description;
     const p=params(),options=M.analyses(p),tabs=S.is(p)?options:[['time','Transitorio'],['bode','Bode'],chargeAnalysis(p)?['charge','Linearità · Q']:['vtc','VTC']];
     $$('[data-analysis]').forEach((button,index)=>{
       const [key,label]=tabs[index]||['',''];button.dataset.analysis=key;
@@ -536,7 +534,7 @@
   plot.scopeControls.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.matches('.plot-division input'))unlockReading();},{capture:true});
   document.addEventListener('student-plot-details-closed',stopPlayback);
 
-  $('circuitList').addEventListener('click',e=>{if(e.target.closest('[data-open-editor]')){window.circuitEditor?.open();return;}const b=e.target.closest('[data-experiment]');if(b)activate(b.dataset.experiment);});
+  $('circuitList').addEventListener('click',e=>{if(e.target.closest('[data-open-editor]')){window.circuitEditor?.open();return;}const b=e.target.closest('[data-experiment]');if(b&&activate(b.dataset.experiment))document.dispatchEvent(new Event('guided-experience-selected'));});
   $$('[data-panel]').forEach(b=>b.addEventListener('click',()=>{if(!applyFields())return;panel=b.dataset.panel;renderInspector();}));
   function changeAnalysis(value){if(!M.analyses(params()).some(([key])=>key===value))return;if(!applyFields()){const select=$('guidedAnalysis');if(select)select.value=project.analysis;return;}project.analysis=value;panel='analysis';quantity=value==='bode'?'db':'voltage';renderNavigation();renderInspector();$('inspectorContent').parentElement.scrollTop=0;calculate();persist();}
   $$('[data-analysis]').forEach(b=>b.addEventListener('click',()=>changeAnalysis(b.dataset.analysis)));

@@ -42,7 +42,6 @@
     if(dialog.open)dialog.close();return true;
   }
   $('projectDialogClose').addEventListener('click',()=>dialog.close());
-  $('saveStatus').addEventListener('click',show);
   $('projectCopyName').addEventListener('change',()=>{$('projectName').value=$('projectCopyName').value.trim()||'Circuito senza titolo';$('projectName').dispatchEvent(new Event('change'));const text=snapshot();if(text)refresh(text);});
   $('projectDownload').addEventListener('click',()=>{
     $('projectName').value=$('projectCopyName').value.trim()||'Circuito senza titolo';$('projectName').dispatchEvent(new Event('change'));

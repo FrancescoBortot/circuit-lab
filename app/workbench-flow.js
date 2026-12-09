@@ -7,38 +7,30 @@
  const note=s=>editor().note(s,true);
  function dialog(title,html){const d=document.createElement('dialog');d.className='workbench-dialog';d.innerHTML='<div class="dialog-heading"><h2>'+esc(title)+'</h2><button class="icon-button" data-flow-close aria-label="Chiudi">×</button></div>'+html+'<p class="flow-status" role="status"></p>';d.addEventListener('click',e=>{if(e.target.closest('[data-flow-close]'))d.close();});d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();return d;}
  function guard(d,fn){return async()=>{try{d.querySelector('.flow-status').textContent='';await fn();}catch(e){d.querySelector('.flow-status').textContent=e.message;}};}
- const nav=document.createElement('nav');nav.className='workbench-flow';nav.setAttribute('aria-label','Strumenti del laboratorio');
- nav.innerHTML=['Circuito','Simulazione','Misure','File'].map((label,i)=>'<button type="button" data-flow-step="'+i+'"'+(i>=2?' aria-haspopup="dialog"':'')+'>'+label+'</button>').join('');
- $('appLayout').before(nav);
- new ResizeObserver(()=>document.documentElement.style.setProperty('--flow-height',nav.offsetHeight+'px')).observe(nav);
+ const nav=document.querySelector('.workbench-flow');
  function go(n){
   if(!Number.isInteger(n)||n<0||n>3)return false;
   if(window.BreadboardWorkbench?.isActive()&&window.BreadboardWorkbench.prepare?.()===false)return false;
   const free=editor().active;if(free?!editor().readFields():window.GuidedLab.snapshot()===null)return false;
   if(n===0){if(!window.BreadboardWorkbench?.isActive()){if(free){editor().setWorkspaceView('circuit');editor().panel='component';editor().showProperties(true);editor().renderInspector();}else{window.GuidedLab.focusPanel('components');window.GuidedLab.setWorkspaceView('circuit');}}}
   else if(n===1){window.BreadboardWorkbench?.setMode(false);if(free){editor().setWorkspaceView('plot');editor().panel='analysis';editor().showProperties(true);editor().renderInspector();}else{window.GuidedLab.focusPanel('analysis');window.GuidedLab.setWorkspaceView('plot');}}
-  if(n===1&&(document.documentElement?.clientWidth??1280)<=760){document.body.classList.add('student-library-collapsed');document.querySelector('[data-student-library]')?.setAttribute('aria-expanded','false');if(free)editor().showProperties(false);else window.GuidedLab.showInspector(false);}
-   else if(n===2)measureMenu();else if(n===3){if(window.StudentProjects)window.StudentProjects.open();else window.ProjectPanel.show();}
-  nav.querySelectorAll('[data-flow-step]').forEach(b=>b.setAttribute('aria-current',String(Number(b.dataset.flowStep)===n)));$('flowRun').hidden=n!==1;document.dispatchEvent(new Event('student-workflow'));return true;
+  if(n===1&&(document.documentElement?.clientWidth??1280)<=760){if(free)editor().showProperties(false);else window.GuidedLab.showInspector(false);}
+  else if(n===2)measureMenu();else if(n===3){if(window.StudentProjects)window.StudentProjects.open();else window.ProjectPanel.show();}
+  document.dispatchEvent(new Event('student-workflow'));return true;
  }
- function execute(){if(window.BreadboardWorkbench?.isActive()&&window.BreadboardWorkbench.prepare?.()===false)return false;if(editor().active){if(!editor().readFields())return false;editor().run();return true;}return window.GuidedLab.run();}
- const run=document.createElement('button');run.id='flowRun';run.className='primary';run.hidden=true;run.textContent='Esegui simulazione';nav.append(run);run.addEventListener('click',execute);
  nav.addEventListener('click',e=>{try{const step=e.target.closest('[data-flow-step]');if(step)go(Number(step.dataset.flowStep));}catch(error){note(error.message);}});
- const tools=document.createElement('details');
- tools.className='student-more-tools';
- tools.innerHTML='<summary>Strumenti</summary><div class="tools-menu"><section><h3>Banco e simulazione</h3><button type="button" data-open-bench>Generatore e sonde</button><button type="button" data-open-parameters>Scansioni e tolleranze</button></section><section data-tool-view><h3>Vista e aiuto</h3></section></div>';
- nav.append(tools);
- const summary=tools.querySelector('summary');
- function closeTools(restoreFocus=false){
-  tools.open=false;
-  if(restoreFocus)summary.focus({preventScroll:true});
+ const menus=[...nav.querySelectorAll('details')];
+ for(const menu of menus){
+  const summary=menu.querySelector('summary');
+  function close(restoreFocus){menu.open=false;if(restoreFocus)summary.focus({preventScroll:true});}
+  menu.addEventListener('click',event=>{if(event.target.closest('button,a'))close(true);},true);
+  menu.addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&menu.open){event.preventDefault();event.stopPropagation();close(true);}
+  });
+  menu.addEventListener('toggle',()=>{if(menu.open)for(const other of menus)if(other!==menu)other.open=false;});
+  document.addEventListener('pointerdown',event=>{if(menu.open&&!menu.contains(event.target))close(false);});
  }
- tools.addEventListener('click',event=>{if(event.target.closest('button'))closeTools(tools.contains(document.activeElement));});
- tools.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&tools.open){event.preventDefault();event.stopPropagation();closeTools(true);}
- });
- document.addEventListener('pointerdown',event=>{if(tools.open&&!tools.contains(event.target))closeTools();});
- window.LabWorkflow={go,execute,measure:()=>go(2),comparison,revisions};
+ window.LabWorkflow={go,measure:()=>go(2),comparison,revisions};
  function measureMenu(){
   let d=$('studentMeasurements');
   if(!d){

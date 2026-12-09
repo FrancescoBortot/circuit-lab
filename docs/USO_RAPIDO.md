@@ -14,9 +14,9 @@ Gli esempi si trovano in “Parti da un esempio”. Diodi/BJT/MOS hanno modelli 
 
 ## Interfaccia per lo studio
 
-Apri **Esperienze** per scegliere il circuito. Sopra lo schema usa **Circuito e grafico**, **Solo circuito** oppure **Solo grafico**. Cambia analisi o premi **Ricalcola** sopra il grafico. La scheda dell’esperienza indica obiettivo, parametro da variare e grandezze da tenere fisse. Scegli una voce in **Prove della scheda** per applicarla al circuito.
+Apri **Esperienze** per scegliere il circuito. Sopra lo schema usa **Circuito e grafico**, **Solo circuito** oppure **Solo grafico**. Cambia analisi o premi **Ricalcola** sopra il grafico. La scheda dell’esperienza indica obiettivo, parametro da variare e grandezze da tenere fisse. Scegli una voce in **Prova attiva** per applicarla al circuito.
 
-La lente nella barra superiore apre **Ricerca rapida**. Puoi usare anche **Ctrl/⌘ K**, digitare il nome di un’esperienza o di un comando e premere **Invio**. Sul grafico trovi cursori, zoom e **Scarica**. **Impostazioni grafico** apre scale, tracce, intervallo e risoluzione.
+La lente nella barra superiore apre **Ricerca rapida**. Puoi usare anche **Ctrl/⌘ K**, digitare il nome di un’esperienza o di un comando e premere **Invio**. Sul grafico trovi cursori, zoom e **Scarica**. **Impostazioni grafico** apre scale e tracce sopra l’area di lavoro senza ridimensionare il grafico. Le scale valide si applicano mentre le modifichi. Da lì puoi anche aprire i parametri dell’intervallo e della risoluzione.
 
 Nel pannello destro i valori dei componenti, i segnali e le impostazioni dell’analisi sono modificabili. **Parametri stimati** mostra i risultati della simulazione e **Riferimenti del modello** raccoglie i valori nominali. Per importare dati sperimentali usa **Confronta misure raccolte in laboratorio** accanto al nome del circuito.
 
@@ -54,13 +54,13 @@ Nelle esperienze guidate apri **Analisi → Che cosa vuoi studiare?**. La scelta
 
 **Come leggere il grafico** spiega assi, curve e riferimento. Nell’amplificatore delle differenze puoi scegliere quale ingresso confrontare con OUT per Bode e VTC; gli ingressi del Transitorio si impostano in **Segnali**. Anche le schede sopra il grafico cambiano analisi e restano sincronizzate con il selettore.
 
-In fondo, **Hai misure di laboratorio?** apre gli strumenti per importare dati e confrontarli con il modello. Il pulsante degli operazionali mostra **Misure operazionali** e **VTC · banda · CMRR** su due righe. In Analisi il riepilogo dei risultati scorre con il contenuto, lasciando più spazio ai controlli. Cambiare sezione riporta il pannello all’inizio; gli errori nei parametri restano visibili e vanno corretti prima di cambiare analisi.
+Accanto al nome del circuito, **Confronta misure raccolte in laboratorio** apre il confronto diretto con il modello. Nel menu **Misure → Analisi operazionali da CSV** trovi uno strumento dedicato alle misure di ampiezza a frequenza fissa, alla banda e alla fase, e al CMRR. Scegli la misura e segui le istruzioni nel pannello, oppure carica l’esempio sintetico. Per stimare il taglio dai dati in frequenza inserisci il riferimento G₀. Per il CMRR servono letture differenziali e di modo comune alla stessa frequenza e allo stesso punto di lavoro.
 
 Negli schemi guidati delle giornate 5 e 6, generatori, diodi, transistor e carichi seguono la disposizione delle schede quando è disponibile. **Modello completo** mostra anche i componenti equivalenti degli strumenti e i rami interni del simulatore, se presenti. La vista scelta agisce solo sul disegno.
 
 Usa **Scarica schema** sotto il disegno per salvare un PNG del circuito intero. Il comando è disponibile nelle esperienze guidate e nell’editor libero.
 
-Apri **Prove della scheda** nel pannello a destra. Se il pannello è chiuso, usa **Prove e parametri**. Per la caratteristica I–V del diodo, le quattro resistenze di serie sono già visibili nello stesso punto. La scelta applica subito i parametri e aggiorna la prova attiva.
+Apri **Prova attiva** nel pannello a destra. Se il pannello è chiuso, usa **Parametri**. Per la caratteristica I–V del diodo, le quattro resistenze di serie sono già visibili nello stesso punto. La scelta applica subito i parametri e aggiorna la prova attiva.
 
 ## Dare spazio al circuito o al grafico
 
@@ -204,7 +204,7 @@ Accanto ai risultati trovi **Misure del banco ↔ simulazione**: carica i dati o
 
 ### Preamplificatore · 1.3 Verifica della linearità
 
-Nella terza giornata, scegli **1.3 · Verifica della linearità · guida, simulazione e misure** in **Prove della scheda** nel pannello di destra o **Prova da caricare** nella Breadboard. Inserisci l’ampiezza di Vin misurata all’ingresso e la frequenza; scegli il duty del tratto **high** oppure la Width del tratto negativo. High 0 V e low negativo: T = (1 − duty_high/100)/f. A 200 Hz, high 99,9% corrisponde a 5 µs. Il duty varia a passi di 0,1%; Width permette durate intermedie, rispettando il minimo imposto dal duty massimo 99,9%.
+Nella terza giornata, scegli **1.3 · Verifica della linearità · guida, simulazione e misure** in **Prova attiva** nel pannello di destra o **Prova da caricare** nella Breadboard. Inserisci l’ampiezza di Vin misurata all’ingresso e la frequenza; scegli il duty del tratto **high** oppure la Width del tratto negativo. High 0 V e low negativo: T = (1 − duty_high/100)/f. A 200 Hz, high 99,9% corrisponde a 5 µs. Il duty varia a passi di 0,1%; Width permette durate intermedie, rispettando il minimo imposto dal duty massimo 99,9%.
 
 Il pannello calcola Qin nominale = |Vin|·T/Rin, τ = Rf·Cf, il picco ideale Qin/Cf e la correzione per la scarica durante l’impulso. Usa i componenti misurati del gruppo. La previsione assume massa virtuale ideale; non è una misura della carica né una stima completa dell’incertezza. L’applicazione diretta di Vin al circuito è disponibile con montaggio ideale: con le impedenze strumentali attive la tensione della sorgente e Vin misurata non coincidono.
 

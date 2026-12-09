@@ -19,11 +19,7 @@
   const menu=window.StudentUI.actionDisclosure('Guida','Guida del circuito',[assistant,help]);
   menu.classList.add('circuit-guide-menu');
   if(free){host.append(menu);continue;}
-  const shortcut=document.getElementById('openMeasureGuide'),probes=document.createElement('button');
-  probes.type='button';probes.textContent='Dove mettere i puntali';probes.dataset.probeGuideMenu='';
-  probes.setAttribute('aria-controls','measurementGuide');probes.setAttribute('aria-expanded','false');
-  probes.addEventListener('click',()=>{menu.open=false;shortcut.click();});
-  menu.lastElementChild.prepend(probes);shortcut.before(menu);
+  document.getElementById('openMeasureGuide').before(menu);
  }
  window.SchematicHelp={open};
 })();

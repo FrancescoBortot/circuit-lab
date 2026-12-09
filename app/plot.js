@@ -35,7 +35,7 @@
     constructor(svg,onCursor,onStateChange){this.svg=svg;this.onCursor=onCursor;this.onStateChange=onStateChange;this.series=[];this.data=[];this.pointers=new Map();this.dual=false;this.activeCursor='a';
       this.splitY=true;this.traceAxes=new Map();this.verticalSteps={};this.referenceTrace=null;
       this.controls=document.createElement('div');this.controls.className='cursor-toolbar';this.controls.setAttribute('role','group');this.controls.setAttribute('aria-label','Cursori del grafico');
-      this.controls.innerHTML='<button data-cursor="toggle" aria-pressed="false">Due cursori</button><button data-cursor="a" aria-pressed="true" hidden>A</button><button data-cursor="b" aria-pressed="false" hidden>B</button><button type="button" data-ref-trace disabled aria-pressed="false" title="Congela la traccia attuale sullo sfondo per confrontare in tempo reale le modifiche">Fissa REF</button><span>Clicca il grafico per posizionare</span>';
+      this.controls.innerHTML='<button data-cursor="toggle" aria-pressed="false">Due cursori</button><button data-cursor="a" aria-pressed="true" hidden>A</button><button data-cursor="b" aria-pressed="false" hidden>B</button><button type="button" data-ref-trace disabled aria-pressed="false" title="Congela la traccia attuale sullo sfondo per confrontare in tempo reale le modifiche">Fissa REF</button>';
       svg.parentElement.before(this.controls);
       this.interactionActive=false;svg.setAttribute('tabindex','0');
       this.activationHint=document.createElement('span');this.activationHint.className='plot-activation-hint';this.controls.append(this.activationHint);this.activationHint.id=svg.id+'InteractionHint';svg.setAttribute('aria-describedby',this.activationHint.id);
@@ -70,7 +70,7 @@
         field.className='plot-division';field.dataset.division=axis;
         field.innerHTML=`<span>${label}</span><input type="text" inputmode="decimal" aria-label="${label} per divisione"><select aria-label="Unità ${label} per divisione"></select>`;
         const input=field.querySelector('input'),unit=field.querySelector('select');
-        input.addEventListener('input',()=>{input.dataset.draft='true';this.showScaleError(input,'');});
+        input.addEventListener('input',()=>{input.dataset.draft='true';this.showScaleError(input,'');if(this.liveDivisions)this.applyDivision(axis,true);});
         input.addEventListener('change',()=>this.applyDivision(axis));
         input.addEventListener('keydown',event=>{
           if(event.key==='Enter'){event.preventDefault();this.applyDivision(axis);}
@@ -100,7 +100,7 @@
         const width=span>=total*(1-1e-9)?total/2:span;
         this.panTo(this.domain[0]+Number(this.timePan.value)/1000*(total-width),width);
       });
-      const activate=value=>{this.interactionActive=value;svg.classList.toggle('canvas-interaction-active',value);svg.style.touchAction=value?'none':'pan-y';this.activationHint.textContent=value?'Grafico attivo · pizzica con due dita per zoom · Esc per uscire':'Clicca il grafico o premi Invio per attivarlo';if(!value){const ids=[...this.pointers.keys()];this.pointers.clear();this.drag=null;this.pinch=null;for(const id of ids)if(svg.hasPointerCapture?.(id))svg.releasePointerCapture(id);}};
+      const activate=value=>{this.interactionActive=value;svg.classList.toggle('canvas-interaction-active',value);svg.style.touchAction=value?'none':'pan-y';this.updateActivationHint();if(!value){const ids=[...this.pointers.keys()];this.pointers.clear();this.drag=null;this.pinch=null;for(const id of ids)if(svg.hasPointerCapture?.(id))svg.releasePointerCapture(id);}};
       this.activateInteraction=activate;activate(false);
       this.activationPointer=e=>{if(!svg.contains(e.target)){activate(false);return;}if(e.button!==0||e.ctrlKey||e.metaKey||e.altKey||this.interactionActive)return;activate(true);svg.focus({preventScroll:true});e.preventDefault();e.stopImmediatePropagation();};
       this.activationBlur=()=>activate(false);
@@ -133,7 +133,7 @@
         if(e.key==='+'||e.key==='=')this.zoom(1.5,d);if(e.key==='-')this.zoom(1/1.5,d);if(e.key==='0')this.fit();
       });
     }
-    destroy(){this.zoomInteraction.destroy();this.activateInteraction(false);document.removeEventListener('pointerdown',this.activationPointer,true);window.removeEventListener('blur',this.activationBlur);this.svg.removeEventListener('focusout',this.activationFocus);this.resizeObserver.disconnect();cancelAnimationFrame(this.frame);this.controls.remove();this.scopeControls.remove();}
+    destroy(){this.closeWorkspaceOptions?.();this.zoomInteraction.destroy();this.activateInteraction(false);document.removeEventListener('pointerdown',this.activationPointer,true);window.removeEventListener('blur',this.activationBlur);this.svg.removeEventListener('focusout',this.activationFocus);this.resizeObserver.disconnect();cancelAnimationFrame(this.frame);this.controls.remove();this.scopeControls.remove();}
     hasActiveReference(config=this.config){
       const ref=this.referenceTrace;
       return Boolean(ref?.points.length&&config&&!config.parametric&&ref.scopeKey===config.scopeKey&&
@@ -160,7 +160,11 @@
       if(!b||a.x===xValue||b.x===a.x)return a.y;
       return a.y+(b.y-a.y)*(xValue-a.x)/(b.x-a.x);
     }
-    syncControls(){if(!this.controls)return;for(const b of this.controls.querySelectorAll('[data-cursor]')){const key=b.dataset.cursor;b.hidden=key!=='toggle'&&!this.dual;b.setAttribute('aria-pressed',String(key==='toggle'?this.dual:key===this.activeCursor));}const refBtn=this.controls.querySelector('[data-ref-trace]');if(refBtn){const active=this.hasActiveReference();refBtn.hidden=Boolean(this.config?.parametric);refBtn.disabled=!this.data.length;refBtn.setAttribute('aria-pressed',String(active));refBtn.textContent=active?'Rimuovi REF':'Fissa REF';}this.controls.querySelector('span').textContent=this.dual?'Scegli A o B, poi clicca il grafico':'Passa sul grafico per leggere';}
+    updateActivationHint(){
+      this.activationHint.textContent=!this.interactionActive?'Clicca il grafico o premi Invio per attivarlo':
+        this.dual?'Scegli A o B, poi posiziona il cursore':'Grafico attivo · pizzica con due dita per zoom · Esc per uscire';
+    }
+    syncControls(){if(!this.controls)return;for(const b of this.controls.querySelectorAll('[data-cursor]')){const key=b.dataset.cursor;b.hidden=key!=='toggle'&&!this.dual;b.setAttribute('aria-pressed',String(key==='toggle'?this.dual:key===this.activeCursor));}const refBtn=this.controls.querySelector('[data-ref-trace]');if(refBtn){const active=this.hasActiveReference();refBtn.hidden=Boolean(this.config?.parametric);refBtn.disabled=!this.data.length;refBtn.setAttribute('aria-pressed',String(active));refBtn.textContent=active?'Rimuovi REF':'Fissa REF';}this.updateActivationHint();}
     axisFor(series){
       const traces=this.config.series,right=traces.find(trace=>trace.key==='out')||traces[1];
       return this.traceAxes.get(this.config.yUnit+':'+series.key)??(series.key===right?.key?'B':'A');
@@ -187,7 +191,7 @@
       const timeControls=this.timePan.closest('.plot-time-controls');
       timeControls.setAttribute('aria-label',horizontal==='Tempo'?'Finestra temporale':'Finestra orizzontale');
       for(const [action,name] of [['out','Allarga'],['in','Restringi']]){
-        timeControls.querySelector('[data-time-zoom="'+action+'"]').setAttribute('aria-label',name+(horizontal==='Tempo'?' finestra temporale':' finestra orizzontale'));
+        timeControls.querySelector('[data-time-zoom="'+action+'"]')?.setAttribute('aria-label',name+(horizontal==='Tempo'?' finestra temporale':' finestra orizzontale'));
       }
       this.splitButton.hidden=this.config.series.length<2;
       this.splitButton.setAttribute('aria-pressed',String(this.splitY));
@@ -238,25 +242,26 @@
         if(!input.dataset.draft)input.value=input.dataset.rendered=divisionNumber(step/factor);
       }
     }
-    applyDivision(axis){
+    applyDivision(axis,live=false){
       if(!this.data.length||this.scopeControls.hidden)return;
       const field=this.divisionFields.querySelector('[data-division="'+axis+'"]'),input=field.querySelector('input');
       if(!input.dataset.draft&&input.value===input.dataset.rendered)return;
-      const raw=input.value.trim().replace(',','.'),step=Number(raw)*Number(field.querySelector('select').value);
+      const raw=input.value.trim().replace(',','.'),factor=Number(field.querySelector('select').value),step=Number(raw)*factor;
       const duration=this.domain[1]-this.domain[0],span=step*timeDivisions;
       if(!/^[+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)||!Number.isFinite(step)||step<1e-24||step>1e15){
-        this.showScaleError(input,'Inserisci un numero positivo per la scala.');return;
+        if(!live)this.showScaleError(input,'Inserisci un numero positivo per la scala.');return;
       }
       const limit=this.config.logX?duration:duration*1000;
       if(axis==='time'&&(span<duration/1000*(1-1e-9)||span>limit*(1+1e-9))){
         const unit=this.divisionUnit(axis);
         const display=value=>unit==='s'||unit==='V'?M.format(value,unit,4):divisionNumber(value)+' '+unit;
-        this.showScaleError(input,'Scala orizzontale ammessa da '+display(duration/1000/timeDivisions)+' a '+display(limit/timeDivisions)+' per divisione.');return;
+        if(!live)this.showScaleError(input,'Scala orizzontale ammessa da '+display(duration/1000/timeDivisions)+' a '+display(limit/timeDivisions)+' per divisione.');return;
       }
       if(axis!=='time'&&this.config.logY&&(step<1e-6||step>30)){
-        this.showScaleError(input,'Inserisci da 0,000001 a 30 decadi per divisione.');return;
+        if(!live)this.showScaleError(input,'Inserisci da 0,000001 a 30 decadi per divisione.');return;
       }
-      delete input.dataset.draft;this.showScaleError(input,'');
+      if(live)field.dataset.unitSelected=String(factor);else delete input.dataset.draft;
+      this.showScaleError(input,'');
       if(axis==='time')this.panTo((this.view[0]+this.view[1]-span)/2,span);
       else {this.verticalSteps[axis]=step;this.draw();this.onStateChange?.();}
       this.syncDivisions();
@@ -278,11 +283,40 @@
       this.cursor=this.activeCursor==='b'&&this.dual?this.cursorB:this.cursorA;this.syncControls();this.syncScope();this.draw();
     }
     arrangeWorkspaceControls({zoom,download,openAnalysis}){
+      this.liveDivisions=true;
+      this.scopeControls.querySelectorAll('[data-time-zoom]').forEach(button=>button.remove());
       const settings=document.createElement('details');
       settings.className='workspace-plot-settings';
       settings.innerHTML='<summary>Impostazioni grafico</summary><div class="workspace-plot-options"><button type="button" data-open-plot-analysis>Intervallo e risoluzione del calcolo</button></div>';
-      const summary=settings.querySelector('summary');
-      settings.lastElementChild.prepend(this.scopeControls);
+      const summary=settings.querySelector('summary'),options=settings.lastElementChild;
+      options.prepend(this.scopeControls);
+      if(typeof options.showPopover==='function'){
+        options.setAttribute('popover','auto');
+        const viewport=window.visualViewport;
+        const position=()=>{
+          const anchor=summary.getBoundingClientRect(),width=viewport?.width??window.innerWidth,height=viewport?.height??window.innerHeight;
+          const left=viewport?.offsetLeft??0,top=viewport?.offsetTop??0;
+          const menuWidth=Math.min(328,width-16),below=top+height-anchor.bottom-12,above=anchor.top-top-12;
+          const narrow=width<=760,opensUp=above>=(narrow?110:200)||(below<180&&above>below);
+          Object.assign(options.style,{
+            width:menuWidth+'px',left:Math.max(left+8,Math.min(anchor.right-menuWidth,left+width-menuWidth-8))+'px',
+            top:opensUp?'auto':Math.max(top+8,anchor.bottom+4)+'px',
+            bottom:opensUp?Math.max(8,window.innerHeight-anchor.top+4)+'px':'auto',
+            maxHeight:Math.max(48,Math.min(narrow?(opensUp?260:145):350,opensUp?above:below,height*.48))+'px'
+          });
+        };
+        const stopPositioning=()=>{
+          window.removeEventListener('scroll',position,true);window.removeEventListener('resize',position);
+          viewport?.removeEventListener('resize',position);viewport?.removeEventListener('scroll',position);
+        };
+        settings.addEventListener('toggle',()=>{
+          if(!settings.open){if(options.matches(':popover-open'))options.hidePopover();return;}
+          position();options.showPopover();window.addEventListener('scroll',position,true);window.addEventListener('resize',position);
+          viewport?.addEventListener('resize',position);viewport?.addEventListener('scroll',position);
+        });
+        options.addEventListener('beforetoggle',event=>{if(event.newState==='closed'){stopPositioning();settings.open=false;}});
+        this.closeWorkspaceOptions=()=>{stopPositioning();if(options.matches(':popover-open'))options.hidePopover();};
+      }
       settings.querySelector('button[data-open-plot-analysis]').addEventListener('click',()=>{
         settings.open=false;summary.focus({preventScroll:true});openAnalysis();
       });

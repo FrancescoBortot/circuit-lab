@@ -1,4 +1,12 @@
 (() => {
- 'use strict';for(const selector of ['.guided-toolbar .schematic-tools','.free-tools .free-tool-group:last-child']){const host=document.querySelector(selector);if(!host)continue;const b=document.createElement('button');b.className='student-center-selection';b.textContent='Centra selezione';b.title='Porta al centro il componente selezionato senza cambiare ingrandimento';b.addEventListener('click',()=>{const ok=window.BreadboardWorkbench.isActive()?window.BreadboardWorkbench.centerSelected():window.circuitEditor.active?window.circuitEditor.canvas.center(window.circuitEditor.selection?.id):window.GuidedLab.centerSelected();if(!ok)window.circuitEditor.note('Seleziona prima un componente.',true);});host.append(b);}
+ 'use strict';
+ for(const [selector,free] of [['.guided-toolbar .schematic-tools',false],['.free-tools .free-tool-group:last-child',true]]){
+  const host=document.querySelector(selector),button=document.createElement('button');
+  button.type='button';button.className='student-center-selection';button.textContent='Centra selezione';
+  button.title='Porta al centro il componente selezionato senza cambiare ingrandimento';
+  button.addEventListener('click',()=>free?window.circuitEditor.canvas.center(window.circuitEditor.selection?.id):window.GuidedLab.centerSelected());
+  const refresh=()=>{button.disabled=free?window.circuitEditor.selection?.kind!=='component':!window.GuidedLab.selectedComponent();};
+  document.addEventListener('student-selection-updated',refresh);host.append(button);refresh();
+ }
  for(const[id,title]of [['diagramFit','Adatta tutto lo schema'],['freeFit','Adatta tutto lo schema'],['plotFit','Adatta tutta la curva'],['freePlotFit','Adatta tutta la curva']]){const b=document.getElementById(id);if(b){b.title=title;b.setAttribute('aria-label',title);}}
 })();

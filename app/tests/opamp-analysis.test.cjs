@@ -28,3 +28,13 @@ test('saturated Bode keeps the DC prediction and a selectable linear reference',
   d.opampStudy={...study(),modelReference:'linear'};
   assert.equal(M.parse(M.serialize(d)).opampStudy.modelReference,'linear');
 });
+
+test('omitting the reference leaves the cutoff blank while preserving measured gain and phase',()=>{
+  const saved={...study(),g0:null};
+  const result=A.analyze(saved.points,saved),withReference=A.analyze(saved.points,{g0:4.7});
+  assert.equal(result.cutoff,null);
+  assert.deepEqual(result.rows,withReference.rows);
+  assert.deepEqual(result.cmrr,withReference.cmrr);
+  const doc=M.example('inverting');doc.opampStudy=saved;
+  assert.equal(M.parse(M.serialize(doc)).opampStudy.g0,null);
+});

@@ -2,8 +2,11 @@
 (() => {
  'use strict';
  const T=window.StudentTools,selector='input[data-field],input[data-free-field],input[data-bb-field]',before=new WeakMap();
- const feedback=document.createElement('div');feedback.className='student-quantity-feedback';feedback.setAttribute('role','status');feedback.hidden=true;
- document.getElementById('appLayout').before(feedback);let last=null;
+ const feedback=document.createElement('div');feedback.className='student-quantity-feedback';feedback.hidden=true;
+ const message=document.createElement('span');message.setAttribute('role','status');
+ const undo=document.createElement('button');undo.type='button';undo.textContent='Annulla';
+ const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='×';dismiss.setAttribute('aria-label','Chiudi avviso del valore');
+ feedback.append(message,undo,dismiss);document.body.append(feedback);let last=null,restoring=false;
  const key=()=>{const e=window.circuitEditor,d=window.StudentUI.current();return d.mode==='free'?'free:'+e.projectEpoch:'guided:'+window.GuidedLab.projectEpoch()+':'+d.experiment;};
  const clear=()=>{feedback.hidden=true;last=null;};
  const get=(object,path)=>path.split('.').reduce((o,k)=>o?.[k],object);
@@ -31,16 +34,20 @@
   const unit=target.parentElement.querySelector('select'),scale=unit?Number(unit.value):Number(target.dataset.factor||1);
   target.value=String(edit.value/scale);target.dispatchEvent(new Event('input',{bubbles:true}));target.dispatchEvent(new Event('change',{bubbles:true}));
  }
+ undo.addEventListener('click',()=>{if(!last)return;restoring=true;try{const edit=last;restore(edit);clear();const field=document.getElementById(edit.id)||edit.element;if(field?.isConnected)field.focus({preventScroll:true});}catch(error){message.textContent=error.message;}finally{restoring=false;}});
+ dismiss.addEventListener('click',()=>{const field=last&&(document.getElementById(last.id)||last.element);clear();if(field?.isConnected)field.focus({preventScroll:true});});
  document.addEventListener('change',e=>{
-  const input=e.target;if(!input.matches(selector))return;const n=T.readQuantity(input);if(!Number.isFinite(n))return;
+  const input=e.target;if(restoring||!input.matches(selector))return;const n=T.readQuantity(input);if(!Number.isFinite(n))return;
   const select=input.parentElement.querySelector('select'),factor=select?Number(select.value):Number(input.dataset.factor||1),label=select?.selectedOptions?.[0]?.textContent||input.parentElement.querySelector('span')?.textContent||'';
-  input.value=String(Number((n/factor).toPrecision(12)));feedback.replaceChildren();
-  const text=document.createElement('span');text.textContent='Interpretato: '+input.value+' '+label+(label.includes('pp')?' · ampiezza picco-picco':'');feedback.append(text);feedback.hidden=false;
-  const prior=before.get(input);last={id:input.id,element:input,value:prior?.value,after:n,bb:prior?.bb,free:prior?.free,panel:prior?.panel,context:prior?.context||key()};
-  if(Number.isFinite(last.value)){
-   const button=document.createElement('button');button.textContent='Annulla questa modifica';
-   button.addEventListener('click',()=>{const edit=last;try{if(!edit)return;restore(edit);clear();}catch(error){text.textContent=error.message;}});feedback.append(button);
-  }
+  const prior=before.get(input),value=String(Number((n/factor).toPrecision(12)));
+  const title=input.labels?.[0]?.textContent.trim()||input.getAttribute('aria-label')||'Valore';
+  input.value=value;
+  const edit={id:input.id,element:input,value:prior?.value,after:n,bb:prior?.bb,free:prior?.free,panel:prior?.panel,context:prior?.context||key()};
+  Promise.resolve().then(()=>{
+   if(edit.context!==key()||same(edit.value,n))return;
+   if(input.matches('[data-bb-field]')?input.dataset.bbAccepted!=='true':input.matches('[data-free-field]')?window.circuitEditor.fieldError:!window.GuidedLab.calculationState().valid)return;
+   last=edit;message.textContent=title+' = '+value+' '+label;undo.hidden=!Number.isFinite(edit.value);feedback.hidden=false;
+  });
  },true);
  document.addEventListener('student-context-updated',()=>{if(last&&last.context!==key())clear();});
  document.addEventListener('circuit-lab-mode',clear);

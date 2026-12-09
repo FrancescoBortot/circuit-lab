@@ -132,10 +132,10 @@
   }
   function renderInspector(focus){
     const content=$('inspectorContent'),panelChanged=content.dataset.panel!==panel,helpOpen=Boolean(content.querySelector('[data-rc-help]')?.open),precisionOpen=Boolean(content.querySelector('[data-analysis-precision]')?.open),readingOpen=Boolean(content.querySelector('[data-analysis-reading]')?.open),p=params();$$('[data-panel]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.panel===panel)));
+    if(arguments.length||!selected){content.dataset.selectedField=focus||'';content.dataset.selectedPanel=panel;}
     $('inspectorTitle').textContent=panel==='components'?(selected?'Proprietà · '+selected:'Componenti del circuito'):panel==='signals'?'Segnali in ingresso':'Impostazioni dell’analisi';
     let html='';
     if(panel==='components'){
-      html='<p class="panel-description">I valori sottolineati nello schema sono modificabili. Cliccali oppure usa questi campi.</p>';
       if(S.is(p)){
         const checkbox=(key,label)=>`<label class="field-checkbox">${label}<input data-check="${key}" type="checkbox" ${p[key]?'checked':''}></label>`;
         html+=S.fields(p).map(([key,label,unit])=>field(key,label,unit,key==='RL'&&p.type==='mos-amplifier'?
@@ -202,16 +202,25 @@
       if(project.analysis==='xy')reading='V_in è sull’asse X e V_out, dopo C₂, sull’asse Y. Il grafico collega i campioni in ordine temporale e, per un segnale periodico, mostra l’ultimo periodo disponibile.';
       html+=`<details class="details-settings guided-analysis-reading" data-analysis-reading${readingOpen?' open':''}><summary>Come leggere il grafico</summary><p>${reading}</p></details><p class="guided-analysis-auto">Le modifiche avviano il calcolo del grafico in basso.</p>`;
     }
-    const measureButton=S.is(p)?'':p.type==='rc'?'<button class="rc-launch rc-launch-panel" data-open-rc><span>Misura τ</span><small>Tempo e frequenza</small></button>':'<button class="rc-launch rc-launch-panel" data-open-opamp><span>Misure operazionali</span><small>VTC · banda · CMRR</small></button>';
-    if(measureButton)html=panel==='analysis'?html+measureButton:measureButton+html;
     if(p.type==='rc'&&panel==='components')html+='<details class="details-settings component-help" data-rc-help'+(helpOpen?' open':'')+'><summary>Come R e C cambiano la risposta</summary><p>R limita la corrente; C accumula carica. Nel circuito RC ideale, τ = R·C = <strong>'+format(p.R*p.C,'s',4)+'</strong>. Raddoppiare R oppure C raddoppia il tempo caratteristico.</p><p>Dopo una τ resta il 36,8% della differenza dal valore finale. Generatore, sonde e oscilloscopio possono modificare la risposta: nel pannello Misura τ trovi i riferimenti distinti.</p></details>';
     html+=advancedFields(html);
-    const hardware=$('guidedBenchMode').closest('.bench-mode-strip');
-    hardware.remove();content.innerHTML=html;content.dataset.panel=panel;groupInspector(content,hardware);
+    const hardware=$('guidedBenchMode').closest('.bench-mode-strip'),summary=$('summary'),preset=$('sheetPreset').closest('.sheet-preset');
+    summary.remove();hardware.remove();content.innerHTML=html;content.dataset.panel=panel;groupInspector(content,hardware);
+    const editable=[...content.querySelectorAll('[data-field], [data-select]')].find(input=>
+      panel===content.dataset.selectedPanel&&content.dataset.selectedField&&(input.dataset.field||input.dataset.select)===content.dataset.selectedField);
+    const inputs=content.querySelector('[data-inspector-group="'+panel+'"]');
+    if(editable){
+      const field=editable.closest('.field'),title=field.querySelector('label');
+      $('inspectorTitle').textContent=title.textContent;
+      const card=document.createElement('section'),heading=document.createElement('h3');
+      card.className='inspector-card inspector-selected-field';heading.textContent='Valore da modificare';
+      inputs.before(card,summary);card.append(heading,field);content.after(preset);
+    }else{
+      content.before(preset);inputs.after(summary);
+    }
     trialLabel();$('guidedBenchMode').textContent=M.real(p)?'Reale · strumenti e cavi':p.type==='rc'&&p.instrument!=='ideal'?'Strumenti · modello precedente':'Ideale · impostazioni';$('guidedBenchMode').classList.toggle('is-real',M.real(p));
-    content.after($('summary'));
-    if(panelChanged)content.parentElement.scrollTop=0;
-    if(focus){const input=$('inspectorContent').querySelector(`[data-field="${focus}"], [data-select="${focus}"]`);if(input){for(let parent=input.parentElement;parent&&parent!==content;parent=parent.parentElement)if(parent.matches('details'))parent.open=true;input.focus({preventScroll:true});input.select?.();input.closest('.field').scrollIntoView({block:'nearest'});}}
+    if(panelChanged||focus)content.parentElement.scrollTop=0;
+    if(focus&&editable){editable.focus({preventScroll:true});editable.select?.();}
   }
   function setInspector(open){
     $('appLayout').classList.toggle('inspector-closed',!open);
@@ -219,9 +228,9 @@
     requestAnimationFrame(()=>plot.draw());
   }
   function clearSelection(){
+    if(!applyFields())return;
     diagram.cancelGesture();realDiagram.cancelGesture();selected=null;$('rotateComponent').disabled=true;
-    $$('#inspectorContent .field.selected').forEach(field=>field.classList.remove('selected'));
-    if(panel==='components')$('inspectorTitle').textContent='Componenti del circuito';
+    renderInspector();
     const svg=$(networkDiagram(params())?'realSchematic':'schematic');if(svg.contains(document.activeElement))svg.focus({preventScroll:true});
     drawDiagram();globalThis.StudentSelection?.notify(null);
   }
@@ -245,7 +254,10 @@
   function showErrors(errors){
     valid=!Object.keys(errors).length;$('saveProject').disabled=!valid;$('exportCSV').disabled=!valid||calculating||!calculationReady;$('exportSVG').disabled=!valid||calculating||!calculationReady;$('guidedCancel').disabled=!valid;
     $$('#inspectorContent .field').forEach(el=>{const text=errors[el.dataset.key]||'';el.classList.toggle('invalid',Boolean(text));el.querySelector('.field-error').textContent=text;el.querySelector('input')?.setAttribute('aria-invalid',String(Boolean(text)));});
-    if(!valid){tasks.cancel();calculationRevision++;calculating=false;calculationReady=false;$('guidedCancel').textContent='Ricalcola';stopPlayback();$('resultNotice').textContent=Object.values(errors)[0]+' Il grafico conserva l’ultimo circuito valido.';$('resultNotice').hidden=false;$('calculationStatus').textContent='Correggi i valori';}
+    if(!valid){tasks.cancel();calculationRevision++;calculating=false;calculationReady=false;$('guidedCancel').textContent='Ricalcola';stopPlayback();$('resultNotice').textContent=Object.values(errors)[0]+' Il grafico conserva l’ultimo circuito valido.';$('resultNotice').hidden=false;$('calculationStatus').textContent='Correggi i valori';
+      const estimates=$('summary').querySelector('.inspector-estimates>.field-hint');
+      if(estimates)estimates.textContent=estimates.nextElementSibling?'Ultima simulazione valida · correggi i valori per aggiornare.':'Correggi i valori per calcolare le stime.';
+    }
   }
   function applyFields(rebuild=false,changed=null){
     clearTimeout(debounce);let candidate=copy(params());
@@ -395,7 +407,7 @@
       $('resultNotice').textContent=settling?'I massimi o minimi degli ultimi due periodi differiscono. Aumenta la durata per misurare il ripple a regime.':clipped?(p.opamp==='physical'?'Uno o più limiti fisici sono attivi (alimentazione, slew rate o corrente). I valori si modificano nell’operazionale.':'Saturazione nella retroazione: escursione ±'+format(p.rail-p.headroom,'V')+'.'):zeroCommon?'Rapporti resistivi bilanciati: il modo comune si annulla nel modello. Introduci una differenza tra R₄/R₃ e Rf/R₁ per misurare un CMRR finito.':'';
       $('rotateComponent').disabled=S.is(p)?!realDiagram.doc.components.some(part=>part.id===selected&&!part.benchRole&&['R','C','L'].includes(part.type)):!(M.isRadiation(p)?M.radiation.fields(p).some(([k])=>k===selected):['R','C','R1','Rf','R3','R4','C1','Rg'].includes(selected));
       showErrors({});emitState(true);
-    }catch(error){if(revision!==calculationRevision)return;calculating=false;$('exportCSV').disabled=true;$('exportSVG').disabled=true;studentCalculationError=error.name==='AbortError'?'':error.message;$('calculationStatus').textContent=error.name==='AbortError'?'Calcolo annullato':'Calcolo non disponibile';if(error.name!=='AbortError')toast('Calcolo non disponibile: '+error.message,true);}
+    }catch(error){if(revision!==calculationRevision)return;calculating=false;$('exportCSV').disabled=true;$('exportSVG').disabled=true;studentCalculationError=error.name==='AbortError'?'':error.message;$('calculationStatus').textContent=error.name==='AbortError'?'Calcolo annullato':'Calcolo non disponibile';measurements();if(error.name!=='AbortError')toast('Calcolo non disponibile: '+error.message,true);}
     finally{if(revision===calculationRevision)$('guidedCancel').textContent='Ricalcola';}
   }
   function cursor(d,fraction,cursors){
@@ -562,7 +574,7 @@
   $$('[data-panel]').forEach(b=>b.addEventListener('click',()=>{if(!applyFields())return;panel=b.dataset.panel;renderInspector();}));
   function changeAnalysis(value){if(!M.analyses(params()).some(([key])=>key===value))return;if(!applyFields()){const select=$('guidedAnalysis');if(select)select.value=project.analysis;return;}project.analysis=value;panel='analysis';quantity=value==='bode'?'db':'voltage';renderNavigation();renderInspector();$('inspectorContent').parentElement.scrollTop=0;calculate();persist();}
   $$('[data-analysis]').forEach(b=>b.addEventListener('click',()=>changeAnalysis(b.dataset.analysis)));
-  $('editButton').addEventListener('click',()=>{setInspector(true);panel='components';renderInspector();const input=$('inspectorContent').querySelector('input');if(input){input.focus({preventScroll:true});input.select();}});
+  $('editButton').addEventListener('click',()=>{const open=$('appLayout').classList.contains('inspector-closed');setInspector(open);if(open)$('inspectorTitle').focus({preventScroll:true});});
   function showTrials(){
     setInspector(true);
     const list=$('diodePresetList');
@@ -572,7 +584,7 @@
     target?.focus();
   }
   $('guidedShowSettings').addEventListener('click',showTrials);
-  $('closeInspector').addEventListener('click',()=>{setInspector(false);$('guidedShowSettings').focus();});
+  $('closeInspector').addEventListener('click',()=>{setInspector(false);const target=$('editButton').getBoundingClientRect().width?$('editButton'):$('guidedShowSettings');target.focus();});
   $('inspectorContent').addEventListener('input',e=>{if(e.target.matches('[data-field]')){clearTimeout(debounce);debounce=setTimeout(()=>applyFields(),140);}});
   $('inspectorContent').addEventListener('change',e=>{
     const el=e.target;

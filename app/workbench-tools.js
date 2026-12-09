@@ -6,7 +6,7 @@
   const ready=!free||!M.issues(doc).length,rc=free?parts.some(c=>c.type==='R')&&parts.some(c=>c.type==='C')&&!parts.some(c=>['L','U','D','Q','M'].includes(c.type))&&ready:type==='rc',opamp=free?parts.some(c=>c.type==='U')&&ready:Boolean(type&&type!=='rc'&&!S.is(type)),items=[];
   if(rc&&(allAnalyses||analysis==='time'))items.push({id:'rc',label:'Tempo · costante τ e fit RC'});
   if(rc&&(allAnalyses||analysis==='bode'))items.push({id:'ac',label:'Frequenza · taglio e fase RC'});
-  if(opamp&&(allAnalyses||['time','bode','vtc'].includes(analysis)))items.push({id:'opamp',label:analysis==='bode'?'Operazionali · banda e fase':type==='difference'?'Operazionali · ampiezze, guadagni e CMRR':'Operazionali · ampiezze e VTC',plot:analysis==='bode'?'bandwidth':'vtc'});
+  if(opamp&&(allAnalyses||['time','bode','vtc'].includes(analysis)))items.push({id:'opamp',label:'Analisi operazionali da CSV · VTC, banda e CMRR',plot:analysis==='bode'?'bandwidth':'vtc'});
   if(free&&ready)items.push({id:['op','dc'].includes(analysis)?'dc':'probes',label:['op','dc'].includes(analysis)?'Leggi tensioni e correnti DC':'Sonde · tensioni, correnti e statistiche'});
   items.push({id:'data',label:'Dati sperimentali · tabella e incertezze'});return items;
  }

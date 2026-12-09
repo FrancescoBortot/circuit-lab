@@ -1,5 +1,5 @@
 (() => {
- 'use strict';const chrome=[document.querySelector('.topbar'),document.querySelector('.student-quantity-feedback'),document.querySelector('.student-error-bar')].filter(Boolean);let frame;
+ 'use strict';const chrome=[document.querySelector('.topbar'),document.querySelector('.student-error-bar')].filter(Boolean);let frame;
  function measure(){cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{const height=chrome.reduce((n,el)=>n+el.getBoundingClientRect().height,0);document.documentElement.style.setProperty('--student-chrome-height',Math.ceil(height)+'px');document.documentElement.style.setProperty('--student-header',Math.ceil(chrome[0].getBoundingClientRect().height)+'px');});}const observer=new ResizeObserver(measure);chrome.forEach(el=>observer.observe(el));measure();
  const library=document.getElementById('studioLibrary'),catalog=document.getElementById('guidedCatalog'),input=document.getElementById('guidedCatalogSearch'),list=document.getElementById('circuitList');
  const palette=document.querySelector('.free-library'),empty=catalog.querySelector('.studio-catalog-empty');

@@ -93,8 +93,11 @@
 [data-student-advanced]{border:1px solid #d6e0ef;border-radius:7px;padding:8px;margin-block:10px}[data-student-advanced]>summary{font-weight:600;color:#435a79;cursor:pointer}
 .student-table{overflow:auto}.student-table table{border-collapse:collapse;width:100%;font-size:13px}.student-table td,.student-table th{padding:7px;border-bottom:1px solid #d8e3f2;text-align:left}
 .bb-build-panel [data-bb-build-text]>span{display:block;margin-block:4px}.student-build-action{font-size:14px}.student-build-points{padding:6px 8px;background:#fff5d9;border:1px solid #dcb86f;border-radius:6px;color:#60451c}
-.student-selection{flex-basis:100%;display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:13px}.student-selection[hidden]{display:none}.student-selection button{border:1px solid #c9d7eb;border-radius:6px;padding:6px 9px;background:white;color:#35567e}.student-selection>span{font-weight:600}
-.student-quantity-feedback{padding:8px 16px;background:#eef5ff;border-bottom:1px solid #cddcf2;font-size:13px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}.student-quantity-feedback[hidden]{display:none}.student-quantity-feedback button{border:1px solid #bacde9;border-radius:5px;padding:5px;background:white;color:#2d4f7d}
+.student-selection{display:inline-flex;flex:none}.student-selection[hidden]{display:none}.student-selection button{border:1px solid #c9d7eb;border-radius:6px;padding:5px 8px;background:white;color:#35567e;font-size:12px}
+.student-quantity-feedback{position:fixed;inset:auto 16px max(16px,env(safe-area-inset-bottom)) auto;z-index:75;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:8px;padding:7px 8px 7px 12px;border:1px solid #c6d6ed;border-radius:10px;background:#fff;box-shadow:0 6px 24px #172f5428;color:#233c61;font-size:13px}
+.student-quantity-feedback[hidden]{display:none}
+.student-quantity-feedback span{overflow-wrap:anywhere}
+.student-quantity-feedback button{flex:none;padding:5px 8px;border:0;border-radius:6px;background:#eef3fd;color:#274b82}
 .student-result-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;padding:10px 12px;flex:none;order:2;background:#f6f9ff}.student-result-metrics[hidden]{display:none}.student-result-metrics button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:1px solid #cfdbef;border-radius:7px;padding:8px;background:white;color:#2f4b76}.student-result-metrics span{font-size:12px}.student-result-metrics strong{font-size:17px;margin-top:4px}
 .student-import-steps{display:flex;flex-wrap:wrap;gap:8px;margin-block:14px}.student-import-steps button{padding:9px;border:1px solid #c6d5ec;border-radius:7px;background:#f6f9ff;color:#35527e}.student-import-steps button[aria-current=step]{background:#3456dc;color:white}.comparison-dialog [hidden]{display:none!important}.student-import-step{min-height:150px}.student-import-step>textarea{width:100%}.student-import-step>p{font-size:13px}
 .student-provenance{order:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:9px 12px;border-bottom:1px solid #d8e1ed;background:#f7faff;font-size:12px}.student-provenance>span{flex-basis:100%;color:#526783}.student-provenance[data-result-state=invalid]{background:#fff0ec;border-color:#e9b09f}.student-provenance[data-result-state=running],.student-provenance[data-result-state=pending]{background:#fff8e9}.student-provenance button{padding:6px 9px;border:1px solid #c5d4eb;background:white;border-radius:6px;color:#3c5577}
@@ -181,7 +184,7 @@ body[data-student-contrast=high]{--muted:#263c59;--line:#6c7f99;--soft:#fff;back
 .guided-workspace-name span{display:block;margin-top:2px}
 .student-workbench .guided-workspace-heading .workspace-views{margin:0 0 0 auto}
 .guided-settings-shortcut{display:none}
-#appLayout.inspector-closed .guided-settings-shortcut{display:inline-flex}
+#appLayout.inspector-closed .workbench[data-workbench-view="plot"] .guided-settings-shortcut{display:inline-flex}
 .breadboard-guided-active #appLayout.inspector-closed .guided-settings-shortcut{display:none}
 .student-workbench .guided-toolbar{min-height:44px;padding:5px 10px}
 .guided-toolbar .schematic-tools{flex:1;min-width:0;flex-wrap:wrap;justify-content:flex-end;margin:0}
@@ -372,7 +375,7 @@ body[data-student-contrast=high] :is(.plot-area,.free-plot-area,.comparison-plot
 html{overscroll-behavior-y:none}
 @media(min-width:761px){
  body.student-workbench{height:100dvh;display:flex;flex-direction:column;overflow:clip}
- .student-workbench > :is(.topbar,.student-quantity-feedback,.student-error-bar){flex:none}
+ .student-workbench > :is(.topbar,.student-error-bar){flex:none}
  .student-workbench > :is(.app-layout,.free-workspace){flex:1 1 0;height:auto;min-height:0;grid-template-rows:minmax(0,1fr)}
  .student-workbench :is(.workbench,.free-center,.library,.free-library,.inspector-scroll,.free-inspector){overscroll-behavior-y:contain}
 }
@@ -807,3 +810,20 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
  .workspace-plot-toolbar :is(.action-disclosure,.workspace-plot-settings)>summary{min-height:36px}
  .ab-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+/* A settings popover can escape the scrolling graph pane without resizing it. */
+.workspace-plot-options[popover]{position:fixed;inset:auto;margin:0;overscroll-behavior:contain}
+.workspace-plot-options .plot-division-controls>[data-division-fields]{flex-wrap:wrap}
+.student-workbench .student-provenance[data-result-state="current"]{position:absolute;width:1px;height:1px;margin:-1px;padding:0;clip-path:inset(50%);overflow:hidden;border:0}
+.student-workbench #inspectorContent>.inspector-summary{margin:0;padding:0;border:0}
+.inspector-selected-field>.field{margin-bottom:0}
+
+.student-workbench .free-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;padding-block:6px}
+.student-workbench .free-heading>.workspace-views{flex:none;margin:0}
+.student-workbench .free-document-title{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0}
+.free-document-title .free-back{white-space:nowrap;margin:0;padding:5px 7px}
+.student-workbench .free-document-title .project-name-group{display:block;min-width:0}
+.free-document-title .project-name-group>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.student-workbench .free-document-title .project-name{display:block;width:clamp(115px,20vw,260px);font-size:clamp(15px,2vw,20px);font-weight:700;background:transparent;border-color:transparent;text-overflow:ellipsis}
+.free-document-title .project-name:is(:hover,:focus){border-color:#b7c8e6;background:#fff}
+@media(max-width:760px){.student-workbench .free-document-title .project-name{width:min(220px,calc(100vw - 135px))}}

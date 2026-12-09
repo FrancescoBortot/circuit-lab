@@ -110,9 +110,29 @@
     return `<details class="details-settings" data-baseline-settings${open?' open':''}><summary>Avanzate · Ingresso e baseline</summary>${inputs}${select('baselineMode','Baseline di riferimento',[['auto','Automatica'],['manual','Valore manuale'],['interval','Media su un intervallo']],'Riferimento per le misure di uscita nel transitorio e in carica. Non modifica la tensione del generatore né i campioni simulati.')}${mode==='manual'?field('baselineValue','Baseline manuale di OUT','V'):mode==='interval'?field('baselineStart','Inizio intervallo baseline','time')+field('baselineEnd','Fine intervallo baseline','time','Media pesata sul tempo. L’intervallo deve essere contenuto nel transitorio. Nella scansione in carica è usato in ogni impulso simulato.'):'<p class="field-hint">Impulsi: ultimo campione prima del fronte. Segnali periodici e continui: punto di lavoro DC, quando disponibile.</p>'}</details>`;
   }
   const opampFields=p=>`<section class="form-section">${select('opamp','Operazionale',[['limited','Banda e saturazione'],['physical','Fisico semplificato'],['ideal','Ideale']])}<details class="details-settings" ${['U1','U2'].includes(selected)?'open':''}><summary>Alimentazione, guadagno e banda</summary>${p.opamp==='physical'?field('positive','Alimentazione V+','V')+field('negative','Alimentazione V−','V')+field('slew','Slew rate interno','slew')+field('rout','Resistenza di uscita','res')+field('ilimit','Corrente massima erogata/assorbita','current'):field('rail','Alimentazione simmetrica ±','V')}${field('headroom','Margine rispetto alle alimentazioni','V')}${field('a0','Guadagno ad anello aperto A₀','V/V')}${field('gbw','Prodotto guadagno-banda','freq','Modello generico a polo dominante. I limiti aggiuntivi si attivano con Fisico semplificato; i valori sono esempi regolabili.')}</details></section>`;
+  function groupInspector(content,hardware){
+    const group=(title,kind)=>{
+      const section=document.createElement('section'),heading=document.createElement('h3');
+      section.className='inspector-card';section.dataset.inspectorGroup=kind;heading.textContent=title;section.append(heading);return section;
+    };
+    const inputs=group(panel==='components'?'Valori dei componenti':panel==='signals'?'Parametri dei segnali':'Parametri dell’analisi',panel);
+    const general=group('Modello e montaggio','general');
+    const help=[];
+    for(const node of [...content.children]){
+      if(node===hardware)continue;
+      if(node.matches('.rc-launch,.component-help,.guided-analysis-reading,.guided-analysis-auto'))help.push(node);
+      else if(panel==='components'&&(node.matches('.form-section,.field-checkbox,[data-baseline-settings]')||/^(mosVto|mosKp|mosLambda|pVto|pKp|pLambda|diodeIs|diodeN|wave2\.level)$/.test(node.dataset.key)))general.append(node);
+      else inputs.append(node);
+    }
+    content.append(inputs);
+    if(panel==='components'){
+      general.append(hardware);content.append(general);
+    }else content.append(hardware);
+    content.append(...help);
+  }
   function renderInspector(focus){
     const content=$('inspectorContent'),panelChanged=content.dataset.panel!==panel,helpOpen=Boolean(content.querySelector('[data-rc-help]')?.open),precisionOpen=Boolean(content.querySelector('[data-analysis-precision]')?.open),readingOpen=Boolean(content.querySelector('[data-analysis-reading]')?.open),p=params();$$('[data-panel]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.panel===panel)));
-    $('inspectorTitle').textContent=panel==='components'?(selected&&['R','C','R1','Rf','C1','R3','R4'].includes(selected)?'Modifica '+selected:'Componenti'):panel==='signals'?'Segnali in ingresso':'Analisi del circuito';
+    $('inspectorTitle').textContent=panel==='components'?(selected?'Proprietà · '+selected:'Componenti del circuito'):panel==='signals'?'Segnali in ingresso':'Impostazioni dell’analisi';
     let html='';
     if(panel==='components'){
       html='<p class="panel-description">I valori sottolineati nello schema sono modificabili. Cliccali oppure usa questi campi.</p>';
@@ -186,10 +206,12 @@
     if(measureButton)html=panel==='analysis'?html+measureButton:measureButton+html;
     if(p.type==='rc'&&panel==='components')html+='<details class="details-settings component-help" data-rc-help'+(helpOpen?' open':'')+'><summary>Come R e C cambiano la risposta</summary><p>R limita la corrente; C accumula carica. Nel circuito RC ideale, τ = R·C = <strong>'+format(p.R*p.C,'s',4)+'</strong>. Raddoppiare R oppure C raddoppia il tempo caratteristico.</p><p>Dopo una τ resta il 36,8% della differenza dal valore finale. Generatore, sonde e oscilloscopio possono modificare la risposta: nel pannello Misura τ trovi i riferimenti distinti.</p></details>';
     html+=advancedFields(html);
-    content.innerHTML=html;content.dataset.panel=panel;trialLabel();$('guidedBenchMode').textContent=M.real(p)?'Reale · strumenti e cavi':p.type==='rc'&&p.instrument!=='ideal'?'Strumenti · modello precedente':'Ideale · impostazioni';$('guidedBenchMode').classList.toggle('is-real',M.real(p));
+    const hardware=$('guidedBenchMode').closest('.bench-mode-strip');
+    hardware.remove();content.innerHTML=html;content.dataset.panel=panel;groupInspector(content,hardware);
+    trialLabel();$('guidedBenchMode').textContent=M.real(p)?'Reale · strumenti e cavi':p.type==='rc'&&p.instrument!=='ideal'?'Strumenti · modello precedente':'Ideale · impostazioni';$('guidedBenchMode').classList.toggle('is-real',M.real(p));
     content.after($('summary'));
     if(panelChanged)content.parentElement.scrollTop=0;
-    if(focus){const input=$('inspectorContent').querySelector(`[data-field="${focus}"], [data-select="${focus}"]`);if(input){input.focus({preventScroll:true});input.select?.();input.closest('.field').scrollIntoView({block:'nearest'});}}
+    if(focus){const input=$('inspectorContent').querySelector(`[data-field="${focus}"], [data-select="${focus}"]`);if(input){for(let parent=input.parentElement;parent&&parent!==content;parent=parent.parentElement)if(parent.matches('details'))parent.open=true;input.focus({preventScroll:true});input.select?.();input.closest('.field').scrollIntoView({block:'nearest'});}}
   }
   function setInspector(open){
     $('appLayout').classList.toggle('inspector-closed',!open);
@@ -199,7 +221,7 @@
   function clearSelection(){
     diagram.cancelGesture();realDiagram.cancelGesture();selected=null;$('rotateComponent').disabled=true;
     $$('#inspectorContent .field.selected').forEach(field=>field.classList.remove('selected'));
-    if(panel==='components')$('inspectorTitle').textContent='Componenti';
+    if(panel==='components')$('inspectorTitle').textContent='Componenti del circuito';
     const svg=$(networkDiagram(params())?'realSchematic':'schematic');if(svg.contains(document.activeElement))svg.focus({preventScroll:true});
     drawDiagram();globalThis.StudentSelection?.notify(null);
   }
@@ -249,8 +271,10 @@
   }
   function syncAutomaticFields(){for(const path of ['duration','switchTime']){const input=$('inspectorContent').querySelector(`[data-field="${path}"]`);if(input&&input.disabled){const factor=Number(input.parentElement.querySelector('[data-unit]').value);input.value=Number((get(params(),path)/factor).toPrecision(12));}}}
   const primaryMetric=r=>r.primary||/CMRR|taglio|Taglio|Banda|Costante di tempo|Guadagno/.test(r.label);
-  function measurements(){const p=params();let rows=[...M.summary(p),...derivedMetrics,...(M.isRadiation(p)&&project.analysis==='time'?M.radiation.timeMetrics(p,data,format,lastSimulationResult?.baselineDC):[])];if(project.analysis==='charge'&&data.length)rows.push({label:'Pendenza fit simulato',value:format(data[0].slope*1e-12,'V/pC'),primary:true},{label:'Intercetta fit simulato',value:format(data[0].intercept,'V')});if(project.analysis==='time'&&data.length){const pp=key=>{let min=Infinity,max=-Infinity;for(const d of data){min=Math.min(min,d[key]);max=Math.max(max,d[key]);}return max-min;};rows.push({label:'V₁ picco-picco',value:format(pp('vin'),'V')});if(secondInput(p))rows.push({label:'V₂ picco-picco',value:format(pp('vin2'),'V')});rows.push({label:'OUT picco-picco',value:format(pp('out'),'V')});}
-    rows.sort((a,b)=>Number(Boolean(primaryMetric(b)))-Number(Boolean(primaryMetric(a))));$('summary').innerHTML=rows.map(r=>`<div class="summary-item ${primaryMetric(r)?'metric':''}" ${r.note?'title="'+esc(r.note)+'"':''}><span>${esc(r.label)}</span><strong>${esc(r.value)}</strong></div>`).join('')+(M.real(p)&&project.analysis==='bode'?'<p class="field-hint metric-note">I tagli a −3 dB sono riferiti al massimo della curva nell’intervallo visualizzato.</p>':'');
+  function measurements(){const p=params(),rows=[...derivedMetrics,...(M.isRadiation(p)&&project.analysis==='time'?M.radiation.timeMetrics(p,data,format,lastSimulationResult?.baselineDC):[])];if(project.analysis==='charge'&&data.length)rows.push({label:'Pendenza fit simulato',value:format(data[0].slope*1e-12,'V/pC'),primary:true},{label:'Intercetta fit simulato',value:format(data[0].intercept,'V')});if(project.analysis==='time'&&data.length){const pp=key=>{let min=Infinity,max=-Infinity;for(const d of data){min=Math.min(min,d[key]);max=Math.max(max,d[key]);}return max-min;};rows.push({label:'V₁ picco-picco',value:format(pp('vin'),'V')});if(secondInput(p))rows.push({label:'V₂ picco-picco',value:format(pp('vin2'),'V')});rows.push({label:'OUT picco-picco',value:format(pp('out'),'V')});}
+    const summary=$('summary'),referencesOpen=summary.querySelector('details')?.open;
+    const metrics=values=>values.sort((a,b)=>Number(Boolean(primaryMetric(b)))-Number(Boolean(primaryMetric(a)))).map(r=>`<div class="summary-item ${primaryMetric(r)?'metric':''}" ${r.note?'title="'+esc(r.note)+'"':''}><span>${esc(r.label)}</span><strong>${esc(r.value)}</strong></div>`).join('');
+    summary.innerHTML=`<section class="inspector-card inspector-estimates"><h3>Parametri stimati</h3>${rows.length?'<p class="field-hint">Dalla simulazione attuale</p>'+metrics(rows):'<p class="field-hint">'+(calculating?'Calcolo in corso.':'Nessuna stima disponibile per l’analisi attuale.')+'</p>'}${rows.length&&M.real(p)&&project.analysis==='bode'?'<p class="field-hint metric-note">I tagli a −3 dB sono riferiti al massimo della curva nell’intervallo visualizzato.</p>':''}</section><details class="inspector-card inspector-references"${referencesOpen?' open':''}><summary>Riferimenti del modello</summary>${metrics(M.summary(p))}</details>`;
     const table=$('guidedTruthTable'),truth=lastSimulationResult?.values?.truth;
     table.hidden=!truth;table.innerHTML=truthTable(p,truth);
   }

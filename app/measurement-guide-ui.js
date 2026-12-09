@@ -15,10 +15,7 @@
    <label>Misura <select data-measure-choice></select></label>
    <button type="button" data-next>Passo successivo</button>
   </div>
-  <p data-measure-mode></p>
-  <ol data-measure-points></ol>
-  <p data-measure-detail></p>
-  <p data-measure-board></p>
+  <div class="measurement-guide-current"><p data-measure-mode></p><p data-measure-detail></p><ol data-measure-points></ol><p data-measure-board hidden></p></div>
   <button type="button" data-meter-compare hidden>Confronta l’effetto del voltmetro</button>
   <form class="measurement-guide-entry" hidden>
    <label>Lettura al banco <input id="meterReading" type="text" inputmode="decimal" aria-describedby="meterStatus"></label>
@@ -145,7 +142,8 @@
   field('[data-meter-compare]').hidden=!['gate-before','gate-after'].includes(step.id);
   field('[data-measure-mode]').textContent=step.mode;
   field('[data-measure-detail]').textContent=step.detail||'Collega i puntali ai punti evidenziati.';
-  field('[data-measure-board]').textContent=draw(step,onBoard);
+  const placement=field('[data-measure-board]'),note=draw(step,onBoard);
+  placement.textContent=note;placement.hidden=!note;
   field('[data-measure-points]').replaceChildren(...step.points.map((p,i)=>{
    const li=document.createElement('li'),where=location?.points[i];
    const label=document.createElement('strong');label.textContent=p.role;

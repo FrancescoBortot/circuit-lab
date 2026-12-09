@@ -16,6 +16,12 @@ Gli esempi si trovano in “Parti da un esempio”. Diodi/BJT/MOS hanno modelli 
 
 Apri **Esperienze** per scegliere il circuito. Sopra lo schema usa **Circuito e grafico**, **Solo circuito** oppure **Solo grafico**. Cambia analisi o premi **Ricalcola** sopra il grafico. La scheda dell’esperienza indica obiettivo, parametro da variare e grandezze da tenere fisse. Scegli una voce in **Prove della scheda** per applicarla al circuito.
 
+La lente nella barra superiore apre **Ricerca rapida**. Puoi usare anche **Ctrl/⌘ K**, digitare il nome di un’esperienza o di un comando e premere **Invio**. Sul grafico trovi cursori, zoom e **Scarica**. **Impostazioni grafico** apre scale, tracce, intervallo e risoluzione.
+
+Nel pannello destro i valori dei componenti, i segnali e le impostazioni dell’analisi sono modificabili. **Parametri stimati** mostra i risultati della simulazione e **Riferimenti del modello** raccoglie i valori nominali. Per importare dati sperimentali usa **Confronta misure raccolte in laboratorio** accanto al nome del circuito.
+
+Da **Misure → Confronto A/B tra simulazioni** puoi conservare una curva A e confrontarla con la simulazione corrente B. La vista **Affiancate** usa assi, zoom e cursori sincronizzati. Il confronto richiede stessa analisi, unità e scale compatibili.
+
 - **Componenti e banco:** seleziona un componente e usa **Trova nello schema** o **Trova nella breadboard**. La costruzione guidata mostra azione, punti precisi, motivo fisico e controllo. Le inquadrature e gli zoom restano indipendenti. Le impostazioni avanzate si possono aprire insieme senza perdere i controlli esistenti.
 - **Valori:** puoi scrivere `22k`, `2,2 nF` o `1e-3 s` nel campo della grandezza corrispondente. Controlla l’interpretazione mostrata; **Annulla questa modifica** ripristina il valore del componente originale anche dopo averne selezionato un altro; aprire un altro progetto rende conclusa quella modifica. V e Vpp indicano grandezze diverse. Le frecce della tastiera aumentano o diminuiscono il valore visualizzato; Maiusc modifica di dieci unità.
 - **Risultati:** le letture principali portano al campione esatto sul grafico. L’etichetta distingue calcolo in corso, risultato attuale, valori da correggere e risultato da aggiornare. L’ultimo risultato storico conserva i propri parametri e si apre separatamente.

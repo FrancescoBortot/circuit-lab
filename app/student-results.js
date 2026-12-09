@@ -23,6 +23,19 @@
   const {details,box,timeline}=panels.get(free),key=JSON.stringify(rows);
   details.hidden=!rows.length&&(!timeline||timeline.hidden);
   box.hidden=!rows.length;
+  if(free){
+   const estimates=document.getElementById('freeEstimatedValues');
+   const status=e.busy?'Calcolo in corso.':e.result&&!e.fieldError&&e.doc.settings.analysis==='op'?'Le letture DC sono nella tabella dei risultati.':'Nessuna stima disponibile per l’analisi attuale.';
+   const estimateKey=rows.length?key:status;
+   if(estimates&&estimates.dataset.readingsKey!==estimateKey){
+    estimates.dataset.readingsKey=estimateKey;
+    const caption=document.createElement('p');caption.className='field-hint';caption.textContent=rows.length?'Dalla simulazione attuale':status;
+    estimates.replaceChildren(caption,...rows.slice(0,4).map(row=>{
+     const item=document.createElement('div'),label=document.createElement('span'),value=document.createElement('strong');
+     item.className='summary-item';label.textContent=row.label;value.textContent=F(row.value,row.unit,5);item.append(label,value);return item;
+    }));
+   }
+  }
   if(box.dataset.readingsKey===key)return;
   box.dataset.readingsKey=key;box.replaceChildren();
   for(const row of rows){

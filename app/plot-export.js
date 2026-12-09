@@ -676,6 +676,21 @@
   }
   svgButton.addEventListener('click',()=>exportPlot('svg'));
   pngButton.addEventListener('click',()=>exportPlot('png'));
+  const editor=window.circuitEditor,plot=free?editor.plot:window.GuidedLab.outputPlot();
+  const byId=id=>document.getElementById(id);
+  const zoom=free?[[1/1.6,'Riduci grafico','−'],[1.6,'Ingrandisci grafico','+']].map(([factor,label,icon])=>{
+   const button=document.createElement('button');button.type='button';button.className='icon-button';
+   button.setAttribute('aria-label',label);button.title=label;button.textContent=icon;
+   button.onclick=()=>{if(plot.data.length)plot.zoom(factor);};return button;
+  }).concat(byId('freePlotFit')):[byId('plotOut'),byId('plotIn'),byId('plotFit')];
+  plot.arrangeWorkspaceControls({zoom,download:graphMenu,openAnalysis:()=>{
+   if(free){if(!editor.readFields())return;editor.panel='analysis';editor.showProperties(true);editor.renderInspector();}
+   else if(!window.GuidedLab.focusPanel('analysis'))return;
+   const detail=document.querySelector(free?'#freeInspectorContent [data-sim-details="precision"]':'#inspectorContent [data-analysis-precision]');
+   if(detail)detail.open=true;
+   const target=detail?.querySelector('summary')??byId(free?'freeInspectorTitle':'inspectorTitle');
+   target.tabIndex=0;target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
+  }});
  }
  for(const [id,workbench,residuals,csvIds] of [
   ['rcExportSVG','rcWorkbench',true,['rcExportSummary','rcExportPoints']],

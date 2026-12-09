@@ -277,6 +277,22 @@
       this.cursorB=same?window.LabMeasurements.nearest(this.data,bx):this.data[Math.floor((this.data.length-1)*.65)];
       this.cursor=this.activeCursor==='b'&&this.dual?this.cursorB:this.cursorA;this.syncControls();this.syncScope();this.draw();
     }
+    arrangeWorkspaceControls({zoom,download,openAnalysis}){
+      const settings=document.createElement('details');
+      settings.className='workspace-plot-settings';
+      settings.innerHTML='<summary>Impostazioni grafico</summary><div class="workspace-plot-options"><button type="button" data-open-plot-analysis>Intervallo e risoluzione del calcolo</button></div>';
+      const summary=settings.querySelector('summary');
+      settings.lastElementChild.prepend(this.scopeControls);
+      settings.querySelector('button[data-open-plot-analysis]').addEventListener('click',()=>{
+        settings.open=false;summary.focus({preventScroll:true});openAnalysis();
+      });
+      settings.addEventListener('keydown',event=>{
+        if(event.key!=='Escape'||!settings.open||event.defaultPrevented)return;
+        event.preventDefault();event.stopPropagation();settings.open=false;summary.focus({preventScroll:true});
+      });
+      this.controls.classList.add('workspace-plot-toolbar');
+      this.controls.append(...zoom,settings,download);
+    }
     updateSeries(series){this.config.series=series;this.series=series.filter(s=>s.visible!==false);this.syncScope();this.draw();}
     exportState(){
       if(!this.data.length||!this.view)return null;
@@ -365,7 +381,7 @@
       for(const [index,{axis,traces}] of groups.entries()){
         let min=Infinity,max=-Infinity;
         const manual=this.verticalSteps[axis];
-        const extentTraces=scope&&this.config.sharedAutoY&&manual===undefined?series:traces;
+        const extentTraces=this.config.sharedComparisonSeries??(scope&&this.config.sharedAutoY&&manual===undefined?series:traces);
         for(const sample of extentSamples)for(const series of extentTraces){
           const value=sample[series.key];
           if(!validY(value))continue;

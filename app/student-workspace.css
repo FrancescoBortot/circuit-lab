@@ -742,3 +742,68 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
  .comparison-graph-preview-area{grid-column:2;grid-row:2}
  .comparison-graph-settings{grid-column:1;grid-row:2}
 }
+
+/* The workspace keeps common plotting actions together; scale controls open on demand. */
+.workspace-plot-toolbar{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:5px 10px;overflow:visible}
+.workspace-plot-toolbar>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.workspace-plot-toolbar>button.icon-button{min-width:32px;padding:3px 6px}
+.workspace-plot-toolbar .plot-download-menu{margin-inline-start:auto}
+.workspace-plot-data-only>:not(.plot-download-menu),.workspace-plot-data-only .action-disclosure-items>:not(#freeCSV){display:none}
+.workspace-plot-settings{color:#294469;flex:none}
+.workspace-plot-settings>summary{cursor:pointer;padding:5px 8px;min-height:34px;border:1px solid #c9d6ec;border-radius:7px;background:#fff;white-space:nowrap;font-size:12px;font-weight:650}
+.workspace-plot-settings[open]>summary{background:#edf3ff;border-color:#a8bae7}
+.workspace-plot-options{position:absolute;inset:calc(100% + 4px) 8px auto auto;z-index:24;width:min(610px,calc(100% - 16px));max-height:min(65dvh,410px);overflow:auto;background:white;border:1px solid #cbd9ed;border-radius:10px;box-shadow:0 10px 24px #253b5a28;padding:8px;}
+.workspace-plot-options .plot-scope-controls{margin-bottom:6px;border-radius:6px;border:1px solid #dde5f0}
+.workspace-plot-settings:not([open]) .workspace-plot-options{display:none}
+.student-workbench .analysis-pane .plot-area{order:4}
+.student-workbench .free-result-content>.workspace-plot-toolbar{flex:none}
+
+/* Editable inputs, simulated quantities and nominal references share one scroll area. */
+#inspectorContent,#freeInspectorContent{display:grid;min-width:0;gap:10px}
+.inspector-card{min-width:0;padding:10px 11px;border:1px solid #dce5f2;border-radius:8px;background:#fff}
+.inspector-card h3{margin:0 0 7px;font-size:13px;font-weight:700;color:#2a456c}
+.inspector-card>.panel-description:first-of-type{margin:0 0 10px}
+.inspector-card>.field:last-child,.inspector-card .bench-mode-strip:last-child{padding-bottom:0;margin-bottom:0}
+.inspector-card>.field.selected{border-radius:6px;background:#ebf1ff;box-shadow:0 0 0 5px #ebf1ff}
+.inspector-estimates{background:#f4f8ff}
+.inspector-estimates>p{margin:0 0 6px;font-size:12px}
+.inspector-estimates[hidden]{display:none}
+.inspector-references summary{cursor:pointer;color:#36547b;font-weight:650;font-size:12px}
+.inspector-references[open]>summary{margin-bottom:7px}
+.student-workbench .inspector-scroll>.inspector-summary{margin:0;padding:0;border:0}
+.student-workbench .summary-item strong{overflow-wrap:anywhere;text-align:right}
+.measurement-guide-current{padding:7px 10px;margin-block:8px;border-left:3px solid #3157a0;background:#f5f8fe}
+.measurement-guide-current [data-measure-mode]{font-weight:650;margin-top:0}
+.measurement-guide-current [data-measure-detail]{color:#2c466c}
+
+.student-workbench .topbar .studio-search{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:4px 8px;background:none;border:1px solid transparent;border-radius:7px;color:#42587b;min-width:36px;font-weight:600;white-space:nowrap}
+.student-workbench .topbar .studio-search:hover{background:#edf3ff;border-color:#d6e0ef}
+.studio-search svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round}
+.workspace-search-dialog{width:min(510px,calc(100vw - 24px));max-height:min(580px,85dvh);padding:16px;border:1px solid #bacbe1;border-radius:13px;color:#273d60;background:white}
+.workspace-search-dialog::backdrop{background:#16274152}
+.workspace-search-dialog>.dialog-heading{position:static;padding:0 0 9px;margin:0 0 10px}
+.workspace-search-dialog h2{margin:0;font-size:17px}
+.workspace-search-dialog input{width:100%;padding:6px 9px;border:1px solid #aebfe0;border-radius:7px;background:#f9fbff}
+.workspace-search-results section{display:grid;gap:1px;margin-block:9px}
+.workspace-search-results h3{margin:2px 6px;font-size:11px;color:#536987}
+.workspace-search-results button{padding:5px 8px;border:1px solid transparent;border-radius:6px;background:white;color:#27476f;text-align:left;overflow-wrap:anywhere}
+.workspace-search-results button:is(:hover,:focus-visible){background:#edf3ff}
+.student-workbench .compare-launch{white-space:normal;max-width:100%;padding:7px 13px;line-height:1.25;font-weight:700;text-align:center}
+.simulation-compare [hidden]{display:none}
+.ab-source>label,.ab-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.ab-toolbar{justify-content:space-between;margin-block:12px 6px;padding-top:10px;border-top:1px solid #e1e8f2}
+.ab-toolbar button{min-width:34px;padding:3px 8px;border:1px solid #c6d6ee;border-radius:6px;background:white}
+.ab-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ab-grid h3{font-size:13px;margin:4px 0;overflow-wrap:anywhere}
+.simulation-compare .flow-plot-wrap{height:clamp(195px,36vh,340px);min-width:0;border:1px solid #dce5f2;border-radius:7px}
+.simulation-compare .plot-scope-controls[hidden]{display:none}
+.ab-legend{display:flex;gap:4px 12px;flex-wrap:wrap;margin-bottom:6px;font-size:12px}
+#flowCurveReadout{min-height:2em;font-variant-numeric:tabular-nums}
+@media(max-width:760px){
+ .student-workbench .topbar .project-name-group{flex:1 1 0}
+ .student-workbench .topbar .project-name{width:100%}
+ .studio-search span{display:none}
+ .workspace-plot-toolbar{gap:4px}
+ .workspace-plot-toolbar :is(.action-disclosure,.workspace-plot-settings)>summary{min-height:36px}
+ .ab-grid{grid-template-columns:minmax(0,1fr)}
+}

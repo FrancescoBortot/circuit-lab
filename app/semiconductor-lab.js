@@ -29,6 +29,8 @@
   const FILTER_LOAD='Rᴸ da 2,2 a 6,8 kΩ (esempio 4,7 kΩ), in parallelo.';
   const MOS_GATE_R='R₁ di protezione da 0,5 a 1 MΩ (esempio 680 kΩ).';
   const MOS_BIAS='Riprendi il punto di lavoro misurato nella quinta giornata. Usa Rᴅ = 10 kΩ e C₁ = C₂ = 100 nF.';
+  const amplifierSweep={sweepMax:3,sweepPoints:31};
+  const amplifierSweepLimit=10;
   const logicMeasurements='Prima CH1 su IN1 e CH2 su IN2, con trigger su IN1. Poi sposta CH2 su OUT e annota VOUT per 00, 01, 10 e 11.';
   const PRESET_HINTS={
     'half-wave':{sine:RECTIFIER_R1+' Imposta 10 Vpp a 50 Hz. Misura i picchi di IN e OUT e il valore medio.'},
@@ -73,7 +75,7 @@
     'half-wave':[['sine','Sinusoide · 10 Vpp · 50 Hz']],
     'half-wave-rc':[['probe','Sonda ×10 · 50 Hz'],['load','Carico esterno · 50 Hz'],['fast','Carico esterno · 1 kHz']],
     'mos-iv':[['qpoint','Punto di lavoro · 7 V, 0,7 mA'],['output','Curva Iᴅ–Vᴅₛ · Vɢₛ fisso'],['transfer','Curva Iᴅ–Vɢₛ · Vᴅₛ fisso'],['meter','Voltmetro da 10 MΩ sul gate']],
-    'mos-amplifier':[['small','Piccolo segnale · 100 mVpp · 3 kHz'],['large','Segnale ampio · 1 Vpp · 3 kHz'],['vtc','Curva in ampiezza · 0–1 Vpp'],['bode','Bode attorno al punto di lavoro']],
+    'mos-amplifier':[['small','Piccolo segnale · 100 mVpp · 3 kHz'],['large','Segnale ampio · 1 Vpp · 3 kHz'],['vtc',`Curva in ampiezza · 0–${amplifierSweep.sweepMax} Vpp`],['bode','Bode attorno al punto di lavoro']],
     'nmos-inverter':[['logic','Quadra · 0–5 V · 50 Hz']],
     'nmos-nor':[['logic','Due ingressi · 50 Hz e 100 Hz']],
     'nmos-nand':[['logic','Due ingressi · 50 Hz e 100 Hz']],
@@ -106,7 +108,7 @@
     if(Extra.is(type))return normalizeTime(Extra.defaults(p));
     if(type==='mos-iv')p.wave1=wave('dc',0,50,0,nominalGate(p,.0007));
     if(type==='half-wave-rc')p.bench=probeSetup();
-    if(type==='mos-amplifier')Object.assign(p,{wave1:wave('sine',.1,3000),RD:1e4,VDD:14,gateBias:nominalGate(p,.0007),C1:100e-9,C2:100e-9,RL:10e6,sweepMax:1,sweepPoints:11,fmin:1,fmax:1e6});
+    if(type==='mos-amplifier')Object.assign(p,{wave1:wave('sine',.1,3000),RD:1e4,VDD:14,gateBias:nominalGate(p,.0007),C1:100e-9,C2:100e-9,RL:10e6,...amplifierSweep,fmin:1,fmax:1e6});
     if(logic(p))Object.assign(p,{wave1:wave('square',5,50,2.5),wave2:wave('square',5,100,2.5),RD:1e4,VDD:5,pKp:8e-4,pVto:1.4,pLambda:.02});
     return normalizeTime(p);
   }
@@ -173,7 +175,7 @@
       if(typeof p.gateMeter!=='boolean')errors.gateMeter='Configurazione del voltmetro non valida.';
       if(p.wave1?.kind!=='dc'||p.wave1.level<0||p.wave1.level>4.5)errors['wave1.level']='Scegli una polarizzazione tra 0 e 4,5 V.';
     }
-    if(p.type==='mos-amplifier'&&p.sweepMax>1)errors.sweepMax='La prova in ampiezza arriva al massimo a 1 Vpp.';
+    if(p.type==='mos-amplifier'&&p.sweepMax>amplifierSweepLimit)errors.sweepMax=`Ampiezza massima ammessa: ${amplifierSweepLimit} Vpp.`;
     if(!Number.isInteger(p.dcPoints)||p.dcPoints<8||p.dcPoints>201)errors.dcPoints='Scegli da 8 a 201 punti.';
     return errors;
   }
@@ -414,7 +416,7 @@
     if(p.type==='mos-amplifier'){
       p.wave1=wave('sine',key==='large'?1:.1,3000);
       p.autoTime=true;
-      if(key==='vtc')p.sweepMax=1;
+      if(key==='vtc')Object.assign(p,amplifierSweep);
       return {parameters:normalizeTime(p),analysis:['bode','vtc'].includes(key)?key:'time'};
     }
     if(logic(p)){
@@ -641,5 +643,5 @@
     ).join('\r\n');
   }
 
-  return {extra:Extra,CATALOG,TYPES,PRESETS,DIODE_RANGES,is,logic,twoInputs,defaults,inherit,normalizeTime,fields,validate,network,applyPreset,presetHint,componentHint,analysisOptions,simulate,analyze,logicValues,amplifierValues,vtcValues,metrics,summary,isCharacteristic,characteristic,csv,truthCsv};
+  return {extra:Extra,CATALOG,TYPES,PRESETS,DIODE_RANGES,amplifierSweepLimit,is,logic,twoInputs,defaults,inherit,normalizeTime,fields,validate,network,applyPreset,presetHint,componentHint,analysisOptions,simulate,analyze,logicValues,amplifierValues,vtcValues,metrics,summary,isCharacteristic,characteristic,csv,truthCsv};
 });

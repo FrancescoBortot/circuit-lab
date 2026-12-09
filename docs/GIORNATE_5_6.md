@@ -33,7 +33,7 @@ Apri **Confronta due resistenze** per sovrapporre due simulazioni con lo stesso 
 
 ## Indicazioni nelle prove
 
-I preset del raddrizzatore distinguono la misura a 50 Hz prima di aggiungere il carico, la misura con Rᴸ aggiunta e la ripetizione a 1 kHz con lo stesso carico. Le prove nMOS indicano quale tensione mantenere fissa nelle scansioni e come ritrovare il punto di lavoro. La prova VTC propone otto ampiezze a 3 kHz fra 100 mVpp e 1 Vpp. Per NOR e NAND si parte con le due sonde su IN1 e IN2, poi si sposta la seconda su OUT per compilare la tabella mantenendo il trigger su IN1.
+I preset del raddrizzatore distinguono la misura a 50 Hz prima di aggiungere il carico, la misura con Rᴸ aggiunta e la ripetizione a 1 kHz con lo stesso carico. Le prove nMOS indicano quale tensione mantenere fissa nelle scansioni e come ritrovare il punto di lavoro. La prova VTC propone otto misure a 3 kHz fra 100 mVpp e 1 Vpp. Il modello parte da 0–3 Vpp e si può estendere fino a 10 Vpp in **Analisi → Ampiezza massima in ingresso**. Il confronto con le misure usa lo stesso intervallo. Per NOR e NAND si parte con le due sonde su IN1 e IN2, poi si sposta la seconda su OUT per compilare la tabella mantenendo il trigger su IN1.
 
 ## Confronti guidati
 

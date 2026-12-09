@@ -129,6 +129,27 @@ test('MOS bias, two characteristic axes and meter loading carry over to the ampl
   assert.ok(large.ppGain<.9*small.ppGain);
 });
 
+test('guided nMOS amplitude sweep reaches steady state through 10 Vpp',()=>{
+  const {parameters,analysis}=trial('mos-amplifier','vtc');
+  assert.equal(analysis,'vtc');
+  assert.equal(parameters.sweepMax,3);
+  assert.equal(parameters.sweepPoints,31);
+  assert.equal(parameters.wave1.frequency,3000);
+
+  const doc=project('mos-amplifier',analysis);
+  doc.circuits['mos-amplifier']={...parameters,sweepMax:10,sweepPoints:11};
+  const saved=Lab.parse(Lab.serialize(doc)).circuits['mos-amplifier'];
+  assert.ok(Lab.validate({...saved,sweepMax:10.01}).sweepMax);
+  const data=Lab.vtc(saved);
+  assert.equal(data.at(-1).x,10);
+  assert.ok(data.every(row=>row.steady));
+  // Independent periodic calculation using the C1 transfer function,
+  // drain KCL and numerical integration of C2 until its net charge is zero.
+  for(const [input,output] of [[1,11.56063],[3,13.58481],[7,13.78055],[10,13.83563]]){
+    close(data[input].out,output,.005);
+  }
+});
+
 test('logic tables agree with transients and export in the reopenable session',()=>{
   const expected={'nmos-inverter':'10','nmos-nor':'1000','nmos-nand':'1110','cmos-inverter':'10'};
   const level=v=>v<1?'0':v>4?'1':'—';

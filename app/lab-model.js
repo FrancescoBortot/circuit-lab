@@ -289,7 +289,7 @@
   function vtc(p,options={}){
     assert(p);if(p.type==='rc')throw new Error('La VTC in ampiezza richiede un amplificatore.');
     const frequency=p.wave1.frequency,period=1/frequency,h=response(p,frequency),count=p.sweepPoints??41,data=[];
-    const commonSource=p.type==='common-source';
+    const continueSweep=['common-source','mos-amplifier'].includes(p.type);
     let previousAmplitudeState=null;
     const interpolate=(rows,t)=>{let lo=0,hi=rows.length-1;while(hi-lo>1){const k=(lo+hi)>>1;if(rows[k].x<=t)lo=k;else hi=k;}const a=rows[lo],b=rows[hi],f=b.x===a.x?0:(t-a.x)/(b.x-a.x);return Object.fromEntries(Object.keys(a.values).map(k=>[k,a.values[k]+f*(b.values[k]-a.values[k])]).concat(Object.keys(a.states||{}).map(k=>[k,a.states[k]+f*(b.states[k]-a.states[k])])));};
     for(let i=0;i<count;i++){
@@ -303,13 +303,13 @@
         options.capture?.(result);delta=0;let scale=1;
         for(let n=0;n<=64;n++){const a=interpolate(result.data,(6+n/64)*period),b=interpolate(result.data,(7+n/64)*period);for(const k of Object.keys(a)){delta=Math.max(delta,Math.abs(a[k]-b[k]));scale=Math.max(scale,Math.abs(a[k]),Math.abs(b[k]));}}
         if(delta<=1e-5*scale){settled=true;break;}
-        if(commonSource&&state){
+        if(continueSweep&&state){
           const guess=periodicGuess(previousChange,state,result.finalState,result.nodes.length);
           previousChange=guess.change;state=guess.state;fallback=guess.fallback??null;
         }else state=result.finalState;
       }
       if(!settled)throw new Error('VTC non a regime dopo 128 periodi (ampiezza '+x+' Vpp). Rivedi circuito e frequenza.');
-      if(commonSource)previousAmplitudeState=result.finalState;
+      if(continueSweep)previousAmplitudeState=result.finalState;
       const last=result.data.filter(row=>row.x>=7*period),values=last.map(row=>row.out),out=Math.max(...values)-Math.min(...values);
       data.push({x,out,linear:x*h.magnitude,cycles,steady:true,clipped:last.some(row=>row.clipped),limits:[...new Set(last.flatMap(row=>row.limits||[]))]});options.onProgress?.((i+1)/count);
     }

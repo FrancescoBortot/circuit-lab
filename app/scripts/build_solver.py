@@ -2,13 +2,17 @@
 from pathlib import Path
 import json
 ROOT = Path(__file__).resolve().parents[1]
-FILES = ['measurements.js', 'notebook-model.js', 'breadboard-layout.js', 'assembly-guide.js', 'rc-analysis.js', 'comparison-data.js', 'ac-analysis.js', 'opamp-analysis.js', 'metrology.js', 'local-projects.js', 'semiconductors.js', 'free-model.js', 'bench-model.js', 'parameter-study.js', 'rc-model.js', 'radiation-model.js', 'extra-experiments.js', 'semiconductor-lab.js', 'guided-trials.js', 'lab-model.js', 'model-info.js', 'lab-quality.js', 'study-context.js', 'experiment-comparison.js']
+FILES = ['measurements.js', 'notebook-model.js', 'breadboard-layout.js', 'assembly-guide.js', 'rc-analysis.js', 'comparison-fits.js', 'comparison-data.js', 'ac-analysis.js', 'opamp-analysis.js', 'metrology.js', 'local-projects.js', 'semiconductors.js', 'free-model.js', 'bench-model.js', 'parameter-study.js', 'rc-model.js', 'radiation-model.js', 'extra-experiments.js', 'semiconductor-lab.js', 'guided-trials.js', 'lab-model.js', 'model-info.js', 'lab-quality.js', 'study-context.js', 'experiment-comparison.js']
 DISPATCH = '''
 self.onmessage = event => {
   const {action, doc, params} = event.data;
   try {
     const options = {onProgress: fraction => self.postMessage({type:'progress', fraction})};
     const actions = {
+      fitObservations: () => {
+        const {predict,residuals,...fit}=ComparisonFits.transient(event.data.points,event.data.fitOptions);
+        return fit;
+      },
       compareObservations: () => ExperimentComparison.compare(event.data.doc,event.data.dataset),
       time: () => FreeModel.simulate(doc, options),
       bode: () => FreeModel.bode(doc),

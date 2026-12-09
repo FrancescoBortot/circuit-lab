@@ -11,7 +11,7 @@ test('JSON import accepts data and rejects executable text, nonfinite numbers an
   assert.equal({}.polluted,undefined);
 });
 test('import bounds apply to UTF-8 bytes and nesting before the model is used',()=>{
-  assert.throws(()=>Files.readJSON(JSON.stringify({s:'è'.repeat(500000)})),/1 MB/);
+  assert.throws(()=>Files.readJSON(JSON.stringify({s:'è'.repeat(Files.MAX_BYTES/2)})),/2,5 MB/);
   assert.throws(()=>Files.readJSON('{"x":'.repeat(30)+'{}'+'}'.repeat(30)),/complessa/);
   assert.throws(()=>Free.parse(JSON.stringify({...Free.blank(),components:[null]})),/componente/);
   assert.throws(()=>Free.parse(JSON.stringify({...Free.blank(),components:[{id:'R1',type:'constructor'}]})),/componente/);

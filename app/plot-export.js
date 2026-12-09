@@ -168,7 +168,7 @@
     }
    }
   }
-  controls.set(group,{lists,names,design});
+  controls.set(group,{lists,names,design,selected});
   group.querySelector('summary').addEventListener('click',()=>lists(describe()));
   group.addEventListener('toggle',()=>{if(group.open)lists(describe());});
   for(const event of ['input','change'])group.addEventListener(event,e=>{
@@ -193,6 +193,20 @@
    design.delete(field('design-target').value);loadDesign();group.dispatchEvent(new Event('plot-export-change',{bubbles:true}));
   });
   button.before(group);return group;
+ }
+ function capture(group){
+  const {selected,names,design}=controls.get(group);
+  return {selected:[...selected],names:[...names],design:[...design]};
+ }
+ function restore(group,state){
+  const control=controls.get(group);
+  for(const name of ['selected','names','design']){
+   control[name].clear();
+   if(Array.isArray(state?.[name]))for(const pair of state[name]){
+    if(Array.isArray(pair)&&pair.length===2&&typeof pair[0]==='string')control[name].set(...pair);
+   }
+  }
+  for(const list of group.querySelectorAll('fieldset>div'))delete list.dataset.keys;
  }
  function settings(group,spec){
   const control=controls.get(group);
@@ -397,7 +411,7 @@
    const sharedX=theme&&resized&&sharesAxis(item,next)&&
       (theme.residualBands||next.plot.view.every((value,i)=>Math.abs(value-item.plot.view[i])<1e-10*Math.max(1,Math.abs(value))));
    const view=theme?.residualBands&&sharesAxis(previous,item)?previous.plot.view:undefined;
-   const copy=resized?item.plot.exportSVG(width,height,{profile:theme.profile,hideX:sharedX,view,bands,
+   const copy=resized?item.plot.exportSVG(width,height,{profile:theme.profile,hideX:sharedX,view,bands,preview:options.preview,
     xLabel:item.xLabel,yLabel:item.yLabel,series:item.series,includeReference:Boolean(item.ref),includeGuides:!scientific||!options.traces||options.traces.has('data')}):item.svg.cloneNode(true);
    const clones=[copy,...copy.querySelectorAll('*')];
    const ids=new Map(clones.filter(node=>node.id).map(node=>[node.id,'plot-'+index+'-'+node.id]));
@@ -680,5 +694,5 @@
    menu.lastElementChild.append(...csv,choices,button,code);
   }
  }
- window.PlotExport={build,source,save,savePNG,addControls,settings,parameter,downloadSVG,showSource};
+ window.PlotExport={build,source,save,savePNG,addControls,settings,parameter,downloadSVG,showSource,capture,restore};
 })();

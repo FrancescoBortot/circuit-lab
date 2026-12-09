@@ -49,7 +49,7 @@
   const compact=styles[options.style]?.compact,yLabel=options.yLabel||'Misura';
   return [[options.xLabel||'Ascissa',spec.xUnit],[compact?yLabel+' ± '+(options.uLabel||'u'):yLabel,spec.yUnit],
    ...(!compact?[[options.uLabel||'Incertezza standard',spec.yUnit]]:[]),...(options.fit?[['Fit',spec.yUnit]]:[]),
-   ...(options.model?[['Modello',spec.yUnit]]:[]),...(options.residual?[['Scarto dal modello / u','']]:[])];
+   ...(options.model?[['Modello',spec.yUnit]]:[]),...(options.residual?[['Scarto dal modello / u','']]:[]),...(options.phase?[['Fase','°'],['u fase','°'],['Modello di fase','°'],['Scarto di fase / u','']]:[]),...(options.status?[['Stato del confronto','']]:[])];
  }
  function tableCells(row,{xScale,yScale},options){
   const m=formatMeasurement((row.observed??row.y)/yScale,row.sigma/yScale,options.digits);
@@ -58,7 +58,7 @@
    [m.uncertainty==='—'?m.value:m.value+' ± '+m.uncertainty]:[m.value,m.uncertainty];
   return [fallback.format(row.x/xScale),...observed,
    ...(options.fit?[optional(row.estimated,yScale)]:[]),...(options.model?[optional(row.theory,yScale)]:[]),
-   ...(options.residual?[optional(row.z)]:[])];
+   ...(options.residual?[optional(row.z)]:[]),...(options.phase?[optional(row.phase),optional(row.phaseSigma),optional(row.phaseTheory),optional(row.phaseZ)]:[]),...(options.status?[row.residualStatus||row.status||'—']:[])];
  }
  const threshold=options=>Number.isFinite(options.threshold)&&options.threshold>0?options.threshold:2;
  const isMarked=(row,options)=>options.style==='checks'&&options.residual&&Number.isFinite(row.z)&&Math.abs(row.z)>=threshold(options);
@@ -112,7 +112,7 @@
    const cells=tableCells(row,spec,options);
    if(theme.band&&index%2===0)node('rect',{x:margin,y,width:width-2*margin,height:rowHeight,fill:theme.band});
    if(theme.focus)node('rect',{x:margin+span,y,width:2*span,height:rowHeight,fill:theme.focus});
-   const last=cells.length-1,marked=isMarked(row,options);
+   const last=cells.length-1-(options.status?1:0)-(options.phase?4:0),marked=isMarked(row,options);
    if(marked)node('rect',{x:margin+last*span,y,width:span,height:rowHeight,fill:theme.attention,'data-table-scatter-flag':''});
    cells.forEach((value,i)=>{
     const column=margin+span*i;
@@ -165,7 +165,7 @@
    const tint=theme.band&&i%2===0?String.raw`\rowcolor{Riga}`:'';
    const cells=tableCells(row,spec,options).map((cell,j)=>{
     const paint=theme.focus&&(j===1||j===2)?String.raw`\cellcolor{Valori}\bfseries `:
-     j===columns.length-1&&isMarked(row,options)?String.raw`\cellcolor{Scarto}\bfseries `:'';
+     j===columns.length-1-(options.status?1:0)-(options.phase?4:0)&&isMarked(row,options)?String.raw`\cellcolor{Scarto}\bfseries `:'';
     return paint+escape(cell);
    });
    return tint+cells.join(' & ')+separator+(options.style==='grid'?String.raw` \hline`:'');
@@ -206,6 +206,8 @@
    '<label class="table-check"><input type="checkbox" data-table-fit checked> Colonna fit</label>'+
    '<label class="table-check"><input type="checkbox" data-table-model checked> Colonna modello</label>'+
    '<label class="table-check"><input type="checkbox" data-table-residual checked> Colonna scarto / u</label>'+
+   '<label class="table-check" hidden><input type="checkbox" data-table-phase> Colonne fase</label>'+
+   '<label class="table-check"><input type="checkbox" data-table-status checked> Colonna stato</label>'+
    '<label hidden>Soglia |scarto / u|<input type="number" min="0.1" max="99" step="0.1" value="2" data-table-threshold></label>';
   const footer=document.createElement('div');footer.className='table-image-actions';
   footer.innerHTML='<label>Righe per immagine <select data-table-per-page><option>10</option><option selected>20</option><option>40</option></select></label>'+
@@ -227,11 +229,11 @@
    const spec=source(),ready=Boolean(spec?.rows.length);
    for(const name of ['png','svg','source','prev','next'])$(name).disabled=!ready;
    if(!ready){last=null;$('page').textContent='';preview.textContent='Salva le misure per vedere la tabella.';return;}
-   $('fit').disabled=!spec.hasFit;$('model').disabled=!spec.hasModel;$('residual').disabled=!spec.hasResidual;
+   $('fit').disabled=!spec.hasFit;$('model').disabled=!spec.hasModel;$('residual').disabled=!spec.hasResidual;$('status').disabled=!spec.hasStatus;$('phase').closest('label').hidden=!spec.hasPhase;
    const options={style:value('style'),digits:Number(value('digits')),title:value('title'),subtitle:value('subtitle'),
     xLabel:value('x-label'),yLabel:value('y-label'),uLabel:value('u-label'),note:value('note'),
     fit:!$('fit').disabled&&$('fit').checked,model:!$('model').disabled&&$('model').checked,residual:!$('residual').disabled&&$('residual').checked,
-    page,perPage:Number(value('per-page')),threshold:Number(value('threshold'))};
+    status:!$('status').disabled&&$('status').checked,phase:spec.hasPhase&&$('phase').checked,page,perPage:Number(value('per-page')),threshold:Number(value('threshold'))};
    $('threshold').closest('label').hidden=options.style!=='checks'||!options.residual;
    last={...build(spec,options),spec,options};
    page=last.page;
@@ -264,7 +266,23 @@
      source:()=>new XMLSerializer().serializeToString(svg)}
    ],'tabella-confronto');
   });
-  return {refresh:schedule};
+  return {refresh:schedule, snapshot:()=>{refresh();return last?{spec:last.spec,options:last.options}:null;}};
  }
- window.ComparisonTable={install,formatMeasurement,build,latex};
+ function printTable(spec,options){
+  const table=document.createElement('table'),columns=tableColumns(spec,options);
+  const head=document.createElement('thead'),header=document.createElement('tr');head.append(header);table.append(head);
+  for(const [label,unit] of columns){
+   const th=document.createElement('th');th.scope='col';th.textContent=label+(unit?' ('+unit+')':'');header.append(th);
+  }
+  const body=document.createElement('tbody'),markedColumn=columns.length-1-(options.status?1:0)-(options.phase?4:0);
+  table.append(body);
+  for(const row of spec.rows){
+   const tr=document.createElement('tr'),marked=isMarked(row,options);body.append(tr);
+   tableCells(row,spec,options).forEach((value,i)=>{
+    const cell=document.createElement('td');cell.textContent=value;if(marked&&i===markedColumn)cell.className='report-outlier';tr.append(cell);
+   });
+  }
+  return table;
+ }
+ window.ComparisonTable={install,formatMeasurement,build,latex,printTable,thresholdNote};
 })();

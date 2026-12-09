@@ -30,7 +30,7 @@
   const help=$('.comparison-help');if(help)steps[0].append(help);
   const primary=fields[1],advanced=document.createElement('details');
   advanced.innerHTML='<summary>Formato CSV e impostazioni avanzate</summary><div class="comparison-fields"></div>';
-  for(const name of ['header','delimiter','decimal','phase','side'])advanced.lastElementChild.append($('[data-cmp-'+name+']').closest('label'));
+  for(const name of ['header','delimiter','decimal','phase','phase-sigma','side'])advanced.lastElementChild.append($('[data-cmp-'+name+']').closest('label'));
   steps[1].append(primary,preview,advanced);
   const baselineFields=$('[data-cmp-baseline-fields]');if(baselineFields)steps[1].append(baselineFields);
   const independent=$('[data-cmp-independent]')?.closest('label');if(independent)steps[1].append(independent);
@@ -42,7 +42,7 @@
   graph.className='comparison-export-actions';
   settings.className='comparison-graph-settings';
   const options=dialog.querySelector('[data-plot-export-options]');if(options)graph.append(options);
-  const download=window.StudentUI.actionDisclosure('Scarica','Scarica grafico di confronto',[$('[data-cmp-png]'),$('[data-cmp-svg]'),$('[data-cmp-source]')]);
+  const download=window.StudentUI.actionDisclosure('Scarica','Scarica grafico di confronto',[$('[data-cmp-png]'),$('[data-cmp-svg]'),$('[data-cmp-source]'),$('[data-cmp-a4]')]);
   const labels=document.createElement('div');labels.className='comparison-fields';
   labels.innerHTML='<label>Titolo facoltativo<input maxlength="120" data-cmp-graph-title placeholder="Nome dei dati e del circuito"></label>'+
    '<label>Etichetta X facoltativa<input maxlength="60" data-cmp-graph-x placeholder="Grandezza ricavata dall’analisi"></label>'+
@@ -54,7 +54,7 @@
   settings.append(graph,textControls,residualHint);
   const previewArea=document.createElement('div');previewArea.className='comparison-graph-preview-area';
   previewArea.append(download,figure);
-  steps[3].append(settings,previewArea);
+  steps[3].append(previewArea,settings);
   let frame=0;
   const refreshGraph=()=>{
    cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{
@@ -67,7 +67,7 @@
   for(const field of labels.querySelectorAll('input'))field.addEventListener('input',refreshGraph);
   if(options)options.open=true;
   const results=document.createElement('div');results.className='comparison-results';
-  for(const selector of ['.comparison-kind-note','.comparison-fit-controls','[data-cmp-mapping]','[data-cmp-summary]']){
+  for(const selector of ['.comparison-kind-note','.comparison-fit-controls','[data-cmp-mapping]','.comparison-bode-view','[data-cmp-summary]']){
    const el=$(selector);if(el)steps[2].append(el);
   }
   steps[2].append(output,results);
@@ -86,10 +86,10 @@
   const container=document.createElement('div');container.className='comparison-stage-body';container.append(...steps);
   $('.dialog-heading').after(nav);dialog.append(container,status,controls);status.setAttribute('role','status');
   function renderPreview(){
-   const raw=$('[data-cmp-raw]').value;if(new TextEncoder().encode(raw).length>200000)throw Error('Dati ammessi fino a 200 kB.');
-   const delimiter=$('[data-cmp-delimiter]').value,table=window.RCAnalysis.rows(raw,delimiter==='tab'?'\t':delimiter),header=$('[data-cmp-header]').checked;
+   const raw=$('[data-cmp-raw]').value;if(new TextEncoder().encode(raw).length>window.ComparisonData.limits.maxBytes)throw Error('Dati ammessi fino a 750 kB.');
+   const delimiter=$('[data-cmp-delimiter]').value,table=window.ComparisonData.csvRows(raw,delimiter==='tab'?'\t':delimiter),header=$('[data-cmp-header]').checked;
    if(table.rows.length<(header?3:2))throw Error('Inserisci almeno due righe di dati oltre all’eventuale intestazione.');
-   const instrument=window.RCAnalysis.instrumentTable(window.RCAnalysis.rows(raw));
+   const instrument=window.ComparisonData.instrumentRows(window.ComparisonData.csvRows(raw));
    const paired=$('[data-cmp-bridge]')?.value==='pair';
    const hints=header?window.StudentTools.columnHints(table.rows[0],$('[data-cmp-kind]').value,{target:$('[data-cmp-node]')?.value,paired}):null;
    if(suggestedRaw!==raw&&!instrument&&hints){
@@ -112,7 +112,7 @@
    if(!header)use.title='Senza intestazioni scegli manualmente colonne e unità.';
    use.addEventListener('click',()=>{
     if(!hints||instrument)return;
-    for(const[key,name]of [['xColumn','x'],['yColumn','y'],['sigmaColumn','sigma'],['phaseColumn','phase']])$('[data-cmp-'+name+']').value=hints[key]===null?'':hints[key]+1;
+    for(const[key,name]of [['xColumn','x'],['yColumn','y'],['sigmaColumn','sigma'],['phaseColumn','phase'],['phaseSigmaColumn','phase-sigma']])$('[data-cmp-'+name+']').value=hints[key]==null?'':hints[key]+1;
     for(const[key,name]of [['xUnit','xunit'],['yUnit','yunit']])if(hints[key]&&[...$('[data-cmp-'+name+']').options].some(o=>o.value===hints[key]))$('[data-cmp-'+name+']').value=hints[key];
     if(paired){
      $('[data-cmp-subtract]').value=hints.subtractColumn+1;
@@ -174,7 +174,7 @@
    if(!run.disabled)run.click();
   });
   show(active,false);
-  return{show,refreshGraph,refreshTable:table.refresh};
+  return{show,refreshGraph,refreshTable:table.refresh,tableSnapshot:table.snapshot};
  }
  window.ComparisonWizard={install};
 })();

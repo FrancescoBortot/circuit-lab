@@ -52,12 +52,12 @@ for(const [file,key,save]of [['rc-workbench.js','rcStudy','save'],['ac-workbench
   const d=fixture();d[key].dataset.name='Old';const text=nearLimit(d);assert.doesNotThrow(()=>Free.parse(text));
   const {bench}=harness(file);bench.state=clone(d[key]);let writes=0;bench.owner={snapshot:()=>text,[save](){writes++;}};
   const candidate=clone(bench.state);candidate.dataset.name='New dataset '.repeat(10).slice(0,120);
-  assert.throws(()=>bench.commit(candidate),/1 MB/);assert.equal(writes,0);assert.equal(bench.state.dataset.name,'Old');assert.equal(Free.parse(text)[key].dataset.name,'Old');
+  assert.throws(()=>bench.commit(candidate),/2,5 MB/);assert.equal(writes,0);assert.equal(bench.state.dataset.name,'Old');assert.equal(Free.parse(text)[key].dataset.name,'Old');
 });
 test('failed RC import rolls back the panel dataset as well as preserving the saved document',()=>{
   const d=fixture();d.rcStudy.dataset.name='Old';const text=nearLimit(d),{bench,get}=harness('rc-workbench.js');bench.state=clone(d.rcStudy);bench.ctx={points:[],parts:[],stamp:'test'};let writes=0;bench.owner={snapshot:()=>text,save(){writes++;}};
   for(const [id,value]of Object.entries({rcRaw:d.rcStudy.dataset.raw,rcDatasetName:'New dataset '.repeat(10),rcDelimiter:';',rcDecimal:'.',rcHeader:'yes',rcInputTime:'ms',rcInputVoltage:'V',rcTimeColumn:'0',rcVoltageColumn:'1',rcSigmaColumn:'2',rcTimeUnit:'ms'}))get(id).value=value;
-  bench.readState=()=>clone(bench.state);bench.useData();assert.equal(writes,0);assert.equal(bench.state.dataset.name,'Old');assert.match(get('rcSourceInfo').textContent,/Old/);assert.match(get('rcError').textContent,/1 MB/);
+  bench.readState=()=>clone(bench.state);bench.useData();assert.equal(writes,0);assert.equal(bench.state.dataset.name,'Old');assert.match(get('rcSourceInfo').textContent,/Old/);assert.match(get('rcError').textContent,/2,5 MB/);
 });
 test('shared dataset preflight refuses invalid metadata without modifying the incoming text',()=>{
   const d=fixture(),text=JSON.stringify(d),s=clone(d.rcStudy);s.dataset.points[1].x=s.dataset.points[0].x;
@@ -65,9 +65,9 @@ test('shared dataset preflight refuses invalid metadata without modifying the in
 });
 test('compact imports must also fit the actual formatted portable document',()=>{
   const free=fixture();free.notes='';free.notes='x'.repeat(Files.MAX_BYTES-Buffer.byteLength(JSON.stringify(free))-10);const raw=JSON.stringify(free);
-  assert.doesNotThrow(()=>Files.readJSON(raw));assert.ok(Buffer.byteLength(JSON.stringify(free,null,2))>Files.MAX_BYTES);assert.throws(()=>Free.parse(raw),/1 MB/);
+  assert.doesNotThrow(()=>Files.readJSON(raw));assert.ok(Buffer.byteLength(JSON.stringify(free,null,2))>Files.MAX_BYTES);assert.throws(()=>Free.parse(raw),/2,5 MB/);
   const guided={application:'Circuit Lab',version:2,name:'RC',experiment:'rc',analysis:'time',circuits:{rc:Lab.defaults('rc')},layouts:{},acStudy:fixture().acStudy};guided.circuits.rc.notes='';guided.circuits.rc.notes='x'.repeat(Files.MAX_BYTES-Buffer.byteLength(JSON.stringify(guided))-10);
-  const text=JSON.stringify(guided);assert.doesNotThrow(()=>Files.readJSON(text));assert.throws(()=>Lab.parse(text),/1 MB/);
+  const text=JSON.stringify(guided);assert.doesNotThrow(()=>Files.readJSON(text));assert.throws(()=>Lab.parse(text),/2,5 MB/);
 });
 test('AC point export has consistent columns, original amplitudes, SI units and measured-minus-fit residuals',()=>{
   const d=fixture(),{bench}=harness('ac-workbench.js');bench.state=d.acStudy;bench.result=AC.analyze(d.acStudy.dataset.points,d.acStudy);bench.simulationReference='source';bench.simulation=Free.bode(d).data;

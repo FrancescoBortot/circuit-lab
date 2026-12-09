@@ -23,7 +23,7 @@
   probes.type='button';probes.textContent='Dove mettere i puntali';probes.dataset.probeGuideMenu='';
   probes.setAttribute('aria-controls','measurementGuide');probes.setAttribute('aria-expanded','false');
   probes.addEventListener('click',()=>{menu.open=false;shortcut.click();});
-  menu.lastElementChild.append(probes);shortcut.before(menu);
+  menu.lastElementChild.prepend(probes);shortcut.before(menu);
  }
  window.SchematicHelp={open};
 })();

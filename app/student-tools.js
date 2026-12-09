@@ -105,9 +105,12 @@
  }
  function columnHints(headers,kind='time',{target,paired=false}={}){
   const labels=headers.map(s=>String(s).trim());
-  const sigmaColumn=labels.findIndex(s=>paired?/^u_(?:diff|math|vb_meno_va|v$)/i.test(s):/^u(?:_|$|[viq](?:_|$|\s|\())|sigma|incertezza/i.test(s));
-  const phaseColumn=kind==='bode'?labels.findIndex(s=>/fase|phase/i.test(s)):-1;
-  const signalColumn=(pattern,excluded)=>labels.findIndex((s,i)=>i!==sigmaColumn&&i!==phaseColumn&&i!==excluded&&pattern.test(s));
+  const uncertainty=s=>/^u(?:_|$|[viq](?:_|$|\s|\())|sigma|incertezza/i.test(s);
+  const phaseLabel=s=>/fase|phase/i.test(s);
+  const phaseSigmaColumn=kind==='bode'?labels.findIndex(s=>phaseLabel(s)&&uncertainty(s)):-1;
+  const sigmaColumn=labels.findIndex(s=>paired?/^u_(?:diff|math|vb_meno_va|v$)/i.test(s):uncertainty(s)&&!(kind==='bode'&&phaseLabel(s)));
+  const phaseColumn=kind==='bode'?labels.findIndex(s=>phaseLabel(s)&&!uncertainty(s)):-1;
+  const signalColumn=(pattern,excluded)=>labels.findIndex((s,i)=>i!==sigmaColumn&&i!==phaseColumn&&i!==phaseSigmaColumn&&i!==excluded&&pattern.test(s));
   const xMatch=signalColumn(axisHeaders[kind]||axisHeaders.time,-1);
   const xColumn=xMatch<0?0:xMatch;
   const output=D.currentKinds.includes(kind)?/^(?:i_?d|corrente|current)(?:$|[\s_(\[])/i:
@@ -116,7 +119,7 @@
   const subtractMatch=paired?signalColumn(/^(?:ch\s*1|v?a)(?:$|[\s_(\[])/i,xColumn):-1;
   const subtractColumn=subtractMatch<0?(xColumn===0?1:0):subtractMatch;
   const yColumn=yMatch<0?(paired?[0,1,2].find(column=>column!==xColumn&&column!==subtractColumn):xColumn===0?1:0):yMatch;
-  return{xColumn,yColumn,...(paired?{subtractColumn,subtractUnit:headerUnit(labels[subtractColumn]||'',D.yUnits(kind))}:{}),sigmaColumn:sigmaColumn<0?null:sigmaColumn,phaseColumn:phaseColumn<0?null:phaseColumn,
+  return{xColumn,yColumn,...(paired?{subtractColumn,subtractUnit:headerUnit(labels[subtractColumn]||'',D.yUnits(kind))}:{}),sigmaColumn:sigmaColumn<0?null:sigmaColumn,phaseColumn:phaseColumn<0?null:phaseColumn,...(phaseSigmaColumn>=0&&phaseColumn>=0?{phaseSigmaColumn}:{}),
    xUnit:headerUnit(labels[xColumn]||'',D.xUnits(kind)),yUnit:headerUnit(labels[yColumn]||'',D.yUnits(kind))};
  }
  function resultState({busy,invalid,ready}){return invalid?'invalid':busy?'running':ready?'current':'pending';}

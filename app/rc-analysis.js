@@ -5,18 +5,18 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
   'use strict';
   const UNITS={s:1,ms:1e-3,us:1e-6,V:1,mV:1e-3},LIMIT=4000;
-  const finite=Number.isFinite;
+  const finite=Number.isFinite,grouped=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
   function number(text,decimal='.'){
     let s=String(text).trim();if(decimal===',')s=s.replace(',','.');
     if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(s)||!finite(Number(s)))throw new Error('Numero non valido: “'+String(text).slice(0,35)+'”.');return Number(s);
   }
-  function rows(text,delimiter='auto'){
-    if(typeof text!=='string'||new TextEncoder().encode(text).length>200000)throw new Error('Il CSV ammette fino a 200 kB e 4 000 punti.');
+  function rows(text,delimiter='auto',{maxBytes=200000,maxPoints=LIMIT}={}){
+    if(typeof text!=='string'||new TextEncoder().encode(text).length>maxBytes)throw new Error('Il CSV supera '+maxBytes/1000+' kB.');
     text=text.replace(/^\uFEFF/,'');
     if(delimiter==='auto'){const first=text.split(/\r?\n/).find(l=>l.trim())||'';delimiter=first.includes('\t')?'\t':first.includes(';')?';':',';}
     if(![',',';','\t'].includes(delimiter))throw new Error('Separatore CSV non valido.');
     let row=[],cell='',quoted=false,afterQuote=false;const out=[];
-    const pushRow=()=>{row.push(cell);if(row.some(s=>s.trim()))out.push(row);row=[];cell='';afterQuote=false;if(out.length>LIMIT+1)throw new Error('Il CSV supera 4 000 punti.');};
+    const pushRow=()=>{row.push(cell);if(row.some(s=>s.trim()))out.push(row);row=[];cell='';afterQuote=false;if(out.length>maxPoints+1)throw new Error('Il CSV supera '+grouped(maxPoints)+' punti.');};
     for(let i=0;i<text.length;i++){
       const c=text[i];if(quoted){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++;}else{quoted=false;afterQuote=true;}}else cell+=c;continue;}
       if(c==='"'&&!cell.trim()&&!afterQuote){quoted=true;cell='';}
@@ -33,7 +33,7 @@
   // Tektronix side-by-side waveform CSV: metadata in columns 1–2, samples in
   // columns 4–5 on EVERY row (including Record Length, Source, etc.). Values
   // are already seconds/volts; probe attenuation and scales are provenance.
-  function instrumentTable(table){
+  function instrumentTable(table,maxPoints=LIMIT){
     const keys=table.rows.map(r=>r[0].trim().toLowerCase());
     if(!keys.includes('record length')||!keys.some(k=>['sample interval','model number','probe atten'].includes(k)))return null;
     const fail=message=>{throw Error('CSV Tektronix: '+message);},meta=Object.create(null);
@@ -47,13 +47,13 @@
     if(meta['pt fmt']!=='Y'||!/^CH[1-4]$/.test(meta.source||''))fail('servono una traccia Y e un canale CH1–CH4.');
     const numeric=key=>{try{return number(meta[key]);}catch{fail('metadato numerico non valido: '+key+'.');}};
     const count=numeric('record length'),interval=numeric('sample interval');
-    if(!Number.isInteger(count)||count<2||count>LIMIT||count!==table.rows.length)fail('Record Length non corrisponde al numero di campioni (2–4 000).');
+    if(!Number.isInteger(count)||count<2||count>maxPoints||count!==table.rows.length)fail('Record Length non corrisponde al numero di campioni (2–'+grouped(maxPoints)+').');
     if(!(interval>0))fail('Sample Interval deve essere positivo.');
     const instrument={format:'tektronix-waveform-v1',model:meta['model number']||'Tektronix',channel:meta.source,recordLength:count,sampleInterval:interval};
     if(instrument.model.length>80)fail('nome del modello troppo lungo.');
     for(const[key,name,positive]of [['trigger point','triggerPoint',false],['probe atten','probeAttenuation',true],['vertical scale','verticalScale',true],['vertical offset','verticalOffset',false],['horizontal scale','horizontalScale',true],['yzero','yzero',false]])if(Object.hasOwn(meta,key)){const value=numeric(key);if(positive&&value<=0)fail(key+' deve essere positivo.');instrument[name]=value;}
     const points=table.rows.map((row,i)=>{try{return{x:number(row[3]),y:number(row[4])};}catch{fail('campione non valido alla riga '+(i+1)+'.');}});
-    validatePoints(points,LIMIT);
+    validatePoints(points,maxPoints);
     const warnings=[];
     if(points.some((p,i)=>i&&Math.abs((p.x-points[i-1].x)-interval)>Math.max(interval*1e-5,1e-15)))warnings.push('Gli intervalli dei tempi esportati differiscono da Sample Interval: sono conservati i tempi originali.');
     return{points,instrument,warnings,delimiter:',',decimal:'.',header:false,timeUnit:'s',voltageUnit:'V',timeColumn:3,voltageColumn:4,sigmaColumn:null,labels:['Metadato','Valore','','Tempo (s)','Tensione (V)','']};

@@ -4,9 +4,9 @@
   else root.LocalProjects=factory(root.ACAnalysis,root.OpampAnalysis,root.Metrology,root.AssemblyGuide,root.ComparisonData,root.NotebookModel);
 })(typeof globalThis!=='undefined'?globalThis:this,function(AC,OP,Meta,Assembly,Comparison,Notebook){
   'use strict';
-  const MAX_BYTES=1000000,record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+  const MAX_BYTES=2500000,record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
   function readJSON(text){
-    if(typeof text!=='string'||new TextEncoder().encode(text).length>MAX_BYTES)throw new Error('Il progetto supera il limite di 1 MB.');
+    if(typeof text!=='string'||new TextEncoder().encode(text).length>MAX_BYTES)throw new Error('Il progetto supera il limite di 2,5 MB.');
     let value;try{value=JSON.parse(text);}catch{throw new Error('Il file non contiene JSON valido.');}
     if(!record(value))throw new Error('Il file non contiene un progetto.');
     const queue=[[value,0]];let count=0;

@@ -4,6 +4,17 @@ test('personal CSV preserves raw input and explicit units, predictions and signe
 test('outside-domain samples remain visible and are never extrapolated or silently discarded',()=>{const doc=project(),data=D.parse('s,V\n-1,2\n0,0\n100,3',{xUnit:'s'}),r=E.compare(doc,data);assert.equal(r.rows.length,3);assert.equal(r.stats.outside,2);assert.equal(r.rows[0].theory,null);assert.equal(r.stats.chi2,null);});
 test('CSV validation rejects ambiguous units, unordered rows and inconsistent saved observations',()=>{assert.throws(()=>D.parse('a;b\n1;2\n0;3',{delimiter:';'}),/ordine/);assert.throws(()=>D.parse('a,b\n1,2\n2,3',{kind:'bode',xUnit:'ms'}),/Unità/);const d={...D.parse('x,y\n0,1\n1,2'),name:'test',modelStamp:'x'};d.points[0].y=9;assert.throws(()=>D.validateStudy({version:1,records:{test:d}}),/non corrispondono/);});
 test('Bode compares the actual model at measured frequencies and wraps phase residuals',()=>{const doc=project();doc.analysis='bode';const f=1000,h=L.response(doc.circuits.rc,f),data=D.parse('f,g,phase\n1000,'+h.magnitude+','+(h.phase+360)+'\n2000,'+L.response(doc.circuits.rc,2000).magnitude+','+L.response(doc.circuits.rc,2000).phase,{kind:'bode',xUnit:'Hz',yUnit:'V/V',phaseColumn:2}),r=E.compare(doc,data);assert.ok(r.stats.maxAbsolute<1e-12);assert.ok(Math.abs(r.rows[0].phaseResidual)<1e-10);});
+test('Bode phase uses its own uncertainty and respects the measured frequency domain',()=>{
+ const doc=project(),p=doc.circuits.rc;p.fmin=100;p.fmax=2000;
+ const angle=-Math.atan(2*Math.PI*1000*p.R*p.C)*180/Math.PI;
+ const r=E.compare(doc,D.parse('f,g,p,u\n1000,1,'+(angle+365)+',2\n3000,0.2,-90,1',
+  {kind:'bode',xUnit:'Hz',yUnit:'V/V',phaseColumn:2,phaseSigmaColumn:3}));
+ assert.ok(Math.abs(r.rows[0].phaseResidual-5)<1e-10);
+ assert.ok(Math.abs(r.rows[0].phaseZ-2.5)<1e-10);
+ assert.equal(r.rows[1].phaseTheory,null);
+ assert.equal(r.rows[1].status,'fuori intervallo');
+ assert.match(E.csv(r),/"u_fase_deg","residuo_fase_normalizzato"/);
+});
 test('datasets survive guided and free reopening; model edits preserve observations and mark comparison history',()=>{const doc=project(),data={...D.parse('t,v\n0,0\n1,2'),name:'Misure',conditions:'CH2 DC',modelStamp:C.stamp(doc)};doc.comparisonStudy={version:1,records:{'rc:time':data}};const next=L.parse(L.serialize(doc));assert.deepEqual(next.comparisonStudy,doc.comparisonStudy);next.circuits.rc.R*=2;assert.equal(E.compare(next,data).previousModelChanged,true);const free=L.circuit(next);assert.deepEqual(M.parse(M.serialize(free)).comparisonStudy,doc.comparisonStudy);});
 test('event-side interpolation distinguishes left and right samples and never crosses the domain',()=>{const rows=[{x:0,out:0},{x:1,out:0},{x:1,out:5},{x:2,out:5}];assert.equal(E.interpolate(rows,1,'left'),0);assert.equal(E.interpolate(rows,1,'right'),5);assert.equal(E.interpolate(rows,-1,'right'),null);});
 test('free DC observations match a divider even when the configured model sweep descends',()=>{const doc=M.example('rc');Object.assign(doc.components.find(c=>c.type==='C'),{type:'R',value:10000});Object.assign(doc.settings,{dcStart:5,dcStop:0,dcPoints:11});const r=E.compare(doc,D.parse('V,Vout\n0,0\n2,1\n5,2.5\n6,3',{kind:'dc',xUnit:'V'}));assert.equal(r.stats.compared,3);assert.equal(r.stats.outside,1);assert.ok(r.stats.maxAbsolute<1e-10);assert.equal(r.rows[3].theory,null);});
@@ -39,4 +50,20 @@ test('comparison overlays retain the whole RC peak and residuals only at measure
  assert.equal(overlay.filter(row=>Object.hasOwn(row,'observed')).length,2);
  assert.ok(overlay.some(row=>row.x>0&&row.x<duration&&row.prediction>4.8));
  assert.equal(overlay.filter(row=>Object.hasOwn(row,'prediction')).length,result.curve.length);
+});
+
+test('long CSV keeps all observed rows and round-trips with a raw-only record',()=>{
+ const raw='tempo_s;misura_V\n'+Array.from({length:6500},(_,i)=>
+  (i*1e-7).toExponential(10)+';'+(1-Math.exp(-i/1000)).toFixed(12)).join('\n');
+ assert.ok(raw.length>200000);
+ const dataset={...D.parse(raw,{xUnit:'s'}),name:'Acquisizione',modelStamp:'test'};
+ assert.equal(dataset.points.length,6500);assert.ok(D.storesRawOnly('rc:time',dataset.format,raw));
+ delete dataset.points;
+ const doc=project();
+ doc.comparisonStudy={version:1,records:{'rc:time':dataset}};
+ const reopened=L.parse(L.serialize(doc));
+ const result=E.compare(reopened,reopened.comparisonStudy.records['rc:time']);
+ assert.equal(result.rows.length,6500);
+ assert.equal(result.rows.at(-1).x,6499e-7);
+ assert.equal(E.csv(result).split('\r\n').length,6501);
 });

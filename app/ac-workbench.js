@@ -92,7 +92,7 @@
       const s={...copy(base),reference:$('acReference').value,referenceNote:$('acReferenceNote').value.trim(),from:this.value('acFrom'),to:this.value('acTo'),g0:this.value('acG0'),uG0:this.value('acUG0',true),independentReference:$('acIndependentReference').checked,fit:$('acFit').checked,overlay:$('acOverlay').checked,showPhase:$('acShowPhase').checked,residualReference:$('acResidualReference').value,residualQuantity:$('acResidualQuantity').value,stamp:this.ctx.stamp};A.validateStudy(s);return s;
     }
     commit(s){
-      // A second dataset must still fit the portable 1 MB document before mutation.
+      // A second dataset must still fit the portable project size limit before mutation.
       const text=this.owner.snapshot();if(!text)throw new Error('Correggi il valore indicato nel circuito.');Files.checkStudyUpdate(text,'acStudy',s);this.owner.saveAC(s);this.state=copy(s);
     }
     referenceControls(){

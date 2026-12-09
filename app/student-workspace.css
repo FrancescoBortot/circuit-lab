@@ -615,3 +615,57 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
  .action-disclosure>summary{min-height:40px}
  .comparison-export-actions{padding:8px}
 }
+
+.comparison-shelf{display:flex;align-items:end;gap:6px;flex-wrap:wrap;margin:0 0 8px;flex:none}
+.comparison-shelf>label{display:grid;gap:3px;flex:1;min-width:145px;font-size:12px}
+.comparison-shelf :is(select,button){min-height:34px;max-width:100%;padding:5px 8px;border:1px solid #c9d6ec;border-radius:6px;background:#fff;color:#294469}
+.comparison-dialog [data-cmp-fullscreen]{margin-inline-start:auto;border:1px solid #c0d0ed;border-radius:6px;background:#edf3ff;color:#24478e}
+.comparison-dialog.student-tool.comparison-fullscreen[open]{inset:0;width:100%;height:100dvh;min-width:0;max-width:none;min-height:0;max-height:none;resize:none;z-index:90;border:0;border-radius:0;padding:16px clamp(14px,3vw,48px)}
+.comparison-dialog.student-tool.comparison-fullscreen.student-minimized{display:none}
+.comparison-dialog :is(.comparison-plot[data-comparison-residual],.comparison-plot:has([data-cmp-plot="residual"])){height:clamp(150px,23vh,270px)}
+.comparison-bode-view{display:flex;gap:8px;align-items:center;margin-block:8px}
+.student-workbench :is(#toggleSchematic,#hideGuidedPlot,#freeHideCircuit,#freeExpandCanvas){display:none}
+@media(min-width:850px){
+ .comparison-fullscreen [data-import-step="3"]:not([hidden]){grid-template-columns:clamp(250px,27vw,400px) minmax(0,1fr)}
+ .comparison-fullscreen .comparison-export-preview{max-width:1200px;width:100%;justify-self:center}
+}
+@media(max-width:849px){
+ .comparison-dialog [data-import-step="3"]:not([hidden]){display:flex;flex-direction:column;gap:9px}
+ .comparison-graph-preview-area{order:1}
+ .comparison-graph-settings{order:2}
+}
+@media(max-width:600px){
+ .comparison-dialog.student-tool[open]{inset:0;width:100%;height:100dvh;min-width:0;max-width:none;max-height:none;border:0;border-radius:0;resize:none;z-index:80;}
+ .comparison-dialog.student-tool.student-minimized{display:none}
+ .comparison-dialog .comparison-stage-body{padding-inline-end:3px;scrollbar-gutter:auto}
+ .comparison-dialog>.dialog-heading{flex-wrap:wrap}
+ .comparison-dialog>.dialog-heading h2{flex:1 1 50%;font-size:19px}
+ .comparison-dialog .comparison-shelf>label{min-width:100%}
+ .comparison-dialog .comparison-shelf button{font-size:12px;min-height:34px}
+}
+
+.comparison-print{width:min(920px,calc(100vw - 24px));max-height:94dvh;padding:14px;background:#eef2f8}
+.comparison-print>.dialog-heading{position:sticky;top:0;padding:7px;background:#eef2f8;z-index:2;flex-wrap:wrap}
+.comparison-print>.dialog-heading h2{flex:1}
+.comparison-print-document{max-width:184mm;margin:0 auto;padding:18px;background:#fff;color:#20242a;font-size:11pt}
+.comparison-print-document figure{margin:10px 0;break-inside:avoid}
+.comparison-print-document figure svg{display:block;width:100%;height:auto;max-height:180mm}
+.comparison-print-document table{width:100%;border-collapse:collapse;font-size:9pt}
+.comparison-print-document :is(th,td){border-bottom:1px solid #cbd4df;padding:4px;text-align:right;overflow-wrap:anywhere}
+.comparison-print-document pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.comparison-print-document .report-outlier{color:#642f0a;background:#fae6c6;font-weight:700}
+@media print{
+ @page{size:A4;margin:13mm}
+ body.printing-comparison-report{display:block!important;height:auto!important;overflow:visible!important;background:#fff}
+ body.printing-comparison-report>*:not(.comparison-print){display:none!important}
+ .printing-comparison-report .comparison-print[open]{display:block!important;position:static!important;width:auto!important;max-width:none!important;height:auto!important;max-height:none!important;margin:0!important;padding:0!important;overflow:visible!important;border:0!important;box-shadow:none;background:#fff}
+ .printing-comparison-report .comparison-print::backdrop{display:none}
+ .printing-comparison-report .comparison-print>.dialog-heading,.printing-comparison-report .comparison-print details{display:none}
+ .printing-comparison-report .comparison-print-document{max-width:none;margin:0;padding:0}
+ .comparison-print-document thead{display:table-header-group}
+ .comparison-print-document tr{break-inside:avoid}
+}
+@media(min-width:850px){
+ .comparison-graph-preview-area{grid-column:2;grid-row:2}
+ .comparison-graph-settings{grid-column:1;grid-row:2}
+}

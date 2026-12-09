@@ -18,6 +18,12 @@
   else if(n===2)measureMenu();else if(n===3){if(window.StudentProjects)window.StudentProjects.open();else window.ProjectPanel.show();}
   document.dispatchEvent(new Event('student-workflow'));return true;
  }
+ function execute(){
+  if(window.BreadboardWorkbench?.isActive()&&window.BreadboardWorkbench.prepare?.()===false)return false;
+  if(!editor().active)return window.GuidedLab.run();
+  if(!editor().readFields())return false;
+  editor().run();return true;
+ }
  nav.addEventListener('click',e=>{try{const step=e.target.closest('[data-flow-step]');if(step)go(Number(step.dataset.flowStep));}catch(error){note(error.message);}});
  const menus=[...nav.querySelectorAll('details')];
  for(const menu of menus){
@@ -30,7 +36,7 @@
   menu.addEventListener('toggle',()=>{if(menu.open)for(const other of menus)if(other!==menu)other.open=false;});
   document.addEventListener('pointerdown',event=>{if(menu.open&&!menu.contains(event.target))close(false);});
  }
- window.LabWorkflow={go,measure:()=>go(2),comparison,revisions};
+ window.LabWorkflow={go,execute,measure:()=>go(2),comparison,revisions};
  function measureMenu(){
   let d=$('studentMeasurements');
   if(!d){

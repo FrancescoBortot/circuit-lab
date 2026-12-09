@@ -311,7 +311,7 @@
       $('freeProperties').addEventListener('click',()=>this.showProperties($('freeWorkspace').classList.contains('free-properties-closed')));$('freeCloseProperties').addEventListener('click',()=>this.showProperties(false));
       $('freeUndo').addEventListener('click',()=>this.undo());$('freeRedo').addEventListener('click',()=>this.undo(true));$('freeLabels').addEventListener('change',()=>{this.render(false);this.queuePersist();});
       $('freeZoomIn').addEventListener('click',()=>this.canvas.zoom(1.25));$('freeZoomOut').addEventListener('click',()=>this.canvas.zoom(1/1.25));$('freeFit').addEventListener('click',()=>{this.canvas.fit();this.queuePersist();});
-      $('freeCancel').addEventListener('click',()=>{this.tasks.cancel();});$('freeRun').addEventListener('click',()=>{if(this.readFields())this.run();});$('freeAuto').addEventListener('change',()=>{this.auto=$('freeAuto').checked;if(this.auto)this.maybeRun();this.queuePersist();});
+      $('freeCancel').addEventListener('click',()=>{this.tasks.cancel();});$('freeRun').addEventListener('click',()=>window.LabWorkflow.execute());$('freeAuto').addEventListener('change',()=>{this.auto=$('freeAuto').checked;if(this.auto)this.maybeRun();this.queuePersist();});
       document.querySelectorAll('[data-free-view]').forEach(b=>b.addEventListener('click',()=>this.setWorkspaceView(b.dataset.freeView)));
       $('freeExpandCanvas').addEventListener('click',()=>this.setWorkspaceView('circuit'));$('freeHideCircuit').addEventListener('click',()=>this.setWorkspaceView('plot'));
       $('freeDCX').addEventListener('change',()=>{this.sweepXAxis=$('freeDCX').value;delete this.savedPlots.dc;if(this.plot){this.plot.data=[];this.lastPlotAnalysis=null;}if(this.result)this.drawResult();this.queuePersist();});

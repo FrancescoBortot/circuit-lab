@@ -615,7 +615,7 @@
   $('saveProject').addEventListener('click',()=>window.circuitEditor?.active||!window.GuidedSessions?window.ProjectPanel.show():window.GuidedSessions.save());
   $('openProject').addEventListener('click',()=>$('projectFile').click());
   $('projectFile').addEventListener('change',async()=>{const file=$('projectFile').files[0];if(!file)return;try{if(file.size>window.LocalProjects.MAX_BYTES)throw new Error('Il progetto supera il limite di 2,5 MB.');window.ProjectPanel.importText(await file.text());}catch(error){toast(error.message,true);}finally{$('projectFile').value='';}});
-  $('guidedCancel').addEventListener('click',()=>calculating?tasks.cancel():calculate());
+  $('guidedCancel').addEventListener('click',()=>calculating?tasks.cancel():window.LabWorkflow.execute());
   $('exportCSV').addEventListener('click',()=>{if(!applyFields()||calculating)return;download(M.csv(params(),project.analysis,data),'text/csv;charset=utf-8',window.GuidedTrials.stem(project,M.CATALOG)+'-'+project.analysis+'.csv');toast('Download CSV richiesto al browser · unità SI.');});
 
   $('projectName').addEventListener('change',()=>{if(window.circuitEditor?.active)return;project.name=$('projectName').value.trim()||'Il mio laboratorio';persist();});

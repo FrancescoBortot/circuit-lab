@@ -57,6 +57,9 @@ async function waitFor(fn){for(let i=0;i<200;i++){await flush();if(fn())return;a
   assert.equal(catalog.hidden,true);
   assert.equal(document.activeElement,trigger);
   await waitFor(()=>env.GuidedLab.plotSnapshot());
+  click('#guidedCancel');
+  assert.equal(env.GuidedLab.calculationState().calculating,true);
+  await waitFor(()=>env.GuidedLab.plotSnapshot());
   const menu=q('.student-file-menu');menu.open=true;
   click('#sessionOptions');assert.equal(menu.open,false);
   assert.equal(q('#projectDialog').open,true);click('#projectDialogClose');

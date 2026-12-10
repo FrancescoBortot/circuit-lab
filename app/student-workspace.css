@@ -534,6 +534,21 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
 .guided-pinout ul{display:flex;gap:4px 14px;flex-wrap:wrap;margin:0;padding:0;list-style:none}
 .guided-pinout li{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
 .guided-pinout li>strong{color:#284d92}
+.guided-opamp-pinout{border-bottom:1px solid var(--line);background:#f6f9ff;color:#263e5e;font-size:12px}
+.guided-opamp-pinout[hidden]{display:none}
+.guided-opamp-pinout>summary{padding:7px 12px;cursor:pointer;font-weight:650}
+.guided-opamp-pinout>summary:focus-visible{outline-offset:-3px}
+.guided-opamp-pinout-body{max-width:680px;padding:0 12px 9px}
+.guided-opamp-pinout table{width:100%;table-layout:fixed;border-collapse:collapse;background:#fff}
+.guided-opamp-pinout :is(th,td){padding:6px;border:1px solid #dce5f1;text-align:center;line-height:1.35}
+.guided-opamp-pinout th:first-child{width:35%;text-align:left}
+.guided-opamp-pinout thead{background:#edf3fc}
+.guided-opamp-pinout th small{display:block;color:#405777;font-size:11px;font-weight:400;overflow-wrap:anywhere}
+.guided-opamp-pinout td{font-weight:650;font-variant-numeric:tabular-nums}
+.guided-opamp-supply{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;margin-top:7px}
+.guided-opamp-supply span{white-space:nowrap}
+.guided-opamp-supply b{margin-left:3px}
+@media(max-width:760px){.guided-opamp-pinout>summary{min-height:40px;padding-block:10px}}
 #realSchematic .free-terminal :is(.mos-pin-label,.opamp-pin-label),#schematic .opamp-pin-label{fill:#233d64;font-size:14px;stroke:#fcfdff;stroke-width:3px;paint-order:stroke;font-weight:650}
 #schematic .opamp-pin-label{pointer-events:none}
 

@@ -498,15 +498,24 @@
   }
 
   let showSchematicDetails=false,schematicType;
+  const {supply:opampSupply}=window.OpampPinout;
+  $('guidedOpampSupplyPlus').textContent='pin '+opampSupply.positive;
+  $('guidedOpampSupplyMinus').textContent='pin '+opampSupply.negative;
   function renderOpampPinout(type,ids){
-    const {forParts,terminals,supply}=window.OpampPinout;
-    const parts=forParts(ids,type,project.assemblyStudy?.sectionsPerChip),list=$('guidedOpampPinList');
-    const labels=parts.map(({id,section,pins})=>'<li><strong>'+id+' · '+section+'</strong>'+
-      Object.entries(pins).map(([pin,number])=>'<span title="'+terminals[pin].name+'">'+terminals[pin].symbol+' <b>'+number+'</b></span>').join('')+'</li>');
-    if(parts.length)labels.push('<li><strong>Alimentazione</strong><span>V+ <b>'+supply.positive+'</b></span><span>V− <b>'+supply.negative+'</b></span></li>');
-    const html=labels.join('');
+    const {forParts,sections,terminals}=window.OpampPinout;
+    const parts=forParts(ids,type,project.assemblyStudy?.sectionsPerChip);
+    const table=$('guidedOpampPinout'),list=$('guidedOpampPinList'),used=new Map();
+    for(const {id,section} of parts){
+      if(!used.has(section))used.set(section,[]);
+      used.get(section).push(id);
+    }
+    const html=[...used].map(([section,members])=>{
+      const {plus,minus,out}=sections[section];
+      return `<tr><th scope="row">Sezione ${section} <small>${members.map(esc).join(', ')}</small></th><td>${plus}</td><td>${minus}</td><td>${out}</td></tr>`;
+    }).join('');
     if(list.innerHTML!==html)list.innerHTML=html;
-    $('guidedOpampPinout').hidden=!parts.length;
+    table.hidden=!parts.length;
+    if(table.hidden)table.open=false;
     return Object.fromEntries(parts.flatMap(({id,pins})=>Object.entries(pins).map(([pin,number])=>[
       id+':'+pin,{...terminals[pin],number}
     ])));

@@ -105,7 +105,26 @@
         </div>
       </div>
       <div class="guided-pinout" id="guidedMosPinout" hidden><strong>Pin CD4007UB</strong><ul id="guidedMosPinList" aria-label="Piedini dei MOSFET"></ul></div>
-      <div class="guided-pinout" id="guidedOpampPinout" hidden><strong>Pin TL082C</strong><ul id="guidedOpampPinList" aria-label="Piedini degli operazionali"></ul></div>
+      <details class="guided-opamp-pinout" id="guidedOpampPinout" hidden>
+        <summary>Piedini del TL082C</summary>
+        <div class="guided-opamp-pinout-body">
+          <table>
+            <caption class="sr-only">Piedini per sezione del TL082C</caption>
+            <thead><tr>
+              <th scope="col">Sezione</th>
+              <th scope="col">Ingresso + <small>non invertente</small></th>
+              <th scope="col">Ingresso − <small>invertente</small></th>
+              <th scope="col">Uscita</th>
+            </tr></thead>
+            <tbody id="guidedOpampPinList"></tbody>
+          </table>
+          <div class="guided-opamp-supply">
+            <strong>Alimentazione di ogni integrato</strong>
+            <span>V+ <b id="guidedOpampSupplyPlus"></b></span>
+            <span>V− <b id="guidedOpampSupplyMinus"></b></span>
+          </div>
+        </div>
+      </details>
       <div class="schematic-stage" id="schematicStage"><svg id="realSchematic" hidden tabindex="0" role="group" aria-label="Schema modificabile del circuito guidato"></svg><svg id="schematic" role="group" tabindex="0" aria-label="Schema modificabile: clicca un componente per modificarne i valori, trascinalo per spostarlo."></svg></div>
       <div class="schematic-hint"><button type="button" class="text-button schematic-download" id="downloadSchematic" title="Scarica lo schema come immagine PNG">Scarica schema</button><button class="text-button" id="toggleSchematic" title="Nascondi il circuito e ingrandisci il grafico">Nascondi circuito</button></div>
     </section>

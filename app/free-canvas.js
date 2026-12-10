@@ -51,7 +51,7 @@
         const at=this.port(pin),kind=label==='OUT'?'output':'input';
         html+=`<g class="free-probe ${kind}" transform="translate(${at.x+9} ${at.y-36})"><rect width="${label.length>2?43:32}" height="21" rx="5"/><text x="8" y="14">${label}</text></g>`;
       }
-      const mosPins=this.doc.mosPinLabels,compactPins=Object.keys(mosPins||{}).length>3;
+      const mosPins=this.doc.mosPinLabels;
       const probeOffsets=new Map();for(const [i,probe]of (this.doc.traces||[]).entries()){
         if(probe.kind!=='voltage'||measurePoints?.has(probe.positive))continue;const at=this.port(probe.positive),offset=probeOffsets.get(probe.positive)||0;probeOffsets.set(probe.positive,offset+1);
         const colors=['#159e89','#d78b29','#9c6bce','#dc6c87','#278fa8','#7470d9','#8b9b36','#ae7648'];
@@ -61,10 +61,10 @@
         const ref=c.id+':'+pin,p=this.port(ref),pending=ref===this.pending,mos=mosPins?.[ref];
         const opamp=this.doc.opampPinLabels?.[ref],numbered=mos||opamp;
         const label=numbered?numbered.name+' · pin '+numbered.number:M.pinLabel(c.type,pin);
-        const caption=opamp?opamp.symbol+' · '+opamp.number:mos&&compactPins?mos.name[0]+' · '+mos.number:label;
+        const caption=numbered?(opamp?.symbol||pin.toUpperCase())+' · '+numbered.number:label;
         const visible=numbered||(this.mode==='wire'||unconnected.has(ref))&&c.type!=='J';
         const pinClass=opamp?'opamp-pin-label':mos?'mos-pin-label':'';
-        const pinAnchor=opamp?` data-terminal-anchor="${p.x} ${p.y}"`:'';
+        const pinAnchor=numbered?` data-terminal-anchor="${p.x} ${p.y}"`:'';
         const captionY=opamp&&pin!=='out'&&p.y>c.y?p.y+21:p.y+(p.dy||-1)*13;
         const measurement=measurePoints?.get(ref)?.map(point=>point.label).join(', ');
         html+=`<g data-pin="${ref}" class="free-terminal ${used.has(ref)?'connected':''} ${pending?'pending':''} ${unconnected.has(ref)?'unconnected':''}" role="button" tabindex="0" aria-label="Terminale ${esc(c.id)} ${esc(label)}${measurement?', '+esc(measurement):''}${unconnected.has(ref)?', da collegare':''}"><title>${esc(c.id)} · ${esc(label)} · ${measurement?esc(measurement):unconnected.has(ref)?'Da collegare':t.nodes[ref]<0?'massa':'N'+(t.nodes[ref]+1)}</title><circle cx="${p.x}" cy="${p.y}" r="16" class="terminal-hit"/><circle cx="${p.x}" cy="${p.y}" r="5" class="terminal-dot"/>${visible?`<text class="${pinClass}"${pinAnchor} x="${p.x+(p.dx||1)*13}" y="${captionY}" text-anchor="${p.dx<0?'end':'start'}">${esc(caption)}</text>`:''}</g>`;
@@ -115,14 +115,23 @@
         return `<g class="free-part schematic-decoration" transform="translate(${c.x} ${c.y})" aria-hidden="true"><g class="part-ink">${shape}</g></g>`;
       }
       if(c.schematicPolarized)shape+='<path d="M-19-31V-21m-5-5h10"/>';
+      const modelValue=value;
       if(this.doc.sheetSchematic){
         if(c.type==='D')value=c.deviceLabel||'1N4148';
         if(c.type==='M')value=c.polarity==='p'?'pMOS':'nMOS';
         if(c.type==='V'&&c.wave.kind==='dc'&&['VDD','VG'].includes(c.id)&&c.id!==this.doc.settings.dcSource)value=fmt(M.dcValue(c),'V');
       }
+      if(this.doc.compactComponentLabels){
+        if(c.type==='M')value=c.polarity==='p'?'pMOS':'nMOS';
+        if(c.type==='D'){
+          if(c.deviceLabel?.startsWith('LED'))value='LED';
+          else if(!c.deviceLabel&&!this.doc.sheetSchematic)value='Iₛ '+fmt(c.is,'A');
+        }
+      }
       const vertical=['R','C','L'].includes(c.type)&&c.rotation%180===90,source=['V','I'].includes(c.type),x=source?-35:vertical?30:0,anchor=source?'end':vertical?'start':'middle',nameY=c.type==='U'?64:source?-4:vertical?-6:c.type==='G'?42:c.type==='J'?-18:-52,valueY=c.type==='U'?85:source?17:vertical?17:-30;
       const hit=c.type==='U'?[-49,-47,105,95]:['Q','M'].includes(c.type)?[-40,-45,80,90]:source?[-28,-28,56,56]:c.type==='G'?[-21,-20,42,43]:c.type==='J'?[-12,-12,24,24]:vertical?[-25,-31,50,62]:[-31,-25,62,50];
-      return`<g data-part="${c.id}" class="free-part ${c.benchRole?'bench-part':''} ${(this.selection?.kind==='component'&&this.selection.id===c.id)||(this.selection?.kind==='group'&&this.selection.ids.includes(c.id))?'selected':''}" role="button" tabindex="0" aria-label="Seleziona ${esc(c.id)}, ${M.NAMES[c.type]}" transform="translate(${c.x} ${c.y})"><title>${esc(c.id)} · ${M.NAMES[c.type]}${c.benchRole?' · '+esc(c.benchRole):''}${value?' · '+esc(value):''}</title><rect class="part-hit" x="${hit[0]}" y="${hit[1]}" width="${hit[2]}" height="${hit[3]}" rx="8"/><g class="part-ink" transform="rotate(${c.rotation})${c.schematicFlipX?' scale(-1 1)':c.schematicFlipY?' scale(1 -1)':''}">${shape}</g><g data-label-block="${c.id}"><text class="part-name" x="${x}" y="${nameY}" text-anchor="${anchor}">${esc(c.id)}</text>${value?`<text class="part-value" x="${x}" y="${valueY}" text-anchor="${anchor}">${esc(value)}</text>`:''}</g></g>`;
+      const description=[...new Set([value,modelValue])].filter(Boolean).join(' · ');
+      return`<g data-part="${c.id}" class="free-part ${c.benchRole?'bench-part':''} ${(this.selection?.kind==='component'&&this.selection.id===c.id)||(this.selection?.kind==='group'&&this.selection.ids.includes(c.id))?'selected':''}" role="button" tabindex="0" aria-label="Seleziona ${esc(c.id)}, ${M.NAMES[c.type]}" transform="translate(${c.x} ${c.y})"><title>${esc(c.id)} · ${M.NAMES[c.type]}${c.benchRole?' · '+esc(c.benchRole):''}${description?' · '+esc(description):''}</title><rect class="part-hit" x="${hit[0]}" y="${hit[1]}" width="${hit[2]}" height="${hit[3]}" rx="8"/><g class="part-ink" transform="rotate(${c.rotation})${c.schematicFlipX?' scale(-1 1)':c.schematicFlipY?' scale(1 -1)':''}">${shape}</g><g data-label-block="${c.id}"><text class="part-name" x="${x}" y="${nameY}" text-anchor="${anchor}">${esc(c.id)}</text>${value?`<text class="part-value" x="${x}" y="${valueY}" text-anchor="${anchor}">${esc(value)}</text>`:''}</g></g>`;
     }
     point(e){return new DOMPoint(e.clientX,e.clientY).matrixTransform(this.svg.getScreenCTM().inverse());}
     reveal(ref){const p=this.port(ref);if(p.x<this.view.x+35||p.x>this.view.x+this.view.w-35||p.y<this.view.y+35||p.y>this.view.y+this.view.h-35){this.view.x=p.x-this.view.w/2;this.view.y=p.y-this.view.h/2;}this.draw();this.callbacks.view?.();}

@@ -535,6 +535,7 @@
     details.hidden=!window.GuidedSchematic.hasModelDetails(full,p.type);
     details.setAttribute('aria-pressed',String(!details.hidden&&showSchematicDetails));
     const d=!details.hidden&&showSchematicDetails?full:window.GuidedSchematic.layout(full,p.type,p);
+    d.compactComponentLabels=true;
     d.opampPinLabels=renderOpampPinout(p.type,full.components.filter(part=>part.type==='U').map(part=>part.id));
     if(project.analysis==='time'&&S.extra.is(p.type)){
       guidedMeasureTraces=window.GuidedMeasurePoints.describe(p,full);
@@ -628,7 +629,18 @@
   });
   $('inspectorContent').addEventListener('click',e=>{if(e.target.closest('#balanceResistors')){const p=params();p.R3=p.R1;p.R4=p.Rf;renderInspector();calculate();persist();}});
   $('resetCircuit').addEventListener('click',()=>{projectEpoch++;project.circuits[current().type]=M.defaults(current().type);window.GuidedTrials.select(project,'',M.CATALOG);delete project.layouts[current().type];selected=null;for(const key of Object.keys(units))delete units[key];renderInspector();fitDiagram();calculate();persist(true);toast('Valori iniziali ripristinati.');});
-  $('rotateComponent').addEventListener('click',()=>{if(!networkDiagram(params())){diagram.rotate();return;}const id=params().type==='rc'&&selected==='R'?'R1':params().type==='rc'&&selected==='C'?'C1':selected,c=realDiagram.doc.components.find(c=>c.id===id);if(c&&['R','C','L'].includes(c.type)){(project.layouts[params().type]??={})[id]={x:c.x,y:c.y,rotation:(c.rotation+90)%360};drawDiagram();persist();}});$('diagramIn').addEventListener('click',()=>activeDiagram().zoom(1.2));$('diagramOut').addEventListener('click',()=>activeDiagram().zoom(1/1.2));$('diagramFit').addEventListener('click',()=>activeDiagram().fit());
+  $('rotateComponent').addEventListener('click',()=>{if(!networkDiagram(params())){diagram.rotate();return;}const id=params().type==='rc'&&selected==='R'?'R1':params().type==='rc'&&selected==='C'?'C1':selected,c=realDiagram.doc.components.find(c=>c.id===id);if(c&&['R','C','L'].includes(c.type)){(project.layouts[params().type]??={})[id]={x:c.x,y:c.y,rotation:(c.rotation+90)%360};drawDiagram();persist();}});
+  $('diagramIn').addEventListener('click',()=>{
+    const drawing=activeDiagram();
+    if(narrowViewport.matches&&drawing===realDiagram){
+      const height=drawing.svg.querySelector('.part-value')?.getBoundingClientRect().height;
+      // Bring schematic text up to reading size in one step from a dense overview.
+      if(height>0&&height<10){drawing.zoom(14/height);return;}
+    }
+    drawing.zoom(1.2);
+  });
+  $('diagramOut').addEventListener('click',()=>activeDiagram().zoom(1/1.2));
+  $('diagramFit').addEventListener('click',()=>activeDiagram().fit());
   $('guidedSchematicDetails').addEventListener('click',()=>{
     showSchematicDetails=!showSchematicDetails;
     if(!showSchematicDetails)selected=null;

@@ -544,8 +544,15 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
 .pinout-supply span{white-space:nowrap}
 .pinout-supply b{margin-left:3px}
 @media(max-width:760px){.guided-pinout>summary{min-height:40px;padding-block:10px}}
+#realSchematic .part-name{fill:#344d70;font-size:15px}
+#realSchematic .part-value{fill:#2949ae;font-size:14px}
 #realSchematic .free-terminal :is(.mos-pin-label,.opamp-pin-label),#schematic .opamp-pin-label{fill:#233d64;font-size:14px;stroke:#fcfdff;stroke-width:3px;paint-order:stroke;font-weight:650}
 #schematic .opamp-pin-label{pointer-events:none}
+@media(max-width:760px){
+ #schematicStage:not([hidden]){display:flex;flex-direction:column}
+ #schematicStage>svg{flex:1 1 0;min-height:0}
+ #schematicStage>.canvas-interaction-hint{position:static;align-self:flex-start;flex:none;margin:4px 8px}
+}
 
 .plot-measure-reference{flex-basis:100%;margin:0;color:#516784;font-size:11px}
 #plotLegend .legend-button small{display:block;font-size:11px;font-weight:450;color:#526681;text-decoration:none}

@@ -17,6 +17,9 @@ const {env,document,click,flush,waitFor,change,fill}=new Function('require','__d
  const portable=env.GuidedLab.snapshot();click('[data-bb-lab-close]');env.GuidedLab.load(portable);await flush();env.BreadboardWorkbench.refresh();click('[data-bb-command="lab-check"]');assert.equal(q('[data-bb-check-status="part:R1"]').value,'checked');click('[data-bb-lab-close]');
  click('.bb-part-list [data-bb-part="R1"]');fill('.bb-property [data-bb-field="value"]','20k');await flush();click('[data-bb-command="lab-check"]');assert.equal(q('[data-bb-check-status="part:R1"]').value,'review');assert.match(q('[data-bb-check-row="part:R1"]').textContent,/Montaggio cambiato/);assert.equal(q('[data-bb-check-note="part:R1"]').value,'Verificato con tester');click('[data-bb-lab-close]');
  console.log('PASS manual status, notes, filters, save/reopen and review after a changed component');
+ assert.equal(q('[data-bb-command="build-start"]').textContent,'Inizia montaggio');
+ click('[data-bb-command="build-start"]');click('[data-bb-command="build-stop"]');
+ assert.equal(q('[data-bb-command="build-start"]').textContent,'Continua montaggio');
  click('[data-bb-command="build-start"]');click('[data-bb-command="build-next"]');click('[data-bb-command="build-next"]');
  const current=q('[data-bb-build-text]').textContent;assert.match(current,/3 \/ 24/);change('[data-bb-build-status]','mounted');change('[data-bb-guide-note]','Montaggio parziale');
  click('[data-bb-command="build-stop"]');click('[data-bb-command="build-start"]');assert.equal(q('[data-bb-build-text]').textContent,current);assert.equal(q('[data-bb-build-status]').value,'mounted');assert.equal(q('[data-bb-guide-note]').value,'Montaggio parziale');

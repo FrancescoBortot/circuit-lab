@@ -89,12 +89,21 @@
 .bb-guide{position:sticky;top:0;z-index:6;padding:8px 12px;background:#f3f8ed;border-top:2px solid #28764e;border-bottom:1px solid #b9ceb0;box-shadow:0 3px 9px #1f482b12;color:#294b35}
 .bb-guide .bb-guide-heading{display:flex;justify-content:space-between;align-items:center;gap:7px 12px;flex-wrap:wrap;padding:0}
 .bb-guide-title{display:flex;gap:9px;align-items:baseline;flex-wrap:wrap}.bb-guide h2{margin:0;font-size:14px;line-height:1.3;font-weight:700;color:#254b33}
-.bb-guide-title>span{font-size:10px;color:#5b7252}
 .bb-guide-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.bb-guide-tools>[data-bb-command=help]{font-size:11px;padding:5px 8px;background:#fffef9}
+.bb-workbench .bb-primary{min-height:36px;background:#226342;color:#fff;border-color:#226342;font-size:12px;font-weight:650}
+.bb-workbench .bb-primary:hover{background:#194f33;color:#fff}
+.bb-menu>summary{display:list-item;cursor:pointer;padding:7px 8px;border:1px solid #cdd9c8;border-radius:6px;background:#fffef9;color:#2c5438;font-size:12px;line-height:1.35}
+.bb-menu[open]>summary{background:#e2efd7;border-color:#7aa267}
+.bb-menu-panel{position:absolute;z-index:7;top:100%;right:10px;width:min(380px,calc(100% - 20px));max-height:48dvh;overflow:auto;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:12px;background:#fffef9;border:1px solid #cfdbca;border-radius:8px;box-shadow:0 6px 20px #273e2520}
+.bb-toolbar{position:relative;z-index:4}
+.bb-menu-panel .bb-framing-switch>button,.bb-menu-panel .bb-wiring-switch>button{flex:1}
+.bb-menu-panel .bb-visible-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:5px}
+.bb-menu-panel [data-bb-guide-progress]{font-weight:650}
 .bb-framing-switch{display:flex;gap:2px;padding:2px;background:#e5eddf;border:1px solid #c2d3b8;border-radius:6px}
 .bb-framing-switch button{min-height:27px;border:0;background:transparent;padding:4px 8px;font-size:11px;font-weight:600;border-radius:4px}
 .bb-framing-switch button[aria-pressed=true]{background:#fff;color:#21613e;box-shadow:0 1px 3px #213c2720}
-.bb-guide .bb-guide-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:6px;margin-top:7px;padding:0}
+.bb-guide .bb-guide-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0}
+.bb-guide .bb-guide-steps [data-bb-command=next]{grid-column:1/-1;grid-row:auto}
 .bb-guide-steps button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:5px 9px;border:1px solid #c0d2b7;background:#fffef9;border-radius:6px;text-align:left}
 .bb-guide-steps strong{font-size:12px;line-height:1.3;font-weight:600;color:#35543c}
 .bb-step-number{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:#e9f0e3;color:#44633d;font-size:11px;font-weight:700}
@@ -109,8 +118,8 @@
 .bb-help-dialog button{flex:none;padding:7px 10px;border:1px solid #bdceb5;border-radius:6px;background:#fffef9;color:#31573c;font-size:12px;cursor:pointer}
 .bb-help-content{padding:16px 20px 22px;font-size:13px;line-height:1.6}.bb-help-intro{margin:0 0 16px}.bb-help-content figure{margin:0 0 18px}.bb-help-content svg{display:block;width:100%;height:auto}.bb-help-content figcaption{margin-top:6px;font-size:11px;color:#667b5b}
 .bb-help-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 24px}.bb-help-grid h3{margin:0 0 5px;font-size:14px;color:#2d573a}.bb-help-grid p{margin:0}.bb-help-tip{margin:18px 0 0;padding:12px;border-radius:7px;background:#edf4e5}
-@media(max-width:1050px){.bb-guide-title>span{display:none}.bb-guide-steps button{gap:5px;padding:5px}.bb-guide-steps strong{font-size:11px}}
-@media(max-width:760px){.bb-guide{padding:7px 8px}.bb-guide .bb-guide-heading{gap:6px}.bb-guide h2{font-size:13px}.bb-guide-tools{gap:5px}.bb-guide-tools>[data-bb-command=help]{font-size:10px}.bb-framing-switch button{font-size:10px;padding:4px 6px}.bb-guide .bb-guide-steps{grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:5px;margin-top:6px}.bb-guide-steps button{min-height:34px}.bb-guide-steps [data-bb-command=next]{grid-column:3;grid-row:1/3}.bb-guide-steps strong{font-size:11px}.bb-step-number{width:20px;height:20px}.bb-properties,.bb-connection-strip{position:static}.bb-help-grid{grid-template-columns:1fr;gap:16px}.bb-help-dialog>header{padding:12px}.bb-help-dialog h2{font-size:18px}.bb-help-content{padding:14px}.bb-help-dialog button{font-size:11px}}
+@media(max-width:1050px){.bb-guide-steps button{gap:5px;padding:5px}.bb-guide-steps strong{font-size:11px}}
+@media(max-width:760px){.bb-guide{padding:7px 8px}.bb-guide .bb-guide-heading{gap:6px}.bb-guide h2{font-size:13px}.bb-guide-tools{gap:5px}.bb-guide-tools>[data-bb-command=help]{font-size:10px}.bb-framing-switch button{font-size:10px;padding:4px 6px}.bb-guide .bb-guide-steps{gap:5px}.bb-guide-steps button{min-height:34px}.bb-guide-steps strong{font-size:11px}.bb-step-number{width:20px;height:20px}.bb-properties,.bb-connection-strip{position:static}.bb-help-grid{grid-template-columns:1fr;gap:16px}.bb-help-dialog>header{padding:12px}.bb-help-dialog h2{font-size:18px}.bb-help-content{padding:14px}.bb-help-dialog button{font-size:11px}}
 
 /* The electrical reference follows the entire assembly, with independent zoom. */
 .bb-schema-wrap{padding:10px 12px;background:#fffef9;border-bottom:1px solid #d7e2d0}
@@ -143,6 +152,18 @@
 .bb-schema-viewport{user-select:none;-webkit-user-select:none;cursor:pointer}
 .bb-schema-viewport.canvas-interaction-active{cursor:grab}
 .bb-schema-viewport.canvas-interaction-active:active{cursor:grabbing}
+.bb-location[hidden]{display:none}
+.bb-location{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;padding:6px 12px;background:#edf5eb;color:#244633;font-size:12px}
+.bb-schema-wrap .bb-location{margin-bottom:6px;border-radius:6px}
+.bb-visual>.bb-location{position:sticky;top:var(--bb-guide-height,0px);z-index:3}
+.bb-location-ring{display:none;pointer-events:none;fill:none;stroke:#9b4b10;stroke-width:2.5;vector-effect:non-scaling-stroke}
+.bb-location-selected>.bb-location-ring,.bb-mapped-holes .bb-hit:is(:hover,:focus-visible)>.bb-location-ring{display:block}
+.bb-workbench .bb-pin-number,.bb-schema .bb-node-detail,.bb-schema .bb-schematic-value,.bb-board .bb-row-detail{display:none}
+.bb-show-all-pins .bb-pin-number,.bb-pin-context>.bb-pin-number,.bb-build-current>.bb-pin-number,.bb-location-selected>.bb-node-detail,.bb-part-selected>.bb-schematic-value,.bb-board .bb-row-detail.bb-row-active{display:block}
+.bb-board .bb-row-active{fill:#934710;font-size:12px;font-weight:700}
+.bb-property-panel{min-width:0;scroll-margin-top:calc(var(--bb-guide-height,60px) + 10px)}
+.bb-property-panel>summary{cursor:pointer;padding:9px 4px;color:#294b35;font-size:12px;font-weight:650}
+.bb-property-panel[open]>summary{margin-bottom:5px;border-bottom:1px solid #dce5d3}
 
 /* Connection cards are readable at the bench; extra routes stay on demand. */
 .bb-layout{grid-template-columns:minmax(0,1fr) minmax(280px,320px)}
@@ -164,7 +185,6 @@
 
 .bb-guide .bb-build-panel{flex-wrap:wrap;align-items:start}.bb-build-panel>span{flex-basis:100%;font-weight:400}.student-build-action,.student-build-reason{display:block;margin-bottom:5px}.student-build-action{font-weight:600}.bb-build-panel>span>small{font-size:11px;font-weight:400;color:#526c49}
 .bb-build-operation{display:flex;align-items:start;gap:12px;flex-basis:100%;font-size:12px}.bb-build-operation>label{display:grid;gap:4px;min-width:150px}.bb-build-operation select,.bb-build-index textarea{border:1px solid #bccdb5;border-radius:6px;padding:7px;background:#fff;color:#294335;max-width:100%;font:inherit}.bb-build-index{flex:1;min-width:0}.bb-build-index summary{padding:10px 0;cursor:pointer}.bb-build-index>label{display:grid;gap:4px;margin:8px 0}.bb-build-index select{width:100%}.bb-optional-checks{margin:12px 0}.bb-optional-checks label{display:flex;align-items:start;gap:8px;font-size:12px;line-height:1.5;margin:8px 0}.bb-optional-checks input{margin-top:3px;flex:none}.bb-build-panel>details{flex-basis:100%}
-.bb-build-panel [data-bb-command=build-return]{background:#e5efd9;border-color:#628a51}
 @media(max-width:760px){.bb-build-operation{flex-direction:column;gap:0}.bb-build-index,.bb-build-operation>label{width:100%}.bb-guide:has(.bb-build-panel:not([hidden])){position:relative}.bb-build-panel button{min-height:40px}}
 
 .bb-wire-label{display:none}.bb-cable-selected .bb-wire-label{display:block}

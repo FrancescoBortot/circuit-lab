@@ -225,7 +225,13 @@
  function renderProperties(){const host=root.querySelector('.bb-property');if(!model||model.empty){host.innerHTML='';return;}const c=model.parts.find(c=>c.id===state.part)||model.sources.find(c=>c.id===state.part);const show=html=>{replaceMarkup(host,html);host.dataset.bbEditOwner=c?.id||'';};
   if(c){const part=c.component||c;let html='<button class="bb-jump-board" data-bb-command="show-board">↑ Banco</button><button class="bb-clear-selection" data-bb-command="clear" aria-label="Deseleziona componente">×</button><h3>'+esc(c.auxiliary?(c.id.endsWith('+')?'C+':'C−'):c.id)+(c.type==='U'?' · TL082C':B.partLabel(c)?' · '+B.partLabel(c):'')+'</h3>';
    if(c.type==='V'){html+=terminalCards(c)+'<p>Modifica il canale direttamente sul generatore.</p><button data-bb-source="'+esc(c.id)+'">Modifica canale</button>';show(html);return;}
-   if(c.type==='U'&&model.sectionsPerChip===2)html+='<p><strong>'+esc(c.packageId)+' · sezione '+esc(c.section)+'</strong> · '+(c.section==='B'?'pin 5 (+), 6 (−), 7 (OUT). Alimentazioni condivise ai pin 4 e 8.':'pin 1 (OUT), 2 (−), 3 (+). Alimentazioni comuni ai pin 4 e 8.')+'</p>';
+   if(c.type==='U'&&model.sectionsPerChip===2){
+    html+=`<p><strong>${esc(c.packageId)} · Sezione ${esc(c.section)}</strong></p>`;
+    if(c.section==='B'){
+     const {positive,negative}=window.OpampPinout.supply;
+     html+=`<div class="pinout-supply"><strong>Alimentazione condivisa</strong><span>V+ <b>pin ${positive}</b></span><span>V− <b>pin ${negative}</b></span></div>`;
+    }
+   }
    html+=terminalCards(c);
    if(!c.auxiliary&&['R','C','L','U'].includes(c.type)){html+='<details class="bb-edit-part"><summary>'+esc(c.type==='U'?'Modello e alimentazione':'Valore · '+R.fmt(part.value,{R:'Ω',C:'F',L:'H'}[c.type]))+'</summary>';
     if(['R','C','L'].includes(c.type))html+=input('Valore','value',part.value,c.type==='R'?'kΩ':c.type==='C'?(c.polarized?'µF':'nF'):'mH',c.type==='R'?1e3:c.type==='C'?(c.polarized?1e-6:1e-9):1e-3);

@@ -498,9 +498,10 @@
   }
 
   let showSchematicDetails=false,schematicType;
-  const {supply:opampSupply}=window.OpampPinout;
-  $('guidedOpampSupplyPlus').textContent='pin '+opampSupply.positive;
-  $('guidedOpampSupplyMinus').textContent='pin '+opampSupply.negative;
+  for(const [id,pinout] of [['guidedOpampSupply',window.OpampPinout],['guidedMosSupply',window.MosPinout]]){
+    $(id+'Plus').textContent='pin '+pinout.supply.positive;
+    $(id+'Minus').textContent='pin '+pinout.supply.negative;
+  }
   function renderOpampPinout(type,ids){
     const {forParts,sections,terminals}=window.OpampPinout;
     const parts=forParts(ids,type,project.assemblyStudy?.sectionsPerChip);
@@ -523,10 +524,10 @@
   function drawDiagram(p=params()){
     const real=networkDiagram(p),wasHidden=$('realSchematic').hasAttribute('hidden');$('realSchematic').toggleAttribute('hidden',!real);$('schematic').toggleAttribute('hidden',real);
     if(schematicType!==p.type){showSchematicDetails=false;schematicType=p.type;}
-    const details=$('guidedSchematicDetails');
+    const details=$('guidedSchematicDetails'),mosTable=$('guidedMosPinout');
     guidedMeasureTraces=[];
     if(!real){
-      $('guidedMosPinout').hidden=true;details.hidden=true;
+      mosTable.hidden=true;mosTable.open=false;details.hidden=true;
       renderOpampPinout(p.type,p.type==='rc'?[]:['U1']);
       diagram.render(p,project.layouts[p.type]||{},selected);return;
     }
@@ -542,9 +543,13 @@
     }
     const pinout=window.MosPinout.transistors(d,p.type),pinList=$('guidedMosPinList');
     d.mosPinLabels=Object.fromEntries(pinout.flatMap(({id,pins})=>pins.map(pin=>[id+':'+pin.terminal,pin])));
-    const labels=pinout.map(({id,pins})=>'<li><strong>'+id+'</strong>'+pins.map(({name,number})=>'<span>'+name+' <b>'+number+'</b></span>').join('')+'</li>').join('');
+    const labels=pinout.map(({id,pins})=>{
+      const {g,d,s}=Object.fromEntries(pins.map(({terminal,number})=>[terminal,number]));
+      return `<tr><th scope="row">${esc(id)}</th><td>${g}</td><td>${d}</td><td>${s}</td></tr>`;
+    }).join('');
     if(pinList.innerHTML!==labels)pinList.innerHTML=labels;
-    $('guidedMosPinout').hidden=!pinout.length;
+    mosTable.hidden=!pinout.length;
+    if(mosTable.hidden)mosTable.open=false;
     d.settings.analysis=project.analysis==='bode'?'bode':S.isCharacteristic(project.analysis)?'dc':'time';
     for(const c of d.components)if(project.layouts[p.type]?.[c.id])Object.assign(c,project.layouts[p.type][c.id]);
     const id=p.type==='rc'&&selected==='R'?'R1':p.type==='rc'&&selected==='C'?'C1':selected;

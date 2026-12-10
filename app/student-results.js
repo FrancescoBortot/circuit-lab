@@ -3,16 +3,18 @@
  const panels=new Map(),F=window.LabModel.format;
  for(const [free,selector] of [[false,'#appLayout .plot-bottom'],[true,'#freeWorkspace .free-results-bottom']]){
   const readout=document.querySelector(selector),details=document.createElement('details');
-  const summary=document.createElement('summary'),box=document.createElement('div');
+  const summary=document.createElement('summary'),measurements=document.createElement('section'),heading=document.createElement('h3'),box=document.createElement('div');
   const timeline=free?null:document.getElementById('timeline');
   details.className='graph-details';summary.textContent=free?'Misure del grafico':'Misure e riproduzione';
-  box.className='student-result-metrics';box.setAttribute('aria-label','Letture principali della curva');
-  details.append(summary,box);
+  measurements.className='graph-measurements';heading.textContent='Letture dell’intera curva calcolata';
+  box.className='student-result-metrics';measurements.append(heading,box);
+  details.append(summary);
   if(timeline){
    details.append(timeline);
    details.addEventListener('toggle',()=>{if(!details.open)document.dispatchEvent(new Event('student-plot-details-closed'));});
   }
-  readout.after(details);panels.set(free,{details,box,timeline});
+  details.append(measurements);
+  readout.after(details);panels.set(free,{details,summary,measurements,box,timeline});
  }
  let queued=false;
  function update(){
@@ -20,9 +22,12 @@
   const e=window.circuitEditor,free=e.active;
   const config=free?(e.result&&!e.busy&&!e.fieldError&&e.plot.data.length&&e.lastPlotAnalysis===e.doc.settings.analysis?e.plot.config:null):window.GuidedLab.plotSnapshot();
   const rows=window.StudentTools.readings(config?{...config,pulse:config.pulse||(free&&e.doc.settings.analysis==='time'?window.LabMeasurements.excitation(e.doc):null)}:null);
-  const {details,box,timeline}=panels.get(free),key=JSON.stringify(rows);
-  details.hidden=!rows.length&&(!timeline||timeline.hidden);
-  box.hidden=!rows.length;
+  const {details,summary,measurements,box,timeline}=panels.get(free),key=JSON.stringify(rows);
+  const hasPlayback=Boolean(timeline&&!timeline.hidden);
+  const title=hasPlayback?'Misure e riproduzione':'Misure del grafico';
+  if(summary.textContent!==title)summary.textContent=title;
+  details.hidden=!rows.length&&!hasPlayback;
+  measurements.hidden=!rows.length;
   if(free){
    const estimates=document.getElementById('freeEstimatedValues');
    const status=e.busy?'Calcolo in corso.':e.result&&!e.fieldError&&e.doc.settings.analysis==='op'?'Le letture DC sono nella tabella dei risultati.':'Nessuna stima disponibile per l’analisi attuale.';
@@ -41,7 +46,7 @@
   for(const row of rows){
    const button=document.createElement('button'),title=document.createElement('span'),value=document.createElement('strong');
    title.textContent=row.label;value.textContent=F(row.value,row.unit,5);
-   button.append(title,value);button.title='Mostra questo campione sulla curva';
+   button.type='button';button.append(title,value);button.title='Porta il cursore al campione associato';
    button.addEventListener('click',()=>{
     if(free){if(!e.result||e.busy||e.fieldError)return;e.plot.inspectSample(row.index);}
     else window.GuidedLab.inspectSample(row.index);

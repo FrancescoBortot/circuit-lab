@@ -10,17 +10,36 @@ dialog>.dialog-heading{position:sticky;top:-26px;z-index:15;background:white;pad
 @media(min-width:761px){.schematic-stage{height:min(var(--diagram-height),max(120px,calc(100dvh - 515px)))}.analysis-pane{min-height:310px}}
 /* Readable trace keys mirror the actual line color and dash pattern. */
 .plot-meta{flex-wrap:wrap;gap:8px;padding-block:8px}.plot-legend,.free-legend{height:auto;min-height:36px;gap:8px;flex-wrap:wrap;white-space:normal;overflow:visible}.plot-legend .legend-button,.free-legend button[data-free-trace]{display:inline-flex;align-items:center;gap:8px;border:1px solid #dce4f1;border-radius:7px;background:#f8faff;color:#30476b;font-size:12px;font-weight:600;line-height:1.35;padding:7px 10px;min-height:34px;text-align:left;white-space:normal}.trace-swatch{width:36px;height:12px;flex:0 0 36px}.plot-legend .legend-button[aria-pressed=false],.free-legend button[data-free-trace][aria-pressed=false]{opacity:1;color:#6b7990;background:#f1f3f7;border-style:dashed}.legend-button[aria-pressed=false] span,[data-free-trace][aria-pressed=false] span{text-decoration:line-through}.legend-button[aria-pressed=false] .trace-swatch,[data-free-trace][aria-pressed=false] .trace-swatch{opacity:.4}.free-physical-legend{font-size:12px}
-/* Playback is intentionally a held reading, with a separate physical time axis. */
-.analysis-pane .timeline{height:auto;min-height:96px;padding:9px 14px;display:flex;flex-direction:column;align-items:stretch;gap:7px;background:#fafbff}.playback-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.playback-actions button,.playback-actions select{border:1px solid #d4def0;border-radius:6px;background:white;color:#354e79;font:inherit;font-size:11px;min-height:30px;padding:5px 8px}.playback-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;cursor:pointer}.playback-actions #playButton{color:#3155d3;background:#edf2ff;min-width:100px}.playback-actions #playButton[aria-pressed=true]{background:#4264ef;color:white}.playback-actions svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8}.playback-actions label{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:11px;color:#516785}.playback-position{display:flex;align-items:center;gap:12px}.timeline .playback-position input{flex:1;height:8px}.playback-position span{font-size:11px;white-space:nowrap;color:#516785}.timeline small{font-size:10px;line-height:1.4;color:#52698a}.playback-actions button:focus-visible,.playback-actions select:focus-visible,.legend-button:focus-visible,[data-free-trace]:focus-visible{outline:2px solid #4264ef;outline-offset:2px}
+/* Playback operates on the visible part of an already calculated curve. */
+.analysis-pane .timeline{display:grid;gap:12px;padding:12px 14px;background:#f7f9fd}
+.analysis-pane .timeline[hidden]{display:none}
+.playback-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 14px}
+.playback-heading h3,.graph-measurements h3{margin:0;color:#233c61;font-size:13px;font-weight:700}
+.playback-actions,.playback-selects{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.playback-actions button,.playback-selects select{min-height:36px;border:1px solid #cbd9ed;border-radius:7px;background:#fff;color:#2d4b75;font:inherit;padding:5px 8px}
+.playback-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px}
+.playback-actions #playButton{min-width:99px;background:#edf2ff;color:#274dae;font-weight:650}
+.playback-actions #playButton[data-playing]{background:#3256c6;color:#fff}
+.playback-actions svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.75}
+.playback-position{display:grid;min-width:0;gap:3px}
+.playback-current,.playback-bounds{display:flex;justify-content:space-between;align-items:baseline;gap:8px;color:#405777;font-size:12px}
+#readingTime{font-weight:700;color:#284a87;overflow-wrap:anywhere;text-align:right}
+.analysis-pane .playback-position input{box-sizing:border-box;width:100%;height:28px;min-width:0;margin:0}
+.playback-options{min-width:0;color:#405777;font-size:12px}
+.playback-options summary{display:list-item;padding:5px 0;cursor:pointer}
+.playback-selects{gap:7px 12px;margin-block:5px}
+.playback-selects label{display:flex;align-items:center;flex-wrap:wrap;column-gap:5px}
+.playback-options p{margin:6px 0 0;line-height:1.4}
+.playback-actions button:focus-visible,.timeline :is(input,summary,select):focus-visible,.legend-button:focus-visible,[data-free-trace]:focus-visible{outline:2px solid #4264ef;outline-offset:2px}
 @media(min-width:761px){.schematic-stage{height:min(var(--diagram-height),max(120px,calc(100dvh - 595px)))}.analysis-pane{min-height:390px}}
-@media(max-width:760px){.playback-actions label{margin-left:0}.plot-legend .legend-button,.free-legend button[data-free-trace]{font-size:12px}.analysis-pane .timeline{min-height:110px}}
+@media(max-width:760px){.plot-legend .legend-button,.free-legend button[data-free-trace]{font-size:12px}.playback-actions button{min-height:40px;min-width:40px}}
 /* Keep reading controls beside the values; shorter windows can scroll the work area. */
-.analysis-pane .timeline{order:3}.analysis-pane .cursor-toolbar{order:4}.analysis-pane .plot-area{order:5}.workbench{overflow-y:auto}.schematic-pane{flex-shrink:0}.analysis-pane{flex-shrink:0;min-height:420px}
+.analysis-pane .cursor-toolbar{order:4}.analysis-pane .plot-area{order:5}.workbench{overflow-y:auto}.schematic-pane{flex-shrink:0}.analysis-pane{flex-shrink:0;min-height:420px}
 .plot-bottom .readout .input-value strong{color:#627d99}.plot-bottom .readout .second-input-value strong{color:#148773}
 /* Each pane keeps a useful size; the user chooses what deserves the viewport. */
 :root{--diagram-height:clamp(320px,44vh,520px)}
 .workspace-views{display:flex;flex-wrap:wrap;gap:6px;flex-shrink:0;margin-bottom:10px;position:sticky;top:0;z-index:20;padding:5px 0;background:#f6f8fb}.workspace-views button{border:1px solid #d7e1f1;border-radius:7px;background:white;color:#456087;padding:7px 11px;font-size:11px;min-height:32px}.workspace-views button[aria-pressed=true]{background:#eaf0ff;border-color:#a8bafa;color:#3154d2;font-weight:600}
 .workbench .schematic-stage{height:var(--diagram-height);min-height:280px;max-height:700px}.workbench .analysis-pane{min-height:500px}.workbench[data-workbench-view=circuit] .analysis-pane,.workbench[data-workbench-view=plot] .schematic-pane,.workbench:not([data-workbench-view=both]) .pane-divider{display:none}.workbench[data-workbench-view=circuit] .schematic-pane{flex:1;display:flex;flex-direction:column;min-height:380px}.workbench[data-workbench-view=circuit] .schematic-stage{flex:1;height:auto;max-height:none}.workbench[data-workbench-view=plot] .analysis-pane{flex:1}.reading-mode-label{margin-left:0!important}.playback-actions .reading-mode-label{margin-right:4px}.playback-actions #readingMode{font-weight:600;color:#3154d2}.analysis-pane .timeline{order:5;min-height:100px}.analysis-pane .cursor-toolbar{order:3}.analysis-pane .plot-area{order:4;min-height:180px}.label-leader{fill:none;stroke:#9b89ad;stroke-width:1;stroke-dasharray:3 4;pointer-events:none}.analysis-actions #hideGuidedPlot{font-size:21px;color:#526d94}
-@media(max-width:760px){.workspace-views button{flex:1}.workbench .schematic-stage{min-height:300px}.workbench .analysis-pane{min-height:550px}.playback-actions label{margin-left:0!important}}
+@media(max-width:760px){.workspace-views button{flex:1}.workbench .schematic-stage{min-height:300px}.workbench .analysis-pane{min-height:550px}}
 .free-center{overflow-y:auto}.free-center .free-drawing{flex:none;height:clamp(380px,44vh,560px);min-height:380px}.free-center .free-results{height:420px;min-height:420px}.free-center[data-workbench-view=circuit] .free-results,.free-center[data-workbench-view=plot] .free-drawing{display:none}.free-center[data-workbench-view=circuit] .free-drawing{flex:1;height:auto;min-height:380px}.free-center[data-workbench-view=plot] .free-results{flex:1;height:auto;min-height:420px}
 .label-backplate{fill:#fcfdff;fill-opacity:.97;stroke:none;pointer-events:none}

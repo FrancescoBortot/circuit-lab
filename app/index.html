@@ -118,11 +118,30 @@
       <div class="plot-meta"><div id="plotLegend" class="plot-legend"></div><button class="rc-launch" data-open-rc id="guidedRCAnalysis">Misura τ</button><p id="guidedTraceReference" class="plot-measure-reference" hidden></p><span id="calculationStatus" class="calculation-status">Aggiornamento automatico</span></div>
       <div class="plot-area"><svg id="plot" role="img" tabindex="0" aria-label="Grafico interattivo: rotella per zoom, trascina per spostare, frecce per il cursore."></svg></div>
       <div class="plot-bottom"><div class="readout" id="readout" tabindex="0" aria-label="Letture dei cursori, scorri per tutte le sonde"></div><div class="plot-tools"><button id="plotOut" class="icon-button" aria-label="Riduci grafico"><svg><use href="#i-minus"/></svg></button><button id="plotIn" class="icon-button" aria-label="Ingrandisci grafico"><svg><use href="#i-plus"/></svg></button><button id="plotFit" class="icon-button" aria-label="Mostra tutto il grafico"><svg><use href="#i-fit"/></svg></button></div></div>
-      <div class="timeline" id="timeline" role="group" aria-label="Lettura del transitorio">
-        <div class="playback-actions"><label class="reading-mode-label" for="readingMode">Lettura <select id="readingMode"><option value="steps">A passi</option><option value="continuous">Continua</option></select></label><button id="readingStart" title="Torna all’inizio dell’intervallo visibile">↤ Inizio</button><button id="readingBack" title="Indietro dell’1% dell’intervallo visibile">← Passo</button><button id="playButton" aria-label="Riproduci la lettura a passi" aria-pressed="false"><svg><use href="#i-play"/></svg><span>Riproduci</span></button><button id="readingNext" title="Avanti dell’1% dell’intervallo visibile">Passo →</button><label for="readingDelay"><span id="readingDelayLabel">Ogni passo</span> <select id="readingDelay"><option value="2000">2 s</option><option value="1000" selected>1 s</option><option value="500">0,5 s</option><option value="250">0,25 s</option></select></label></div>
-        <div class="playback-position"><input type="range" id="timeCursor" min="0" max="10000" value="1500" aria-label="Istante di lettura"><span id="timelineDuration"></span></div>
-        <small id="readingHint">Un passo = 1% dell’intervallo visibile. I valori restano fermi tra i passi; il tempo del circuito non cambia.</small>
-      </div>
+      <section class="timeline" id="timeline" aria-labelledby="readingTitle" hidden>
+        <div class="playback-heading">
+          <h3 id="readingTitle">Riproduzione del transitorio</h3>
+          <div class="playback-actions">
+            <button type="button" id="playButton"><svg aria-hidden="true"><use href="#i-play"/></svg><span>Riproduci</span></button>
+            <button type="button" id="readingStart" aria-label="Torna all’inizio visibile" title="Torna all’inizio visibile">↤</button>
+            <button type="button" id="readingBack" aria-label="Un passo indietro" title="Indietro dell’1% dell’intervallo visibile">←</button>
+            <button type="button" id="readingNext" aria-label="Un passo avanti" title="Avanti dell’1% dell’intervallo visibile">→</button>
+          </div>
+        </div>
+        <div class="playback-position">
+          <div class="playback-current"><label id="readingCursorLabel" for="timeCursor">Cursore</label><span id="readingTime"></span></div>
+          <input type="range" id="timeCursor" min="0" max="10000" value="0" aria-describedby="readingBounds">
+          <div id="readingBounds" class="playback-bounds"><span><span class="sr-only">Inizio visibile </span><span id="readingFrom"></span></span><span><span class="sr-only">Fine visibile </span><span id="readingTo"></span></span></div>
+        </div>
+        <details class="playback-options">
+          <summary>Opzioni di riproduzione</summary>
+          <div class="playback-selects">
+            <label for="readingMode">Movimento <select id="readingMode"><option value="steps">A passi</option><option value="continuous">Continuo</option></select></label>
+            <label for="readingDelay"><span id="readingDelayLabel">Intervallo fra passi</span> <select id="readingDelay"><option value="2000">2 s</option><option value="1000" selected>1 s</option><option value="500">0,5 s</option><option value="250">0,25 s</option></select></label>
+          </div>
+          <p>Un passo corrisponde all’1% dell’intervallo visibile. La velocità regola lo spostamento del cursore sulla curva già simulata.</p>
+        </details>
+      </section>
       <div class="result-notice" id="resultNotice" role="status" hidden></div>
       <div class="student-table" id="guidedTruthTable" hidden></div>
     </section>

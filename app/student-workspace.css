@@ -405,7 +405,12 @@ html{overscroll-behavior-y:none}
 .graph-details[hidden]{display:none}
 .graph-details>summary{padding:7px 12px;cursor:pointer;font-weight:600}
 .graph-details[open]>summary{border-bottom:1px solid #dde5f0}
-.graph-details>.student-result-metrics{margin:0}
+.graph-measurements{padding:10px 14px 12px}
+.graph-measurements[hidden]{display:none}
+.graph-measurements>.student-result-metrics{margin-top:7px;padding:0;background:transparent}
+.graph-measurements .student-result-metrics button{min-width:0;overflow-wrap:anywhere}
+.graph-measurements .student-result-metrics button:is(:hover,:focus-visible){border-color:#5273c8;background:#f6f9ff}
+.analysis-pane .timeline:not([hidden])+.graph-measurements{border-top:1px solid #dde5f0}
 @media(max-width:760px){.graph-details>summary{min-height:40px;padding-block:10px}}
 .plot-scope-controls[hidden],.plot-scope-controls [hidden]{display:none}
 .plot-scope-controls [data-trace-axes] label{

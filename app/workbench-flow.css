@@ -11,21 +11,19 @@ dialog>.dialog-heading{position:sticky;top:-26px;z-index:15;background:white;pad
 /* Readable trace keys mirror the actual line color and dash pattern. */
 .plot-meta{flex-wrap:wrap;gap:8px;padding-block:8px}.plot-legend,.free-legend{height:auto;min-height:36px;gap:8px;flex-wrap:wrap;white-space:normal;overflow:visible}.plot-legend .legend-button,.free-legend button[data-free-trace]{display:inline-flex;align-items:center;gap:8px;border:1px solid #dce4f1;border-radius:7px;background:#f8faff;color:#30476b;font-size:12px;font-weight:600;line-height:1.35;padding:7px 10px;min-height:34px;text-align:left;white-space:normal}.trace-swatch{width:36px;height:12px;flex:0 0 36px}.plot-legend .legend-button[aria-pressed=false],.free-legend button[data-free-trace][aria-pressed=false]{opacity:1;color:#6b7990;background:#f1f3f7;border-style:dashed}.legend-button[aria-pressed=false] span,[data-free-trace][aria-pressed=false] span{text-decoration:line-through}.legend-button[aria-pressed=false] .trace-swatch,[data-free-trace][aria-pressed=false] .trace-swatch{opacity:.4}.free-physical-legend{font-size:12px}
 /* Playback operates on the visible part of an already calculated curve. */
-.analysis-pane .timeline{display:grid;gap:12px;padding:12px 14px;background:#f7f9fd}
+.analysis-pane .timeline{display:flex;align-items:center;flex-wrap:wrap;gap:7px 14px;padding:8px 10px;background:#f7f9fd;border-radius:6px}
 .analysis-pane .timeline[hidden]{display:none}
-.playback-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 14px}
-.playback-heading h3,.graph-measurements h3{margin:0;color:#233c61;font-size:13px;font-weight:700}
 .playback-actions,.playback-selects{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
 .playback-actions button,.playback-selects select{min-height:36px;border:1px solid #cbd9ed;border-radius:7px;background:#fff;color:#2d4b75;font:inherit;padding:5px 8px}
 .playback-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px}
 .playback-actions #playButton{min-width:99px;background:#edf2ff;color:#274dae;font-weight:650}
 .playback-actions #playButton[data-playing]{background:#3256c6;color:#fff}
 .playback-actions svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.75}
-.playback-position{display:grid;min-width:0;gap:3px}
+.playback-position{display:grid;flex:1 1 235px;min-width:0;gap:0}
 .playback-current,.playback-bounds{display:flex;justify-content:space-between;align-items:baseline;gap:8px;color:#405777;font-size:12px}
 #readingTime{font-weight:700;color:#284a87;overflow-wrap:anywhere;text-align:right}
 .analysis-pane .playback-position input{box-sizing:border-box;width:100%;height:28px;min-width:0;margin:0}
-.playback-options{min-width:0;color:#405777;font-size:12px}
+.playback-options{flex:1 0 100%;min-width:0;color:#405777;font-size:12px}
 .playback-options summary{display:list-item;padding:5px 0;cursor:pointer}
 .playback-selects{gap:7px 12px;margin-block:5px}
 .playback-selects label{display:flex;align-items:center;flex-wrap:wrap;column-gap:5px}

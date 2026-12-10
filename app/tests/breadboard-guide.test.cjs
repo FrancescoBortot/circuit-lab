@@ -52,13 +52,20 @@ test('construction advances one operation, goes back, completes and preserves re
  for(let i=1;i<scope.constructionPlan.length;i++){scope.constructionCommand('build-next');assert.equal(scope.construction.index,i);assert.equal(scope.state.step,scope.constructionPlan[i].phase);}
  scope.constructionCommand('build-next');assert.equal(scope.construction.active,false);assert.equal(scope.state.step,3);assert.equal(JSON.stringify(model),before);
 });
-test('reference schematic zoom changes both dimensions, zooms out and fits inside its viewport',()=>{
- const svg={style:{},getAttribute:()=> '0 0 2000 600'},viewport={clientWidth:900,clientHeight:380,scrollLeft:300,scrollTop:50},output={textContent:''},settings={schemaZoom:1,zoom:1.55},scope={schemaNavigation:{interaction:{refresh(){}}},settings,root:{querySelector:s=>s==='.bb-schema'?svg:s==='.bb-schema-viewport'?viewport:output}};
- vm.createContext(scope);vm.runInContext(source.slice(source.indexOf(' function applySchemaZoom('),source.indexOf(' function constructionCommand(')),scope);
- scope.applySchemaZoom();assert.equal(svg.style.width,'2000px');assert.equal(svg.style.height,'600px');
- scope.schemaZoomCommand('schema-in');assert.equal(svg.style.width,'2400px');assert.equal(svg.style.height,'720px');assert.equal(output.textContent,'120%');
- scope.schemaZoomCommand('schema-out');scope.schemaZoomCommand('schema-out');assert.equal(svg.style.width,'1600px');assert.equal(svg.style.height,'480px');
- scope.schemaZoomCommand('schema-fit');assert.ok(parseFloat(svg.style.width)<=viewport.clientWidth);assert.ok(parseFloat(svg.style.height)<=viewport.clientHeight);assert.equal(settings.zoom,1.55);
+test('reference schematic opens centered, scales both axes and restores the entire drawing',()=>{
+ let viewBox;
+ const svg={setAttribute(name,value){assert.equal(name,'viewBox');viewBox=value.split(' ').map(Number);}},output={textContent:''};
+ const schemaContent={querySelector:()=>svg,getBoundingClientRect:()=>({left:0,top:0,width:900,height:380})};
+ const settings={zoom:1.55},scope={schemaBounds:[0,0,2000,600],schemaView:null,schemaContent,settings,root:{querySelector:()=>output},matchMedia:()=>({matches:false})};
+ vm.createContext(scope);vm.runInContext(source.slice(source.indexOf(' function schemaFrame('),source.indexOf(' function constructionCommand(')),scope);
+ scope.applySchemaView();const fit=viewBox;
+ assert.ok(fit[0]<0&&fit[1]<0&&fit[0]+fit[2]>2000&&fit[1]+fit[3]>600);
+ assert.ok(Math.abs(fit[0]+fit[2]/2-1000)<1e-8&&Math.abs(fit[1]+fit[3]/2-300)<1e-8);
+ scope.schemaZoomStep(1);assert.equal(output.textContent,'53%');
+ assert.ok(Math.abs(viewBox[2]-fit[2]/1.2)<1e-8&&Math.abs(viewBox[3]-fit[3]/1.2)<1e-8);
+ scope.schemaZoomStep(-1);scope.schemaZoomStep(-1);
+ assert.ok(viewBox[2]>fit[2]&&viewBox[3]>fit[3]);
+ scope.fitSchemaView();assert.deepEqual(viewBox,fit);assert.equal(settings.zoom,1.55);
 });
 
 test('assembly instructions and markers use the actual holes and instrument endpoints for every circuit',()=>{

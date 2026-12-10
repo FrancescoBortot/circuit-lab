@@ -114,20 +114,18 @@
 
 /* The electrical reference follows the entire assembly, with independent zoom. */
 .bb-schema-wrap{padding:10px 12px;background:#fffef9;border-bottom:1px solid #d7e2d0}
-.bb-schema-toolbar{display:flex;align-items:center;gap:7px;margin-bottom:8px;font-size:12px}.bb-schema-toolbar strong{color:#294b35}.bb-schema-toolbar span{font-size:10px;color:#657b5b;margin-right:auto}.bb-schema-toolbar button{min-width:30px}
-.bb-schema-viewport{overflow:auto;max-height:340px;min-height:150px;border:1px solid #e0e7d9;border-radius:6px;background:#fffef9;overscroll-behavior:contain}
-.bb-schema-content{width:max-content;min-width:100%}.bb-schema{max-height:none;min-height:0;width:auto;height:auto;max-width:none}
+.bb-schema-toolbar{display:flex;align-items:center;gap:7px;margin-bottom:8px;font-size:12px}.bb-schema-toolbar strong{color:#294b35}.bb-schema-toolbar span{font-size:10px;color:#657b5b}.bb-schema-toolbar button{min-width:30px}
+.bb-schema-navigation{display:flex;align-items:center;gap:3px;margin-left:auto}
+.bb-schema-navigation button{display:grid;place-items:center;min-width:34px;min-height:34px;padding:4px}
+.bb-schema-viewport{height:380px;min-width:0;overflow:hidden;border:1px solid #e0e7d9;border-radius:6px;background:#fffef9}
+.bb-schema-content,.bb-schema{width:100%;height:100%}.bb-schema{min-height:0;max-height:none}
 .bb-guide .bb-build-panel{display:flex;align-items:center;gap:6px;padding-top:8px}.bb-build-panel[hidden]{display:none!important}.bb-build-panel>span{flex:1;font-size:12px;line-height:1.4;font-weight:600}.bb-build-panel button{white-space:nowrap}.bb-build-current{filter:drop-shadow(0 0 3px #edaa25)}
-@media(max-width:760px){.bb-schema-toolbar{flex-wrap:wrap}.bb-schema-toolbar span{display:none}.bb-schema-toolbar strong{margin-right:auto}.bb-schema-viewport{max-height:270px}.bb-guide .bb-build-panel{flex-wrap:wrap}.bb-build-panel>span{flex-basis:100%}.bb-build-panel button{flex:1}}
+@media(max-width:760px){.bb-schema-toolbar{flex-wrap:wrap}.bb-schema-toolbar span{display:none}.bb-schema-viewport{height:300px}.bb-schema-navigation button{min-width:40px;min-height:40px}.bb-guide .bb-build-panel{flex-wrap:wrap}.bb-build-panel>span{flex-basis:100%}.bb-build-panel button{flex:1}}
 
 .bb-schema text{paint-order:stroke;stroke:#fffef9;stroke-width:4px;stroke-linejoin:round}
 
 .bb-schema-wrap{clear:both;border-top:1px solid #d7e2d0}
-.bb-schema-viewport{height:380px;max-height:none;min-width:0;overflow:auto}
-.bb-schema-content{width:max-content;min-width:0}
-.bb-schema{width:auto;height:auto;min-height:0;max-height:none;max-width:none;flex:none}
 [data-bb-schema-scale]{min-width:44px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
-@media(max-width:760px){.bb-schema-viewport{height:300px;max-height:none}}
 
 /* Only the operation being assembled stays at full contrast. */
 .bb-building .bb-board .bb-build-dim{opacity:.18!important}
@@ -139,10 +137,8 @@
 
 .bb-part-list button{flex-direction:column;align-items:flex-start;gap:3px;max-width:100%;white-space:normal}.bb-part-list button small{font-size:11px;font-weight:400;color:#53694e;line-height:1.35}
 
-.bb-schema-wrap{position:relative;padding-bottom:30px}
-.bb-schema-viewport.canvas-interaction-idle{overflow:hidden;overscroll-behavior:auto}
 .bb-schema-viewport.canvas-interaction-active{outline:2px solid #6387c8;outline-offset:2px;touch-action:none}
-.bb-schema-wrap>.canvas-interaction-hint{bottom:2px;left:0;font-size:11px}
+.bb-schema-wrap>.canvas-interaction-hint{position:static;display:inline-block;margin-top:5px;font-size:11px}
 
 .bb-schema-viewport{user-select:none;-webkit-user-select:none;cursor:pointer}
 .bb-schema-viewport.canvas-interaction-active{cursor:grab}

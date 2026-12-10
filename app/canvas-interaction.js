@@ -33,7 +33,7 @@
   return{destroy(){for(const [type,handler]of Object.entries(handlers))target.removeEventListener(type,handler);gesture=null;}};
  }
  // Navigation for a scrollable drawing; the same activation policy as the editors.
- function installViewport(viewport,{pan,zoom}){
+ function installViewport(viewport,{pan,zoom,zoomStep,fit}){
   const pointers=new Map();let drag=null,pinch=null,moved=false,multiple=false,blockClick=false,tapTarget=null;
   const pair=()=>{if(pointers.size!==2)return null;const[a,b]=[...pointers.values()];return{distance:Math.hypot(a.x-b.x,a.y-b.y),mid:{x:(a.x+b.x)/2,y:(a.y+b.y)/2}};};
   function cancel(){const ids=[...pointers.keys()];pointers.clear();drag=pinch=tapTarget=null;blockClick=blockClick||moved||multiple;moved=multiple=false;for(const id of ids)if(viewport.hasPointerCapture?.(id))viewport.releasePointerCapture(id);}
@@ -69,6 +69,11 @@
    if(event.ctrlKey||event.metaKey||event.altKey)return;
    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();return;}
    if(!interaction.active)return;
+   if(['+','=','-','0'].includes(event.key)){
+    event.preventDefault();
+    if(event.key==='0')fit();else zoomStep(event.key==='-'?-1:1);
+    return;
+   }
    if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)){const d=event.shiftKey?60:20;pan(event.key==='ArrowLeft'?d:event.key==='ArrowRight'?-d:0,event.key==='ArrowUp'?d:event.key==='ArrowDown'?-d:0);event.preventDefault();event.stopPropagation();}
   });
   return{interaction,cancel};

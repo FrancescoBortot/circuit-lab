@@ -6,6 +6,8 @@ test('portable build and student download contain the runtime without course doc
   cp.execFileSync('python3',[path.join(root,'scripts/build-offline.py')]);
   const file=fs.readFileSync(path.join(root,'dist/Circuit Lab.html'),'utf8');
   assert.match(file,/connect-src 'none'/);
+  assert.match(file,/frame-src 'none'/);
+  assert.doesNotMatch(file,/<meta name="circuit-lab-pdf"/);
   assert.doesNotMatch(file,/data:application\/pdf|assets\/[^"']*\.pdf|JVBERi0/i);
   assert.doesNotMatch(file,/<script[^>]+src=|<link rel="stylesheet"/);
   const scripts=[...file.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
@@ -37,13 +39,19 @@ with zipfile.ZipFile(folder/'Circuit-Lab-offline.zip') as archive:
   cp.execFileSync('python3',['-c',checkArchive,path.join(root,'dist')]);
 });
 
-test('public site exposes only the self-contained app and the verified offline download',()=>{
+test('public site adds the isolated LaTeX runtime beside the verified offline download',()=>{
   cp.execFileSync('python3',[path.join(root,'scripts/build-site.py')]);
   const site=path.resolve(root,'../_site');
-  assert.deepEqual(fs.readdirSync(site).sort(),['Circuit-Lab-offline.zip','index.html']);
+  assert.deepEqual(fs.readdirSync(site).sort(),['Circuit-Lab-offline.zip','index.html','pdf']);
   const html=fs.readFileSync(path.join(site,'index.html'),'utf8');
   assert.match(html,/href="\.\/Circuit-Lab-offline\.zip" download=/);
   assert.match(html,/Guida all’uso/);
+  assert.match(html,/<meta name="circuit-lab-pdf" content=".\/pdf\/index.html">/);
+  assert.match(html,/frame-src 'self'/);
+  assert.match(html,/connect-src 'none'/);
+  assert.deepEqual(fs.readdirSync(path.join(site,'pdf')).sort(),['compile.js','index.html','vendor']);
+  assert.deepEqual(fs.readdirSync(path.join(site,'pdf/vendor')).sort(),['LICENSE.txt','engine.js','worker.js']);
+  assert.match(fs.readFileSync(path.join(site,'pdf/index.html'),'utf8'),/script-src 'self' 'wasm-unsafe-eval' https:\/\/packages\.siglum\.org/);
   assert.doesNotMatch(html,/data:application\/pdf|assets\/[^"']*\.pdf|JVBERi0|<script[^>]+src=|<link rel="stylesheet"/i);
   for(const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g)){
     const hash=crypto.createHash('sha256').update(match[1]).digest('base64');

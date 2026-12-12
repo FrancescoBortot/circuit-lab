@@ -854,11 +854,14 @@
   $('resetLayout').addEventListener('click',()=>{delete project.layouts[params().type];fitDiagram();drawDiagram();persist();});
   function setWorkspaceView(view){
     const main=$('appLayout').querySelector('.workbench');main.dataset.workbenchView=view;
-    for(const b of $$('[data-guided-view]'))b.setAttribute('aria-pressed',String(b.dataset.guidedView===view));
+    $('showGuidedSchematic').hidden=view!=='plot';
+    $('showGuidedPlot').hidden=view!=='circuit';
     document.dispatchEvent(new Event('circuit-lab-view'));if(view==='circuit')stopPlayback();requestAnimationFrame(()=>{if(view!=='plot'){if(diagramFitPending)fitDiagram();else{const d=activeDiagram();d.transform?d.transform():d.draw();}}if(view!=='circuit')plot.draw();});
   }
-  $$('[data-guided-view]').forEach(b=>b.addEventListener('click',()=>setWorkspaceView(b.dataset.guidedView)));
-  $('toggleSchematic').addEventListener('click',()=>setWorkspaceView('plot'));$('hideGuidedPlot').addEventListener('click',()=>setWorkspaceView('circuit'));
+  for(const [closeId,restoreId,view] of [['toggleSchematic','showGuidedSchematic','plot'],['hideGuidedPlot','showGuidedPlot','circuit']]){
+    $(closeId).addEventListener('click',()=>{setWorkspaceView(view);$(restoreId).focus();});
+    $(restoreId).addEventListener('click',()=>{setWorkspaceView('both');$(closeId).focus();});
+  }
   $('plotIn').addEventListener('click',()=>{stopPlayback();plot.zoom(1.6);});$('plotOut').addEventListener('click',()=>{stopPlayback();plot.zoom(1/1.6);});$('plotFit').addEventListener('click',()=>{stopPlayback();plot.fit();});
   $('plotQuantity').addEventListener('change',()=>{
     quantity=$('plotQuantity').value;

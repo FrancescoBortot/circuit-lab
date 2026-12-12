@@ -83,12 +83,28 @@
     <header class="studio-library-heading">
       <h2 id="guidedCatalogTitle">Esperienze guidate</h2>
       <details class="library-logbook" data-logbook-menu>
-        <summary aria-label="Scarica quaderno Excel" title="Scarica quaderno Excel">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+        <summary title="Scarica quaderno">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Scarica</span>
         </summary>
         <div class="library-logbook-options">
-          <button type="button" data-logbook-scope="experiment"></button>
-          <button type="button" data-logbook-scope="day"></button>
+          <div class="library-logbook-row" data-logbook-row="experiment">
+            <span data-logbook-label></span>
+            <button type="button" data-logbook-scope="experiment" data-logbook-format="excel">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h10l4 4v16H5z M14.5 2v5H19 M8 11l5 7m0-7-5 7 M15.5 12H17m-1.5 3H17m-1.5 3H17"/></svg><span>Excel</span>
+            </button>
+            <button type="button" data-logbook-scope="experiment" data-logbook-format="pdf" hidden>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h10l4 4v16H5z M14.5 2v5H19 M8 18c1.8-2 2.8-5.3 2.9-7.4.1-1 1.2-1 1.3.1.1 2.2 1.4 4.6 3.4 5.4 1.2.5 1 1.3-.1 1-2.7-.7-5.8-.5-7.5 1.1"/></svg><span>PDF</span>
+            </button>
+          </div>
+          <div class="library-logbook-row" data-logbook-row="day">
+            <span data-logbook-label></span>
+            <button type="button" data-logbook-scope="day" data-logbook-format="excel">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h10l4 4v16H5z M14.5 2v5H19 M8 11l5 7m0-7-5 7 M15.5 12H17m-1.5 3H17m-1.5 3H17"/></svg><span>Excel</span>
+            </button>
+            <button type="button" data-logbook-scope="day" data-logbook-format="pdf" hidden>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h10l4 4v16H5z M14.5 2v5H19 M8 18c1.8-2 2.8-5.3 2.9-7.4.1-1 1.2-1 1.3.1.1 2.2 1.4 4.6 3.4 5.4 1.2.5 1 1.3-.1 1-2.7-.7-5.8-.5-7.5 1.1"/></svg><span>PDF</span>
+            </button>
+          </div>
         </div>
       </details>
       <button class="icon-button" type="button" data-close-catalog aria-label="Chiudi catalogo">×</button>
@@ -102,10 +118,11 @@
     <header class="student-context guided-workspace-heading">
       <div class="guided-workspace-name"><h1 id="circuitTitle">Circuito RC</h1><span id="guidedWorkspaceDetail"></span></div>
       <button type="button" class="button primary compare-launch" data-open-comparison aria-haspopup="dialog">Confronta misure raccolte in laboratorio</button>
-      <div class="workspace-views" role="group" aria-label="Visualizzazione del laboratorio"><button data-guided-view="both" aria-pressed="true">Circuito e grafico</button><button data-guided-view="circuit" aria-pressed="false">Solo circuito</button><button data-guided-view="plot" aria-pressed="false">Solo grafico</button></div>
+      <button type="button" class="button workspace-pane-restore" id="showGuidedSchematic" aria-controls="guidedSchematicPane" hidden>Mostra schema</button>
+      <button type="button" class="button workspace-pane-restore" id="showGuidedPlot" aria-controls="guidedPlotPane" hidden>Mostra grafico</button>
       <button type="button" class="button guided-settings-shortcut" id="guidedShowSettings" aria-controls="inspector" aria-expanded="true">Parametri</button>
     </header>
-    <section class="schematic-pane" aria-labelledby="schematicTitle">
+    <section class="schematic-pane" id="guidedSchematicPane" aria-labelledby="schematicTitle">
       <div class="pane-toolbar guided-toolbar"><h2 id="schematicTitle" class="sr-only">Schema del circuito</h2>
         <div class="schematic-tools">
           <div class="guided-view-tools">
@@ -113,7 +130,7 @@
             <button type="button" class="text-button" id="guidedStudyLauncher" data-study-open="plan" aria-label="Assistente di laboratorio" aria-haspopup="dialog">Assistente di laboratorio</button>
             <button type="button" class="text-button" id="openMeasureGuide" aria-label="Dove mettere i puntali" aria-controls="measurementGuide" aria-expanded="false"><span>Dove mettere i puntali</span><span class="guided-tool-short">Puntali</span></button>
           </div>
-          <button type="button" class="text-button" id="guidedSchematicDetails" aria-pressed="false" title="Mostra anche i componenti equivalenti usati nella simulazione" hidden>Modello completo</button><button class="button edit-button" id="editButton" aria-controls="inspector" aria-expanded="true" aria-label="Pannello parametri"><svg><use href="#i-settings"/></svg><span>Parametri</span></button><button class="icon-button" id="rotateComponent" aria-label="Ruota il componente selezionato" title="Ruota il componente selezionato"><svg><use href="#i-rotate"/></svg></button><span class="tool-divider"></span><button class="icon-button" id="diagramOut" aria-label="Riduci schema"><svg><use href="#i-minus"/></svg></button><span id="diagramZoom" class="zoom-number">100%</span><button class="icon-button" id="diagramIn" aria-label="Ingrandisci schema"><svg><use href="#i-plus"/></svg></button><button class="icon-button" id="diagramFit" aria-label="Centra schema"><svg><use href="#i-fit"/></svg></button><button class="icon-button" id="resetLayout" aria-label="Ripristina disposizione dei componenti" title="Ripristina disposizione"><svg><use href="#i-reset"/></svg></button>
+          <button type="button" class="text-button" id="guidedSchematicDetails" aria-pressed="false" title="Mostra anche i componenti equivalenti usati nella simulazione" hidden>Modello completo</button><button class="button edit-button" id="editButton" aria-controls="inspector" aria-expanded="true" aria-label="Pannello parametri"><svg><use href="#i-settings"/></svg><span>Parametri</span></button><button class="icon-button" id="rotateComponent" aria-label="Ruota il componente selezionato" title="Ruota il componente selezionato"><svg><use href="#i-rotate"/></svg></button><span class="tool-divider"></span><button class="icon-button" id="diagramOut" aria-label="Riduci schema"><svg><use href="#i-minus"/></svg></button><span id="diagramZoom" class="zoom-number">100%</span><button class="icon-button" id="diagramIn" aria-label="Ingrandisci schema"><svg><use href="#i-plus"/></svg></button><button class="icon-button" id="diagramFit" aria-label="Centra schema"><svg><use href="#i-fit"/></svg></button><button class="icon-button" id="resetLayout" aria-label="Ripristina disposizione dei componenti" title="Ripristina disposizione"><svg><use href="#i-reset"/></svg></button><button type="button" class="icon-button workspace-pane-close" id="toggleSchematic" aria-label="Nascondi schema" title="Nascondi schema">×</button>
         </div>
       </div>
       <details class="guided-pinout" id="guidedMosPinout" hidden>
@@ -158,12 +175,12 @@
       </details>
       <button id="guidedSchematicProbe" class="schematic-probe-toggle text-button" type="button" aria-pressed="false" hidden>Sonda virtuale</button>
       <div class="schematic-stage" id="schematicStage"><svg id="realSchematic" hidden tabindex="0" role="group" aria-label="Schema modificabile del circuito guidato"></svg><svg id="schematic" role="group" tabindex="0" aria-label="Schema modificabile: clicca un componente per modificarne i valori, trascinalo per spostarlo."></svg></div>
-      <div class="schematic-hint"><button type="button" class="text-button schematic-download" id="downloadSchematic" title="Scarica lo schema come immagine PNG">Scarica schema</button><button class="text-button" id="toggleSchematic" title="Nascondi il circuito e ingrandisci il grafico">Nascondi circuito</button></div>
+      <div class="schematic-hint"><button type="button" class="text-button schematic-download" id="downloadSchematic" title="Scarica lo schema come immagine PNG">Scarica schema</button></div>
     </section>
     <div class="pane-divider" id="paneDivider" role="separator" aria-label="Ridimensiona schema e grafico" aria-orientation="horizontal" tabindex="0"><span></span></div>
-    <section class="analysis-pane" aria-labelledby="analysisTitle">
+    <section class="analysis-pane" id="guidedPlotPane" aria-labelledby="analysisTitle">
       <div class="analysis-toolbar"><div class="analysis-tabs" role="group" aria-label="Tipo di analisi"><button data-analysis="time" aria-pressed="true">Transitorio</button><button data-analysis="bode" aria-pressed="false">Bode</button><button data-analysis="vtc" aria-pressed="false">VTC</button><button data-analysis="" aria-pressed="false" hidden></button></div>
-        <div class="analysis-actions"><button class="icon-button" id="hideGuidedPlot" aria-label="Nascondi grafico e ingrandisci circuito" title="Nascondi grafico">×</button><select id="plotQuantity" aria-label="Grandezza visualizzata"><option value="voltage">Tensioni</option><option value="current">Corrente in R</option></select><button class="text-button" id="guidedCancel" hidden>Annulla calcolo</button><button class="text-button export-button" id="exportCSV"><svg><use href="#i-download"/></svg>CSV</button><button class="icon-button" id="exportSVG" aria-label="Esporta il grafico SVG" title="Esporta il grafico SVG"><svg><use href="#i-save"/></svg></button></div>
+        <div class="analysis-actions"><button type="button" class="icon-button workspace-pane-close" id="hideGuidedPlot" aria-label="Nascondi grafico" title="Nascondi grafico">×</button><select id="plotQuantity" aria-label="Grandezza visualizzata"><option value="voltage">Tensioni</option><option value="current">Corrente in R</option></select><button class="text-button" id="guidedCancel" hidden>Annulla calcolo</button><button class="text-button export-button" id="exportCSV"><svg><use href="#i-download"/></svg>CSV</button><button class="icon-button" id="exportSVG" aria-label="Esporta il grafico SVG" title="Esporta il grafico SVG"><svg><use href="#i-save"/></svg></button></div>
       </div>
       <h2 id="analysisTitle" class="sr-only">Risultati della simulazione</h2>
       <div class="plot-meta"><div id="plotLegend" class="plot-legend"></div><button class="rc-launch" data-open-rc id="guidedRCAnalysis">Misura τ</button><p id="guidedTraceReference" class="plot-measure-reference" hidden></p><span id="calculationStatus" class="calculation-status">Aggiornamento automatico</span></div>
@@ -314,6 +331,20 @@
   <button id="helpDone" class="button primary">Ho capito</button>
 </dialog>
 <noscript>Abilita JavaScript per modificare e simulare i circuiti. Non servono account o installazioni.</noscript>
+<dialog class="workbench-dialog logbook-pdf-dialog" data-logbook-dialog aria-labelledby="logbookPdfTitle">
+  <form>
+    <div class="dialog-heading">
+      <h2 id="logbookPdfTitle">Relazione PDF</h2>
+      <button type="button" data-logbook-cancel aria-label="Chiudi relazione PDF">×</button>
+    </div>
+    <label>Titolo<input name="title" type="text" required maxlength="120"></label>
+    <label>Data<input name="date" type="date" required></label>
+    <div class="flow-actions">
+      <button type="submit" class="button primary">Scarica PDF</button>
+    </div>
+    <p data-logbook-status role="status" hidden></p>
+  </form>
+</dialog>
 <script defer src="comparison-workbench.js?v=20261211-lab-tools"></script>
 <script defer src="common-source-design.js"></script>
 <script defer src="student-dock.js"></script>
@@ -330,6 +361,10 @@
 <script defer src="source-dialog.js"></script>
 <script defer src="matplotlib-export.js"></script>
 <script defer src="comparison-table.js"></script>
+<script defer src="comparison-graphs.js"></script>
+<script defer src="lab-pdf.js"></script>
+<script defer src="lab-pdf-data.js"></script>
+<script defer src="lab-pdf-ui.js"></script>
 <script defer src="comparison-print.js"></script>
 <script defer src="comparison-wizard.js"></script>
 <script defer src="student-provenance.js"></script>

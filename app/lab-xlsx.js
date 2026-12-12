@@ -65,7 +65,7 @@
       return records.find(([key])=>key===active)?.[1]||records.findLast(([key])=>D.recordBase(key)===base)[1];
     });
   }
-  function comparisonFit(run,points,f,observed){
+  function comparisonFit(run,points,f,observed,tasks){
     const settings=run.presentation?.fields;
     if(!settings?.['data-cmp-fit']||!['time','vtc','charge','diodeIV'].includes(f.kind))return null;
     const time=f.kind==='time',diode=f.kind==='diodeIV';
@@ -82,8 +82,10 @@
       return [{x:p.x,y:diode?Math.log(y):y,sigma:diode?p.sigma/y:p.sigma}];
     });
     if(time){
-      const fit=Fits.transient(input,{kind:settings['data-cmp-fit-kind']||'exponential',from,to,independent:f.independent});
-      return {...fit,predict:x=>Fits.evaluate(fit,x)};
+      const fitOptions={kind:settings['data-cmp-fit-kind']||'exponential',from,to,independent:f.independent};
+      const restore=fit=>({...fit,predict:x=>Fits.evaluate(fit,x)});
+      if(tasks&&input.length>800)return tasks.run('fitObservations',{points:input,fitOptions}).then(restore);
+      return restore(Fits.transient(input,fitOptions));
     }
     const fit=Measures.linearFit(input,to);
     return diode?{...fit,predict:x=>Math.exp(fit.predict(x))}:fit;
@@ -177,5 +179,5 @@
     const name=L.CATALOG.find(c=>c.id===choice.experiment)?.name||'Circuit Lab';
     return 'Quaderno-'+(name.normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'Circuit-Lab')+'.xlsx';
   }
-  return {experiences,describe,build:(doc,options)=>X.build(describe(doc,options)),fileName,mime};
+  return {experiences,components,benchRows,runs,comparisonFit,labels,describe,build:(doc,options)=>X.build(describe(doc,options)),fileName,mime};
 });

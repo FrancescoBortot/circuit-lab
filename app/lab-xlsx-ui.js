@@ -3,8 +3,8 @@
   'use strict';
   const menu=document.querySelector('[data-logbook-menu]');
   const trigger=menu.querySelector('summary');
-  const current=menu.querySelector('[data-logbook-scope="experiment"]');
-  const day=menu.querySelector('[data-logbook-scope="day"]');
+  const current=menu.querySelector('[data-logbook-row="experiment"]');
+  const day=menu.querySelector('[data-logbook-row="day"]');
   let preparing=false;
   const entryFor=doc=>window.LabModel.CATALOG.find(entry=>entry.id===doc.experiment);
   function close(restoreFocus=false){
@@ -15,9 +15,15 @@
   trigger.addEventListener('click',()=>{
     if(menu.open)return;
     const entry=entryFor(window.GuidedLab.document());
-    current.textContent=entry.name;
     day.hidden=Boolean(entry.group);
-    day.textContent=day.hidden?'':'Intera giornata · Giornata '+entry.day;
+    for(const [row,label] of [[current,entry.name],[day,'Intera giornata · Giornata '+entry.day]]){
+      row.querySelector('[data-logbook-label]').textContent=label;
+      for(const button of row.querySelectorAll('button')){
+        const name='Scarica '+button.textContent.trim()+' · '+label;
+        button.setAttribute('aria-label',name);
+        button.title=name;
+      }
+    }
   });
   menu.addEventListener('keydown',event=>{
     if(event.key!=='Escape'||!menu.open)return;
@@ -61,6 +67,12 @@
   }
   menu.addEventListener('click',event=>{
     const button=event.target.closest('[data-logbook-scope]');
-    if(button)download(button.dataset.logbookScope);
+    if(!button)return;
+    const {logbookScope,logbookFormat}=button.dataset;
+    if(logbookFormat==='excel')download(logbookScope);
+    else if(window.LabPdfUi){
+      close();
+      window.LabPdfUi.open(logbookScope,trigger);
+    }
   });
 })();

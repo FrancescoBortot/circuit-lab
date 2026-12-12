@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "esbuild entry.mjs --bundle --format=esm --minify --define:global=globalThis --alias:blake3-wasm/browser.js=./blake3-disabled.mjs --outfile=engine.js && cp node_modules/@siglum/engine/src/worker.js worker.js"
+  },
+  "dependencies": {
+    "@siglum/engine": "0.2.2"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

@@ -48,17 +48,31 @@
  function tableColumns(spec,options){
   const compact=styles[options.style]?.compact,yLabel=options.yLabel||'Misura';
   return [[options.xLabel||'Ascissa',spec.xUnit],[compact?yLabel+' ± '+(options.uLabel||'u'):yLabel,spec.yUnit],
-   ...(!compact?[[options.uLabel||'Incertezza standard',spec.yUnit]]:[]),...(options.fit?[['Fit',spec.yUnit]]:[]),
-   ...(options.model?[['Modello',spec.yUnit]]:[]),...(options.residual?[['Scarto dal modello / u','']]:[]),...(options.phase?[['Fase','°'],['u fase','°'],['Modello di fase','°'],['Scarto di fase / u','']]:[]),...(options.status?[['Stato del confronto','']]:[])];
+   ...(!compact&&options.uncertainty!==false?[[options.uLabel||'Incertezza standard',spec.yUnit]]:[]),
+   ...(options.fit?[['Fit',spec.yUnit]]:[]),...(options.model?[['Modello',spec.yUnit]]:[]),
+   ...(options.residual?[['Scarto dal modello / u','']]:[]),
+   ...(options.phase?[['Fase','°'],...(options.phaseUncertainty===false?[]:[['u fase','°']]),
+    ...(options.phaseModel===false?[]:[['Modello di fase','°'],['Scarto di fase / u','']])]:[]),
+   ...(options.status?[['Stato del confronto','']]:[]),...(options.extra||[]).map(({label,unit})=>[label,unit])];
  }
  function tableCells(row,{xScale,yScale},options){
   const m=formatMeasurement((row.observed??row.y)/yScale,row.sigma/yScale,options.digits);
   const optional=(value,scale=1)=>Number.isFinite(value)?fallback.format(value/scale):'—';
   const observed=styles[options.style]?.compact?
-   [m.uncertainty==='—'?m.value:m.value+' ± '+m.uncertainty]:[m.value,m.uncertainty];
+   [m.uncertainty==='—'?m.value:m.value+' ± '+m.uncertainty]:[m.value,...(options.uncertainty===false?[]:[m.uncertainty])];
+  const fitValue=options.roundFit&&Number.isFinite(row.estimated)&&row.sigma>0?
+   formatMeasurement(row.estimated/yScale,row.sigma/yScale,options.digits).value:optional(row.estimated,yScale);
   return [fallback.format(row.x/xScale),...observed,
-   ...(options.fit?[optional(row.estimated,yScale)]:[]),...(options.model?[optional(row.theory,yScale)]:[]),
-   ...(options.residual?[optional(row.z)]:[]),...(options.phase?[optional(row.phase),optional(row.phaseSigma),optional(row.phaseTheory),optional(row.phaseZ)]:[]),...(options.status?[row.residualStatus||row.status||'—']:[])];
+   ...(options.fit?[fitValue]:[]),...(options.model?[optional(row.theory,yScale)]:[]),
+   ...(options.residual?[optional(row.z)]:[]),
+   ...(options.phase?[optional(row.phase),...(options.phaseUncertainty===false?[]:[optional(row.phaseSigma)]),
+    ...(options.phaseModel===false?[]:[optional(row.phaseTheory),optional(row.phaseZ)])]:[]),
+   ...(options.status?[row.residualStatus||row.status||'—']:[]),
+   ...(options.extra||[]).map(({key,scale})=>optional(row[key],scale))];
+ }
+ function reportData(spec,options){
+  return {head:tableColumns(spec,options).map(([label,unit])=>unit?label+' ('+unit+')':label),
+   rows:spec.rows.map(row=>tableCells(row,spec,options).map(value=>value==='—'?'':value))};
  }
  const threshold=options=>Number.isFinite(options.threshold)&&options.threshold>0?options.threshold:2;
  const isMarked=(row,options)=>options.style==='checks'&&options.residual&&Number.isFinite(row.z)&&Math.abs(row.z)>=threshold(options);
@@ -284,5 +298,5 @@
   }
   return table;
  }
- window.ComparisonTable={install,formatMeasurement,build,latex,printTable,thresholdNote};
+ window.ComparisonTable={install,formatMeasurement,build,latex,printTable,thresholdNote,reportData};
 })();

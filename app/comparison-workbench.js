@@ -54,20 +54,9 @@
  }
  function drawPhase(data,axes){
   const domain=plot.domain.map(plot.fromDomain);
-  const measured=data.rows.filter(row=>Number.isFinite(row.phase));
-  const points=measured.map(row=>({x:row.x,phaseMeasured:E.wrap(row.phase),phaseSigma:row.phaseSigma}));
-  let prior;
-  for(const row of data.curve){
-   if(!Number.isFinite(row.phase))continue;
-   const value=E.wrap(row.phase);
-   if(prior!==undefined&&Math.abs(value-prior)>180)points.push({x:row.x,phaseModel:null});
-   points.push({x:row.x,phaseModel:value});prior=value;
-  }
-  if(!points.length){phasePlot.clear();phaseResidual.clear();return;}
-  phasePlot.set({...axes,xRange:domain,yUnit:'°',yLabel:'Fase',noZero:true,data:points.sort((a,b)=>a.x-b.x),series:[
-   {key:'phaseMeasured',label:'Fase misurata',role:'data',color:'#397ba5',points:true,line:false,sigmaKey:'phaseSigma'},
-   {key:'phaseModel',label:'Fase del modello',role:'model',color:'#244d88',sparse:true}
-  ]});
+  const {measured,config:phase}=window.ComparisonGraphs.phase(data,{...axes,xRange:domain});
+  if(!phase){phasePlot.clear();phaseResidual.clear();return;}
+  phasePlot.set(phase);
   const config=window.LabPlot.residualConfig(measured.map(row=>({...row,sigma:row.phaseSigma})),
    [{key:'phaseResidual',label:'Misura − modello (fase)',color:'#244d88',role:'model'}],
    {...axes,xRange:domain,yUnit:'°',requireNormalized:true});
@@ -128,7 +117,8 @@
    const attr=node.getAttributeNames().find(name=>/^data-(cmp|plot|table)-/.test(name));
    if(attr)fields[attr]=node.type==='checkbox'?node.checked:node.value;
   }
-  return {fields,plot:exporter.capture(exportChoices)};
+  const modelCompared=result?.modelStamp||dataset?.presentation?.modelCompared;
+  return {fields,plot:exporter.capture(exportChoices),...(modelCompared?{modelCompared}:{})};
  }
  function restorePresentation(state){
   const values={...presentationDefaults?.fields,...state?.fields};
@@ -270,17 +260,11 @@
  }
  baselineControls();for(const el of dialog.querySelectorAll('[data-phase-field]'))el.hidden=kind!=='bode';$('[data-cmp-original]').disabled=!dataset||!sameContext();shelfOptions();
  if(fitControls.dataset.kind!==kind){fitControls.dataset.kind=kind;$('[data-cmp-fit-max]').value='';$('[data-cmp-fit]').checked=false;}if(presentationDefaults)restorePresentation(dataset?.presentation);}
- async function calculate(){if(!dataset)throw Error('Controlla e salva prima i dati.');clearResult();const runRevision=revision,doc=current(),modelStamp=C.stamp(doc);status('Calcolo del modello in corso…');const calculated=await tasks.run('compareObservations',{doc,dataset});if(runRevision!==revision)return;if(modelStamp!==C.stamp(current())){clearResult();status('Il circuito è cambiato durante il calcolo: dati conservati, confronto da ricalcolare.');return;}result=calculated;resultDoc=doc;const s=result.stats;status(`${s.compared} punti confrontati · ${s.outOfDomain??s.outside} fuori intervallo.`,s.compared===0);$('[data-cmp-summary]').innerHTML=`<p>${result.domain?'Intervallo del modello · '+esc(result.domain.map(x=>L.format(x,result.xUnit,4)).join(' – ')):''}</p><p><strong>RMS residui:</strong> ${esc(L.format(s.rms,result.unit,5))} · <strong>Scarto massimo:</strong> ${esc(L.format(s.maxAbsolute,result.unit,5))}${s.chi2!==null?' · χ² = '+esc(L.format(s.chi2))+' (nessun parametro stimato)':''}</p><p>${result.previousModelChanged?'Il modello è cambiato rispetto all’importazione; confronto ricalcolato, dati originali conservati. ':''}${result.channel?'':esc(result.warnings.join(' '))}</p>`+(result.channel?'<details><summary>Ipotesi del confronto</summary><p>'+esc(result.warnings.join(' '))+'</p></details>':'');
+ async function calculate(){if(!dataset)throw Error('Controlla e salva prima i dati.');clearResult();const runRevision=revision,doc=current(),modelStamp=C.stamp(doc);status('Calcolo del modello in corso…');const calculated=await tasks.run('compareObservations',{doc,dataset});if(runRevision!==revision)return;if(modelStamp!==C.stamp(current())){clearResult();status('Il circuito è cambiato durante il calcolo: dati conservati, confronto da ricalcolare.');return;}result=calculated;resultDoc=doc;savePresentation();const s=result.stats;status(`${s.compared} punti confrontati · ${s.outOfDomain??s.outside} fuori intervallo.`,s.compared===0);$('[data-cmp-summary]').innerHTML=`<p>${result.domain?'Intervallo del modello · '+esc(result.domain.map(x=>L.format(x,result.xUnit,4)).join(' – ')):''}</p><p><strong>RMS residui:</strong> ${esc(L.format(s.rms,result.unit,5))} · <strong>Scarto massimo:</strong> ${esc(L.format(s.maxAbsolute,result.unit,5))}${s.chi2!==null?' · χ² = '+esc(L.format(s.chi2))+' (nessun parametro stimato)':''}</p><p>${result.previousModelChanged?'Il modello è cambiato rispetto all’importazione; confronto ricalcolato, dati originali conservati. ':''}${result.channel?'':esc(result.warnings.join(' '))}</p>`+(result.channel?'<details><summary>Ipotesi del confronto</summary><p>'+esc(result.warnings.join(' '))+'</p></details>':'');
  drawPlots();
  $('.comparison-table').innerHTML='<table><thead><tr><th>X</th><th>Misura</th><th>Modello</th><th>u standard</th><th>Scarto</th><th>Scarto / u</th><th>Fase Δ°</th><th>Stato</th></tr></thead><tbody>'+result.rows.slice(0,200).map(p=>'<tr>'+[L.format(p.x,result.xUnit,5),L.format(p.observed??p.y,result.unit,5),L.format(p.theory,result.unit,5),L.format(p.sigma,result.unit,5),L.format(p.residual,result.unit,5),L.format(p.z,'',4),L.format(p.phaseResidual,'°',4),p.status].map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(result.rows.length>200?'<p>Prime 200 righe. Tutte le misure sono disponibili in Tabella e nel CSV.</p>':'');for(const s of ['csv','report','png','svg','source','a4'])$('[data-cmp-'+s+']').disabled=false;}
  function comparisonData(){
-  const format=dataset.format,kind=format.kind;
-  const currentCurve=D.currentKinds.includes(kind),charge=kind==='charge';
-  const xUnit=currentCurve?'V':{time:'s',bode:'Hz',charge:'C',vtc:'Vpp',dc:['A','mA','µA'].includes(format.xUnit)?'A':'V'}[kind];
-  const unit=currentCurve?'A':kind==='bode'?format.yUnit:kind==='vtc'?'Vpp':'V';
-  return result??{xUnit,unit,kind,curve:[],channel:D.channelLabel(format),rows:measurements().map(row=>({
-    ...row,observed:D.observedValue(kind,row),residual:null,residualStatus:'Modello da calcolare'
-  }))};
+  return result??window.ComparisonGraphs.observations(dataset.format,measurements());
  }
  function tableSpec(){
   if(!dataset||!sameContext()||(result&&C.stamp(current())!==result.modelStamp))return null;
@@ -294,7 +278,6 @@
  function drawPlots(){
   if(!dataset||!sameContext())return;
   const data=comparisonData(),kind=data.kind,diode=kind==='diodeIV',charge=kind==='charge',model=Boolean(result);
-  const chart=E.chartData(data);
   const transient=kind==='time',fitUnit=transient?dataset.format.xUnit:charge?'pC':diode?'V':'Vpp';
   const fitToggle=$('[data-cmp-fit]'),limitInput=$('[data-cmp-fit-max]'),startInput=$('[data-cmp-fit-min]'),fitNote=$('[data-cmp-fit-note]');
   limitInput.disabled=startInput.disabled=!fitToggle.checked;fitNote.textContent='';fit=null;
@@ -336,20 +319,8 @@
   const drawable=!diode||data.rows.some(row=>row.observed>0)||model;
   for(const name of ['png','svg','source','a4'])$('[data-cmp-'+name+']').disabled=!drawable;
   if(!drawable){plot.clear();residual.clear();residualNote.textContent='La scala logaritmica richiede correnti positive.';return;}
-  const axes={densePreview:true,logX:kind==='bode',xUnit:data.xUnit,xLabel:({bode:'Frequenza',time:'Tempo',charge:'Carica iniettata',vtc:'Ampiezza di ingresso',diodeIV:'Tensione sul diodo',mosOutput:'Tensione drain–source',mosTransfer:'Tensione gate–source',dc:'Valore della sorgente'}[kind]||'Grandezza di ingresso'),yUnit:data.unit};
-  const yLabel=data.channel||({bode:data.unit==='Ω'?'Modulo della transimpedenza':'Modulo del guadagno',vtc:'Ampiezza di uscita',charge:'Picco rispetto alla baseline',diodeIV:'Corrente del diodo',mosOutput:'Corrente di drain',mosTransfer:'Corrente di drain'}[kind]||'Tensione di uscita');
-  const intervals=transient?480:1;
-  const overlay=fit?chart.overlay.concat(Array.from({length:intervals+1},(_,i)=>{
-   const x=fit.from+(fit.to-fit.from)*i/intervals;return {x,fit:fit.predict(x)};
-  })).sort((a,b)=>a.x-b.x):chart.overlay;
-  plot.set({...axes,yLabel,data:overlay,series:[
-   {key:'observed',label:charge?'Picchi misurati − baseline':'Misure sperimentali',color:'#397ba5',points:true,line:false,sigmaKey:'sigma'},
-   ...(fit?[{key:'fit',label:'Fit delle misure',color:'#b32932',sparse:true}]:[]),
-   ...(model?[{key:'prediction',label:'Modello Circuit Lab',color:'#244d88',sparse:true,dash:fit?'6 4':undefined}]:[])
-  ],logY:diode,noZero:kind==='bode'&&data.unit==='dB'});
-  const residuals=chart.residual.map(row=>({...row,fitResidual:fit&&(!diode||row.observed>0)&&row.x>=fit.from&&row.x<=fit.to?row.observed-fit.predict(row.x):null}));
-  const references=[...(model?[{key:'residual',label:'Misura − modello',color:'#244d88',role:'model'}]:[]),
-   ...(fit?[{key:'fitResidual',label:'Misura − fit',color:'#b32932',role:'fit'}]:[])];
+  const {axes,main,residuals,references}=window.ComparisonGraphs.overlay(data,fit,model);
+  plot.set(main);
   function updatePreviewCount(){
    const shown=plot.displayedPoints,total=data.rows.length;
    previewCount.textContent=shown<total?' · '+shown+' punti visibili su '+total+'. Esportazione e fit usano tutti i campioni selezionati.':'';
@@ -405,7 +376,7 @@
  dialog.addEventListener('click',async e=>{const target=e.target;try{if(target.closest('[data-cmp-fullscreen]'))return;if(target.closest('[data-cmp-close]')){savePresentation();dialog.close();return;}requireContext();if(target.closest('[data-cmp-import]')){const doc=current(),candidate={...D.parse(rawValue(),options()),name:$('[data-cmp-name]').value.trim()||'I miei dati',conditions:$('[data-cmp-conditions]').value,modelStamp:C.stamp(doc)},study=M.clone(doc.comparisonStudy||{version:1,records:{}});const recordKey=key(doc,candidate.format.kind,candidate.format.target);
  if(D.storesRawOnly(recordKey,candidate.format,candidate.raw))delete candidate.points;
  if(study.records[recordKey])study.records[newId(recordKey)]=study.records[recordKey];
- candidate.modelSnapshot=modelSnapshot(doc);candidate.presentation=readPresentation();
+ candidate.modelSnapshot=modelSnapshot(doc);candidate.presentation=readPresentation();delete candidate.presentation.modelCompared;
  study.records[recordKey]=candidate;study.active={...study.active,[recordKey]:recordKey};D.validateStudy(study);commit(doc,study);recordId=recordKey;if(precision){const option=$('[data-cmp-node]').selectedOptions[0];if(option&&!option.textContent.endsWith('dati salvati'))option.textContent+=' · dati salvati';}dataset=candidate;shelfOptions();clearResult();$('[data-cmp-original]').disabled=false;status('Dati salvati per questa analisi. Non occorre importarli di nuovo: premi Confronta. Un nuovo salvataggio sostituisce la tabella di questa analisi.');drawPlots();}if(target.closest('[data-cmp-run]'))await calculate();if(target.closest('[data-cmp-source]'))exporter.showSource(graphExport(),exportChoices);if(target.closest('[data-cmp-a4]')){
    const graph=graphExport(),table=wizard?.tableSnapshot();
    if(!graph||!table)throw Error('Prepara i dati prima di aprire la relazione.');

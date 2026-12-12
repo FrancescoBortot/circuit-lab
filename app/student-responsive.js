@@ -30,7 +30,10 @@
  catalog.querySelector('[data-close-catalog]').addEventListener('click',()=>closeCatalog(true));
  document.addEventListener('guided-experience-selected',()=>closeCatalog(true));
  document.addEventListener('circuit-lab-mode',()=>{closeCatalog(catalog.contains(document.activeElement));syncLibrary();});
- function outsideCatalog(event){if(!catalog.contains(event.target)&&!library.contains(event.target))closeCatalog();}
+ function outsideCatalog(event){
+  if(event.target.closest?.('[data-logbook-dialog][open]'))return;
+  if(!catalog.contains(event.target)&&!library.contains(event.target))closeCatalog();
+ }
  document.addEventListener('pointerdown',outsideCatalog);
  document.addEventListener('focusin',outsideCatalog);
  function escapeCatalog(event){

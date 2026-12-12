@@ -6,7 +6,7 @@ const {env,document,click,flush,waitFor,change,fill}=new Function('require','__d
  await waitFor(()=>env.GuidedLab.plotSnapshot());click('[data-experiment="inverting"]');await flush();click('#appLayout [data-bb-mode="breadboard"]');await flush();
  const q=s=>document.querySelector(s);click('.bb-part-list [data-bb-part="R1"]');
  assert.match(q('.bb-property').textContent,/Collegato a AFG CH1 · segnale; Oscilloscopio CH1 · puntale/);
- click('.bb-property [data-bb-terminal="R1:b"]');click('.bb-property [data-bb-destination="R1:b|U1:minus"]');assert.match(q('.bb-route-details').textContent,/1 ponticelli/);assert.match(q('.bb-route-details').textContent,/nessun filo da aggiungere/);click('[data-bb-command="isolate"]');assert.ok(q('.bb-workbench').classList.contains('bb-isolate'));click('[data-bb-command="isolate"]');assert.ok(!q('.bb-workbench').classList.contains('bb-isolate'));
+ click('.bb-property [data-bb-terminal="R1:b"]');click('.bb-property [data-bb-destination="R1:b|U1:minus"]');assert.match(q('.bb-route-details').textContent,/1 ponticello/);assert.match(q('.bb-route-details').textContent,/nessun filo da aggiungere/);click('[data-bb-command="isolate"]');assert.ok(q('.bb-workbench').classList.contains('bb-isolate'));click('[data-bb-command="isolate"]');assert.ok(!q('.bb-workbench').classList.contains('bb-isolate'));
  click('.bb-part-list [data-bb-part="OSC"]');assert.match(q('.bb-property').textContent,/CH1 puntale/);assert.match(q('.bb-property').textContent,/R1 · A/);
  console.log('PASS explicit component/instrument cards and actual wire versus internal-strip route');
  click('[data-bb-command="lab-check"]');assert.ok(q('.bb-lab-dialog').open);

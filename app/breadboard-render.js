@@ -153,7 +153,7 @@
      s+=action('ref',ref,c.id+' '+label+' · '+n.name,dot+text(a.x+9,a.y-12,n.name,13,n.color,major?'font-weight="650"':'class="bb-node-detail"'));
     }
    }
-  }return s+pinCaptions.join('')+'</svg>';
+  }return s+pinCaptions.join('')+'<g class="bb-schema-markers" aria-hidden="true" pointer-events="none"/></svg>';
  }
  return{board,schematic,geometry,frame,traceStage,connections,assemblySteps,assemblyMarkers,esc,fmt};
 });

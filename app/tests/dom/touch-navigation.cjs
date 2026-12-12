@@ -1,6 +1,8 @@
 // Actual breadboard and activation controllers; native multi-touch is emulated here.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const bootstrap=fs.readFileSync(path.join(__dirname,'workflow.cjs'),'utf8').split('(async()=>{await flush();assert.ok(env.StudentUI)')[0];
+const bootstrap=fs.readFileSync(path.join(__dirname,'workflow.cjs'),'utf8') .split('(async()=>{await flush();assert.ok(env.StudentUI)')[0]
+ .replace('matchMedia:()=>({matches:false,addEventListener(){}})',
+  "matchMedia:query=>({matches:query==='(min-width: 1280px)',addEventListener(){}})");
 const {env,document,click,flush,waitFor}=new Function('require','__dirname',bootstrap+'\nreturn {env,document,click,flush,waitFor};')(require,__dirname);
 function send(el,type,values={}){const e=new env.Event(type,{bubbles:true,cancelable:true});Object.assign(e,{button:0,pointerId:1,clientX:200,clientY:200,pointerType:'touch',...values});el.dispatchEvent(e);return e;}
 (async()=>{
@@ -56,5 +58,25 @@ function send(el,type,values={}){const e=new env.Event(type,{bubbles:true,cancel
  click('[data-bb-command="locate-schema"]');
  assert.equal(document.querySelector('.bb-schema-wrap').hidden,false);assert.equal(schemaSetting.checked,true);
  assert.equal(document.activeElement.dataset.bbRef,'M1:g');
+ click('[data-experiment="rc"]');await flush();
+ const stamp=JSON.stringify(env.BreadboardWorkbench.snapshot());
+ const pair=document.querySelector('[data-bb-command="pair"]');
+ click('[data-bb-command="pair"]');assert.equal(pair.getAttribute('aria-pressed'),'true');
+ const pin=document.querySelector('.bb-schema [data-bb-ref="R1:b"]');
+ const pairedViewport=document.querySelector('.bb-schema-viewport');
+ send(pin,'pointerdown',{pointerType:'mouse'});send(pairedViewport,'pointerup',{pointerType:'mouse'});
+ assert.match(document.querySelector('.bb-connection-strip').textContent,/R1/);
+ const destination=document.querySelector('.bb-property [data-bb-destination="R1:b|C1:a"]');
+ assert.ok(destination);
+ send(destination,'click',{detail:0});
+ assert.match(document.querySelector('.bb-route-details summary').textContent,/Contatto interno · nessun ponticello/);
+ assert.deepEqual([...document.querySelectorAll('.bb-schema-markers .bb-endpoint-mark text')].map(e=>e.textContent),['A','B']);
+ assert.deepEqual([...document.querySelectorAll('.bb-inspection-layer .bb-endpoint-mark text')].map(e=>e.textContent),['A','B']);
+ assert.equal(document.querySelector('[data-bb-command="isolate"]').getAttribute('aria-pressed'),'true');
+ assert.ok(document.querySelector('.bb-board [data-bb-cable].bb-cable-filtered'));
+ click('[data-bb-command="isolate"]');
+ assert.equal(document.querySelector('[data-bb-command="isolate"]').getAttribute('aria-pressed'),'false');
+ assert.equal(JSON.stringify(env.BreadboardWorkbench.snapshot()),stamp);
+ click('[data-bb-command="pair"]');assert.equal(pair.getAttribute('aria-pressed'),'false');
  console.log('PASS breadboard activation, anchored pinch/pan, one-finger continuation, selection, modifiers, cancellation and unchanged circuit');process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1);});

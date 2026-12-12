@@ -3,7 +3,7 @@ const L=require('../lab-model'),B=require('../breadboard-model'),R=require('../b
 const source=fs.readFileSync(path.join(__dirname,'../breadboard-workbench.js'),'utf8');
 function controller(){
  const model=B.create(L.network(L.defaults('shaper')));model.terminals=[...model.parts,...model.sources].flatMap(c=>B.terminals(model,c.id));model.connections=R.connections(model);
- const state={step:3,part:'Rsh2',ref:'Rsh2:a',target:'Ubuf:out',net:'net:0',cable:'wire:W1'},frames=[],settings={framing:'bench',zoom:1},saved=[],scope={B,R,settings,save:()=>saved.push({...settings}),M:require('../free-model'),model,state,draftDirty:false,validDraft:true,finishDraft:()=>scope.validDraft,construction:{active:false},sourceDialog:{open:false,close(){this.open=false;}},drawGeometry:()=>frames.push(R.board(model,{step:state.step,framing:settings.framing})),updateControls(){},updateSelection(){},renderProperties(){}};
+ const state={step:3,part:'Rsh2',ref:'Rsh2:a',target:'Ubuf:out',net:'net:0',cable:'wire:W1'},frames=[],settings={framing:'bench',zoom:1},saved=[],scope={B,R,settings,root:{classList:{contains:()=>false}},save:()=>saved.push({...settings}),M:require('../free-model'),model,state,draftDirty:false,validDraft:true,finishDraft:()=>scope.validDraft,construction:{active:false},sourceDialog:{open:false,close(){this.open=false;}},drawGeometry:()=>frames.push(R.board(model,{step:state.step,framing:settings.framing})),updateControls(){},updateSelection(){},renderProperties(){}};
  vm.createContext(scope);const section=(from,to)=>source.slice(source.indexOf(' function '+from+'('),source.indexOf(' function '+to+'('));
  vm.runInContext(section('setStep','selectNet')+section('choose','command'),scope);return{scope,model,state,frames,settings,saved};
 }

@@ -39,3 +39,69 @@ test('the academic report table preserves units, missing values and the original
   assert.deepEqual(Array.from(result.rows[0]),['10','34,7','2,0','34,9','0,7','0,73466']);
   assert.deepEqual(Array.from(result.rows[1]),['20','40','','','0,7','0,74']);
 });
+
+test('long report titles and imported labels can wrap without changing their text',()=>{
+  const identifier='RPT1234567890'.repeat(7);
+  const report=window.LabPdf.compose({title:identifier,date:'2026-12-12',
+    experiences:[{
+      entry:{name:'Circuito RC',day:1},schema:'schema-0.png',components:[],bench:[],
+      analyses:[{title:identifier,conditions:identifier,estimates:[],table:{head:[],rows:[]}}]
+    }]
+  });
+  const wrapping=[...identifier].join(String.raw`\allowbreak{}`);
+  assert.ok(report.includes(String.raw`\bfseries `+wrapping+String.raw`\par}`));
+  assert.ok(report.includes(String.raw`\sezione{`+wrapping+'}'));
+  assert.ok(report.includes(String.raw`\color{muted}`+wrapping));
+  assert.ok(!report.includes(identifier));
+});
+
+test('reopening the PDF dialog before its previous close event preserves the new export',async()=>{
+  class Control extends EventTarget{
+    toggleAttribute(){}
+  }
+  const form=new Control(),dialog=new Control(),cancel=new Control(),submit=new Control(),status=new Control();
+  const title={value:'',focus(){}},date={value:'',valueAsDate:new Date(),focus(){}};
+  form.elements={namedItem:name=>({title,date})[name]};
+  form.querySelector=()=>submit;
+  const controls={'form':form,'[data-logbook-status]':status,'[data-logbook-cancel]':cancel};
+  dialog.querySelector=selector=>controls[selector];
+  dialog.showModal=()=>{dialog.open=true;};
+  const closeEvents=[];
+  dialog.close=()=>{dialog.open=false;closeEvents.push(()=>dialog.dispatchEvent(new Event('close')));};
+  const trigger={closest:()=>null,focus(){}};
+  const document={
+    querySelector:selector=>({
+      'meta[name="circuit-lab-pdf"]':{content:'./pdf/index.html'},
+      '[data-logbook-dialog]':dialog,
+      '[data-logbook-menu] summary':trigger
+    })[selector],
+    querySelectorAll:()=>[]
+  };
+  const jobs=[];
+  const browser={
+    GuidedLab:{document:()=>({experiment:'rc'})},
+    LabModel:{CATALOG:[{id:'rc',name:'Circuito RC',day:1}]},
+    LabPdfData:{prepare(_doc,choice,_metadata,_progress,signal){
+      jobs.push({choice,signal});
+      return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+    }}
+  };
+  const source=fs.readFileSync(path.join(__dirname,'../lab-pdf-ui.js'),'utf8');
+  vm.runInNewContext(source,{window:browser,document,location:{protocol:'https:'},navigator:{onLine:true},AbortController});
+  const start=()=>form.dispatchEvent(new Event('submit',{cancelable:true}));
+  browser.LabPdfUi.open('experiment',trigger);
+  start();
+  cancel.dispatchEvent(new Event('click'));
+  browser.LabPdfUi.open('day',trigger);
+  closeEvents.shift()();
+  start();
+  assert.equal(title.value,'Giornata 1');
+  assert.deepEqual(jobs.map(job=>({...job.choice})),[{experiment:'rc'},{day:1}]);
+  assert.equal(jobs[0].signal.aborted,true);
+  assert.equal(jobs[1].signal.aborted,false);
+  assert.equal(submit.disabled,true);
+  cancel.dispatchEvent(new Event('click'));
+  await Promise.resolve();
+  assert.equal(jobs[1].signal.aborted,true);
+  assert.equal(submit.disabled,false);
+});

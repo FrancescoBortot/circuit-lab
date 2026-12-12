@@ -40,19 +40,30 @@
  }
  document.querySelector('[data-logbook-menu] summary').title='Scarica quaderno o relazione';
  for(const button of document.querySelectorAll('[data-logbook-format="pdf"]'))button.hidden=false;
- dialog.querySelector('[data-logbook-cancel]').addEventListener('click',()=>dialog.close());
- dialog.addEventListener('close',()=>{
+ function reset(restoreFocus){
+  const trigger=context?.trigger;
+  context=null;
   job?.abort();job=null;
   submit.disabled=false;update();
-  if(context){
-   const target=context.trigger.closest('[hidden]')?document.getElementById('studioLibrary'):context.trigger;
+  if(restoreFocus&&trigger){
+   const target=trigger.closest('[hidden]')?document.getElementById('studioLibrary'):trigger;
    target.focus({preventScroll:true});
   }
-  context=null;
+ }
+ function close(){
+  dialog.close();
+  reset(true);
+ }
+ dialog.querySelector('[data-logbook-cancel]').addEventListener('click',close);
+ dialog.addEventListener('cancel',event=>{
+  event.preventDefault();
+  close();
  });
+ // A native close event may still be queued when the PDF dialog has already reopened.
+ dialog.addEventListener('close',()=>{if(!dialog.open&&context)reset(true);});
  form.addEventListener('submit',async event=>{
   event.preventDefault();
-  if(job||!context)return;
+  if(!dialog.open||job||!context)return;
   const name=title.value.trim();
   if(!name){update('Inserisci il titolo della relazione.',true);title.focus();return;}
   if(!date.valueAsDate){update('Inserisci una data valida.',true);date.focus();return;}
@@ -67,16 +78,19 @@
    signal.throwIfAborted();
    update('Compilazione LaTeX…');
    const pdf=await compile(input,signal);
+   signal.throwIfAborted();
+   if(!dialog.open)return;
    window.circuitEditor.download(pdf,'application/pdf',window.LabPdf.fileName(choice,dateValue));
-   dialog.close();
+   close();
   }catch(error){
-   if(!signal.aborted)update(error.message,true);
+   if(dialog.open&&!signal.aborted)update(error.message,true);
   }finally{
    if(job===controller){job=null;submit.disabled=false;}
   }
  });
  window.LabPdfUi={open(scope,trigger){
   if(dialog.open)return;
+  if(context)reset(false);
   const doc=window.GuidedLab.document(),entry=window.LabModel.CATALOG.find(entry=>entry.id===doc.experiment);
   const choice=scope==='day'&&!entry.group?{day:entry.day}:{experiment:doc.experiment};
   context={doc,choice,trigger};

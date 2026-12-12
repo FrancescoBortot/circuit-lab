@@ -11,12 +11,19 @@
   'ᴬ':tex`\textsuperscript{A}`,'ₒ':tex`\ensuremath{_{\mathrm{o}}}`,'′':tex`\ensuremath{\prime}`,
   '₀':tex`\ensuremath{_0}`,'₁':tex`\ensuremath{_1}`,'₂':tex`\ensuremath{_2}`,
   'ₛ':tex`\ensuremath{_{\mathrm{s}}}`};
- const escape=value=>Array.from(String(value??'').normalize('NFC').replace(/\s+/gu,' ').trim(),ch=>
-  glyphs[ch]||(/^[\u00c0-\u00ff«»]$/u.test(ch)&&!['µ','×'].includes(ch)?ch:window.LatexExport.escape(ch))).join('');
+ const clean=value=>String(value??'').normalize('NFC').replace(/\s+/gu,' ').trim();
+ const glyph=ch=>glyphs[ch]||(/^[\u00c0-\u00ff«»]$/u.test(ch)&&!['µ','×'].includes(ch)?ch:window.LatexExport.escape(ch));
+ const escape=value=>Array.from(clean(value),glyph).join('');
+ function flowingText(value){
+  return clean(value).split(' ').map(word=>{
+   const characters=Array.from(word,glyph);
+   return characters.join(characters.length>16?tex`\allowbreak{}`:'');
+  }).join(' ');
+ }
  const number=value=>Number.isFinite(value)?(value!==0&&(Math.abs(value)<1e-3||Math.abs(value)>=1e6)?scientific:italian).format(value):'';
  const quantity=(value,unit)=>[typeof value==='number'?number(value):value,unit].filter(v=>v!==null&&v!==undefined&&v!=='').join(' ');
  const row=parts=>parts.map(escape).join(' & ')+tex` \\`;
- const section=label=>tex`\sezione{${escape(label)}}`;
+ const section=label=>tex`\sezione{${flowingText(label)}}`;
  const image=(name,width,height)=>tex`\figura{${width}}{${height}mm}{${name}}`;
  const fileName=(choice,date)=>'Circuit-Lab-'+(choice.day?'giornata-'+choice.day:choice.experiment)+'-'+date+'.pdf';
  const preamble=tex`\documentclass[10pt,a4paper]{article}
@@ -84,7 +91,8 @@
   reportDate.setUTCFullYear(year,month-1,dayOfMonth);
   const dateLabel=dateFormat.format(reportDate);
   const dayLabel=day?'Giornata '+day:'';
-  const line=(left,right)=>tex`{\small\color{muted} ${escape(left)}\hfill ${escape(right)}}\par`;
+  const line=(left,right)=>tex`{\small\color{muted}\parbox[t]{.74\linewidth}{\raggedright ${flowingText(left)}}\hfill
+   \parbox[t]{.24\linewidth}{\raggedleft ${escape(right)}}}\par`;
   experiences.forEach(({entry,schema,components,bench,analyses},i)=>{
    if(i)sections.push(tex`\clearpage`);
    const isSingle=experiences.length===1;
@@ -92,7 +100,7 @@
    const context=isSingle?(title===entry.name?(entry.group?'Attività integrative':'Giornata '+entry.day):entry.name):
     [title===dayLabel?dayLabel:title,'Esperienza '+entry.step].filter(Boolean).join(' · ');
    sections.push(line(context,dateLabel),
-    tex`\vspace{2.4mm}{\color{ink}\fontsize{25}{29}\selectfont\bfseries ${escape(displayedTitle)}}\par\divider`);
+    tex`\vspace{2.4mm}{\raggedright\color{ink}\fontsize{25}{29}\selectfont\bfseries ${flowingText(displayedTitle)}\par}\divider`);
    const scheme=section('Schema elettrico')+'\n'+image(schema,tex`\linewidth`,components.length>11?61:42);
    if(shortParts(components)){
     sections.push(tex`\begin{minipage}[t]{.56\linewidth}\vspace{0pt}`,scheme,
@@ -108,9 +116,9 @@
     const continuation=index>0||components.length>11||bench.length>7;
     if(continuation)sections.push(tex`\clearpage`,line(displayedTitle,dateLabel),tex`\divider`);
     sections.push(section(analysis.title));
-    if(analysis.conditions)sections.push(tex`{\small\color{muted}${escape(analysis.conditions)}\par}\vspace{2mm}`);
+    if(analysis.conditions)sections.push(tex`{\small\color{muted}${flowingText(analysis.conditions)}\par}\vspace{2mm}`);
     if(analysis.estimates.length)sections.push(table(['Stima','Valore'],analysis.estimates));
-    if(analysis.note)sections.push(tex`{\small\color{muted}${escape(analysis.note)}\par}\vspace{2mm}`);
+    if(analysis.note)sections.push(tex`{\small\color{muted}${flowingText(analysis.note)}\par}\vspace{2mm}`);
     const height=continuation?144:108;
     const {head,rows}=analysis.table;
     if(analysis.image&&rows.length<=14){

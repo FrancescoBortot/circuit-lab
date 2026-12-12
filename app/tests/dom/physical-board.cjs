@@ -9,6 +9,19 @@ function send(type,values={}){const svg=q('.physical-board'),e=new env.Event(typ
  click('[data-physical-unit="R1"]');hole('a1');hole('a2');click('[data-physical-unit="C1"]');hole('b2');hole('b3');click('[data-physical-port="AFG1:signal"]');hole('c1');click('[data-physical-port="AFG1:ground"]');hole('c3');click('[data-physical-command="check"]');assert.equal(editor.result.correct,true);assert.equal(JSON.stringify(env.GuidedLab.parameters()),expected);assert.match(q('[data-physical-result]').textContent,/Collegamenti corretti/);
  console.log('PASS intuitive two-hole component placement and one-hole instruments match the untouched reference');
 
+ const chooseRef=ref=>{const event=new env.Event('click',{bubbles:true,cancelable:true});event.detail=0;q(`.physical-schema-slot [data-bb-ref="${ref}"]`).dispatchEvent(event);};
+ const chooseHole=slot=>{const event=new env.Event('click',{bubbles:true,cancelable:true});event.detail=0;q(`[data-physical-hole="M1:${slot}"]`).dispatchEvent(event);};
+ const selectedHole=()=>q('[data-physical-location-ring]')?.dataset.physicalLocationRing;
+ const beforeNavigation=JSON.stringify(editor.board),undoCount=editor.history.length;
+ chooseRef('R1:a');assert.match(q('.physical-schema-slot [data-bb-location]').textContent,/foro a1/);
+ click('[data-bb-command="locate-board"]');assert.equal(selectedHole(),'M1:a1');assert.equal(document.activeElement.dataset.physicalHole,'M1:a1');
+ chooseHole('a2');click('[data-physical-command="schema"]');assert.equal(document.activeElement.dataset.bbRef,'R1:b');
+ assert.equal(JSON.stringify(editor.board),beforeNavigation);assert.equal(editor.history.length,undoCount);
+ click('[data-physical-command="move"]');hole('d7');hole('d8');chooseRef('R1:a');click('[data-bb-command="locate-board"]');assert.equal(selectedHole(),'M1:d7');
+ click('[data-physical-command="undo"]');chooseRef('R1:a');assert.match(q('.physical-schema-slot [data-bb-location]').textContent,/foro a1/);
+ chooseRef('V1:p');assert.equal(q('[data-bb-command="locate-board"]').hidden,true);assert.match(q('.physical-schema-slot [data-bb-location]').textContent,/senza un foro/);
+ console.log('PASS actual pin jump uses moved holes, updates after undo, and never uses a suggested coordinate');
+
  click('[data-physical-unit="R1"]');fill('[data-physical-value]',String(Number(q('[data-physical-value]').value)*2));click('[data-physical-command="check"]');assert.equal(editor.result.correct,true);assert.equal(editor.result.equivalent,false);assert.equal(editor.result.errors.length,0);assert.match(q('[data-physical-result]').textContent,/Nessun problema elettrico rilevato/);assert.match(q('.physical-differences').textContent,/solo informazioni/);click('[data-physical-command="undo"]');click('[data-physical-command="check"]');assert.equal(editor.result.equivalent,true);
  change('[data-physical-extra]','R');hole('b1');hole('d2');click('[data-physical-command="check"]');assert.equal(editor.result.correct,true);assert.equal(editor.result.equivalent,false);click('[data-physical-command="delete"]');click('[data-physical-command="check"]');assert.equal(editor.result.equivalent,true);
  console.log('PASS different values and an actual parallel component are accepted, with reference differences only informational');

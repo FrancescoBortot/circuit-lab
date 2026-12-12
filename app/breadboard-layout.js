@@ -52,7 +52,17 @@
   const constant=w=>!w?undefined:w.kind==='dc'?w.level:['sine','square','triangle'].includes(w.kind)&&w.vpp===0?w.offset:['step','pulse'].includes(w.kind)&&w.level===(w.low??0)?w.level:w.kind==='pwl'&&w.points.every(p=>p[1]===w.points[0][1])?w.points[0][1]:undefined;
   const sourceVoltages=Object.fromEntries(model.sources.flatMap((s,i)=>{const value=constant(s.wave);return Number.isFinite(value)?[['AFG'+(i+1)+':signal',value*(s.wave.polarity??1)]]:[];}));
   const sourceWaves=Object.fromEntries(model.sources.map((source,i)=>['AFG'+(i+1)+':signal',source.wave]));
-  const ref={units,ports,netNames,sourceVoltages,sourceWaves,experiment:model.experiment,rows:model.modules[0]?.rows||30,proposedWires:clone(model.wires||[])};
+  const terminals={};
+  const physicalPins=new Map(model.devicePins.map(pin=>[pin.hole,pin]));
+  const unitById=new Map(units.map(unit=>[unit.id,unit]));
+  for(const component of model.doc.components)for(const pin of (component.type==='U'?['plus','minus','out']:component.type==='M'?['g','d','s']:['a','b'])){
+   const logical=component.id+':'+pin;
+   if(!Object.hasOwn(model.topology.nodes,logical))continue;
+   const physical=['U','M'].includes(component.type)?physicalPins.get(model.pinHoles[logical]):null;
+   const unit=unitById.get(physical?.packageId||component.id),terminal=physical?String(physical.number):pin;
+   if(unit?.pins[terminal])terminals[logical]={id:unit.id,pin:terminal,kind:unit.kind};
+  }
+  const ref={units,ports,terminals,netNames,sourceVoltages,sourceWaves,experiment:model.experiment,rows:model.modules[0]?.rows||30,proposedWires:clone(model.wires||[])};
   ref.signature='physical-ref-v1-'+digest({units:units.map(({id,kind,value,pins})=>({id,kind,value,pins})),ports:ports.map(({id,node,required,voltage})=>({id,node,required,voltage})),sources:model.sources.map(s=>s.wave)});return ref;
  }
  function blank(ref,rows=ref.rows){return{version:1,rows,splitRails:false,referenceStamp:ref.signature,supply:{positive:ref.ports.find(p=>p.id==='PSU:positive')?.voltage??15,negative:ref.ports.find(p=>p.id==='PSU:negative')?.voltage??-15},parts:[],wires:[],leads:[]};}

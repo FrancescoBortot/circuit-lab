@@ -27,6 +27,17 @@ test('a correct but redundant jumper is a suggestion, and physical collisions ar
 test('every catalogue mounting and shared TL082 package is accepted without editing the reference',()=>{
  for(const c of L.CATALOG.filter(c=>!L.semiconductor.is(c.type)))for(const sectionsPerChip of [1,2]){const model=B.create(L.network(L.defaults(c.type)),{sectionsPerChip}),before=JSON.stringify(model),ref=P.reference(model),board=P.proposed(ref);assert.equal(P.check(board,ref).correct,true,c.type+' '+sectionsPerChip);assert.equal(JSON.stringify(model),before);for(const p of board.parts.filter(p=>p.kind==='DIP8'))assert.equal(Object.keys(p.holes).length,8);}
 });
+test('schematic identities resolve to the physical package pin, including a shared gate and section B',()=>{
+ const experiment='half-adder',params=L.defaults(experiment);
+ const mos=P.reference(B.create(L.circuit({experiment,analysis:'time',circuits:{[experiment]:params}}),{semiconductorType:experiment}));
+ assert.deepEqual(mos.terminals['M1:g'],{id:'IC1',pin:'6',kind:'DIP14'});
+ assert.deepEqual(mos.terminals['M2:g'],mos.terminals['M1:g']);
+ const amp=P.reference(B.create(L.network(L.defaults('shaper-buffer')),{sectionsPerChip:2}));
+ const inverted=amp.terminals['Uout:minus'];
+ assert.equal(inverted.pin,'6');assert.equal(amp.terminals['Ubuf:minus'].id,inverted.id);
+ const installed=P.blank(amp);installed.parts.push({id:inverted.id,kind:'DIP8',holes:P.dipHoles(11,180,8)});
+ assert.equal(installed.parts[0].holes[inverted.pin],'M1:e12');
+});
 test('a rotated IC has a real power fault; another valid supply voltage and absent probes are accepted',()=>{
  const ref=P.reference(B.create(L.network(L.defaults('inverting')))),board=P.proposed(ref),chip=board.parts.find(p=>p.kind==='DIP8');assert.ok(P.check(P.rotate(board,chip.id),ref).errors.some(e=>e.code==='missing-power'||e.code==='reversed-power'));const different=P.edit(board,n=>n.supply.positive=12);assert.equal(P.check(different,ref).correct,true);assert.ok(P.check(different,ref).differences.some(e=>/Tensioni/.test(e.title)));const withoutProbes=P.edit(board,n=>n.leads=n.leads.filter(l=>!l.port.startsWith('OSC')));assert.equal(P.check(withoutProbes,ref).correct,true);
 });

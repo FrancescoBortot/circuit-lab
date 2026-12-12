@@ -113,6 +113,9 @@
  function updateMessage(){if(!model)return;const issues=isFree()?M.diagnostics(model.doc):[];message(issues.length?issues[0].message:model.empty?'Aggiungi i componenti nello schema.':state.step<3?['Guida · solo componenti sulla basetta, senza cavi e strumenti.','Guida · componenti, alimentazione e collegamenti a massa.','Guida · alimentazione, generatore e percorso del segnale.'][state.step]:'',issues.length>0);}
  function schedule(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;refresh();});}
  function arrangeSchema(){
+  const physical=window.PhysicalBreadboardWorkbench;
+  if(physical?.active){root.classList.remove('bb-side-by-side');if(schemaWrap.parentElement!==physical.schemaSlot)physical.schemaSlot.append(schemaWrap);return;}
+  if(physical&&schemaWrap.parentElement===physical.schemaSlot)schemaPosition.after(schemaWrap);
   const paired=settings.schema&&settings.sideBySide&&sideBySide.matches;
   root.classList.toggle('bb-side-by-side',paired);
   if(paired&&schemaWrap.parentElement===root)root.querySelector('.bb-board-wrap').after(schemaWrap);
@@ -121,9 +124,10 @@
  sideBySide.addEventListener('change',()=>{arrangeSchema();if(enabled())requestAnimationFrame(()=>applyZoom());});
  function drawGeometry(center=false){if(!model)return;schemaNavigation.interaction.deactivate();const main=scroller(),y=main.scrollTop,wrap=root.querySelector('.bb-board-wrap'),x=wrap.scrollLeft,hadBoard=Boolean(wrap.querySelector('svg'));
   wrap.innerHTML=R.board(model,{step:state.step,pins:true,framing:settings.framing,compactLabels:true,locate:true});root.dataset.boardRevision=String(++boardRevision);
-  arrangeSchema();schemaContent.innerHTML=settings.schema?R.schematic(model):'';
+  const showSchema=settings.schema||Boolean(window.PhysicalBreadboardWorkbench?.active);
+  arrangeSchema();schemaContent.innerHTML=showSchema?R.schematic(model):'';
   schemaBounds=schemaContent.querySelector('svg')?.getAttribute('viewBox').split(' ').map(Number)??null;
-  root.querySelector('.bb-schema-wrap').hidden=!settings.schema;
+  root.querySelector('.bb-schema-wrap').hidden=!showSchema;
   for(const button of root.querySelectorAll('.bb-schema-toolbar button'))button.disabled=!schemaBounds;
   applyZoom(center||!hadBoard);applySchemaView();schemaNavigation.interaction.refresh();updateSelection();updateConstruction();if(hadBoard&&!center)wrap.scrollLeft=x;main.scrollTop=y;
  }
@@ -245,6 +249,7 @@
   settings.schema=true;save();drawGeometry();updateControls();
  }
  function showLocation(view){
+  if(window.PhysicalBreadboardWorkbench?.active){window.PhysicalBreadboardWorkbench.locateOnBoard();return;}
   if(!model||!finishDraft())return;
   const point=location();if(!point)return;
   if(view==='board'){
@@ -252,10 +257,26 @@
    target?.scrollIntoView({block:'center',inline:'center'});target?.focus({preventScroll:true});return;
   }
   revealSchema();
-  const target=[...schemaContent.querySelectorAll('[data-bb-ref]')].find(el=>el.dataset.bbRef===point.ref);
+  focusSchema(point.ref);
+ }
+ function focusSchema(ref){
+  const target=[...schemaContent.querySelectorAll('[data-bb-ref]')].find(el=>el.dataset.bbRef===ref);
+  if(!target){schemaWrap.scrollIntoView({block:'start'});schemaViewport.focus({preventScroll:true});return;}
   const anchor=target?.querySelector('.bb-schema-terminal'),frame=schemaFrame();if(!anchor||!frame)return;
   schemaView={x:Number(anchor.getAttribute('cx')),y:Number(anchor.getAttribute('cy')),scale:Math.max(frame.view.scale,.9)};
   applySchemaView();schemaViewport.scrollIntoView({block:'center'});schemaNavigation.interaction.activate();target.focus({preventScroll:true});
+ }
+ function updatePhysicalLocation(){
+  const editor=window.PhysicalBreadboardWorkbench;if(!editor?.active)return;
+  const point=editor.location(),host=schemaWrap.querySelector('[data-bb-location="schema"]'),status=host.querySelector('span'),button=host.querySelector('button');
+  host.hidden=!point;button.hidden=!point?.hole;
+  const label=point?(point.hole?point.label+' · foro '+window.BreadboardLayout.short(point.hole):point.label+' · '+(point.target?'componente da inserire':'terminale senza un foro sulla basetta')):'';
+  if(status.textContent!==label)status.textContent=label;
+  for(const item of schemaContent.querySelectorAll('[data-bb-ref]')){
+   const selected=item.dataset.bbRef===point?.ref;
+   item.classList.toggle('bb-location-selected',selected);item.classList.toggle('bb-pin-context',selected);
+  }
+  for(const el of schemaContent.querySelectorAll('.bb-muted,.bb-part-selected'))el.classList.remove('bb-muted','bb-part-selected');
  }
  function selectionTrace(){return state.ref&&state.target?B.trace(model,state.ref,state.target):null;}
  function relatedCableKeys(trace){const keys=new Set(trace.segments.filter(s=>s.kind==='wire').map(s=>'wire:'+s.id));for(const t of [trace.from,trace.to])if(t.instrument)keys.add(t.part==='OSC'?'channel:'+t.ref.slice(4):'contact:'+t.ref);return keys;}
@@ -294,7 +315,7 @@
   root.classList.toggle('bb-isolate',Boolean(state.isolate));
   const clear='<button data-bb-command="isolate" aria-pressed="'+Boolean(state.isolate)+'">'+(state.isolate?'Rivedi tutti i cavi':'Isola selezione')+'</button><button class="bb-jump-details" data-bb-command="show-connections">Collegamenti ↓</button><button data-bb-command="clear" aria-label="Deseleziona e mostra il banco">×</button>';
   const html=trace?`<span><i></i>${esc(trace.from.label)} · ${esc(shortHole(trace.from.hole))}</span><b>→</b><span>${esc(trace.to.label)} · ${esc(shortHole(trace.to.hole))}</span>${clear}`:cable?`<span><i></i>${esc(cable.a.label)}</span><b>→</b><span>${esc(cable.b.label)}</span>${clear}`:state.part?`<strong>${esc(state.part)}</strong><span>${part?.physical?'Clicca un pin per seguirne il collegamento.':'Clicca un terminale per seguirne il collegamento.'}</span>${clear}`:net?`<span><i></i>Rete ${esc(net.name)}</span>${clear}`:'<span>Seleziona un componente o un foro collegato.</span>';
-  if(strip.innerHTML!==html)strip.innerHTML=html;drawInspection(trace,terms);
+  if(strip.innerHTML!==html)strip.innerHTML=html;drawInspection(trace,terms);updatePhysicalLocation();
  }
  function drawInspection(trace,terms){const layer=root.querySelector('.bb-inspection-layer');if(!layer)return;const point=R.geometry(model).point,parts=[];
   if(trace&&state.step!==0)for(const s of trace.segments){const route=s.kind==='strip'?[point(s.a),point(s.b)]:model.connections.find(c=>c.key==='wire:'+s.id)?.route;if(!route)continue;const d=route.map((p,i)=>(i?'L':'M')+p.x+' '+p.y).join(' ');parts.push(`<path d="${d}" fill="none" stroke="#fffef6" stroke-width="9"/><path class="bb-trace-segment" data-bb-trace-kind="${s.kind}" d="${d}" fill="none" stroke="${trace.from.color}" stroke-width="4" ${s.kind==='strip'?'stroke-dasharray="3 3"':''}/>`);}
@@ -382,7 +403,7 @@
   if(kind==='pin'){const at=id.lastIndexOf(':'),pin=model.devicePins.find(p=>p.component===id.slice(0,at)&&p.number===Number(id.slice(at+1)));const terminal=model.terminals.find(t=>t.part===pin.component&&t.number===pin.number);if(terminal)choose('terminal',terminal.ref);return;}
   if(['wire','contact','channel'].includes(kind)){const c=model.connections.find(c=>c.kind===kind&&c.id===id);if(c)selectNet(c.net,c.key);return;}if(kind==='action')command(id);
  }
- function command(name){if(name==='locate-board'||name==='locate-schema'){showLocation(name==='locate-board'?'board':'schema');return;}if(name==='lab-check'||name==='build-check'){if(name==='build-check')labTab='assembly';openChecks();return;}if(name.startsWith('build-')){const trigger=document.activeElement;constructionCommand(name);if(trigger?.closest('.bb-guide')&&trigger.closest('[hidden]'))root.querySelector(construction.active?'[data-bb-command="build-next"]':construction.guideStatus==='complete'?'[data-bb-command="build-check"]':'[data-bb-command="build-start"]').focus({preventScroll:true});return;}if(name==='schema-fit'){fitSchemaView();return;}if(name==='schema-in'||name==='schema-out'){schemaZoomStep(name==='schema-in'?1:-1);return;}if(name==='show-schema'){revealSchema();root.querySelector('.bb-schema-wrap').scrollIntoView({block:'end',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return;}if(name==='help'){if(!helpDialog.open)helpDialog.showModal();return;}if(name==='cancel-edit'){draftDirty=false;renderProperties();return;}if(name==='show-connections'){propertyPanel.open=true;propertyPanel.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return;}if(name==='show-board'){root.querySelector('.bb-board-wrap').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return;}if(['analysis','clear','signal-view','full-view','undo','redo'].includes(name)&&!finishDraft())return;if(name==='signal-view'||name==='full-view'){settings.wiring=name==='full-view'?'full':'signal';save();updateControls();updateSelection();return;}if(name==='analysis'){setMode(false);if(isFree()){const editor=window.circuitEditor;if(!editor.readFields())return;editor.panel='analysis';editor.showProperties(true);editor.renderInspector();editor.setWorkspaceView('both');}else{window.GuidedLab.focusPanel('analysis');window.GuidedLab.setWorkspaceView('both');}return;}
+ function command(name){if(name==='locate-board'||name==='locate-schema'){showLocation(name==='locate-board'?'board':'schema');return;}if(name==='lab-check'||name==='build-check'){if(name==='build-check')labTab='assembly';openChecks();return;}if(name.startsWith('build-')){const trigger=document.activeElement;constructionCommand(name);if(trigger?.closest('.bb-guide')&&trigger.closest('[hidden]'))root.querySelector(construction.active?'[data-bb-command="build-next"]':construction.guideStatus==='complete'?'[data-bb-command="build-check"]':'[data-bb-command="build-start"]').focus({preventScroll:true});return;}if(name==='schema-fit'){fitSchemaView();return;}if(name==='schema-in'||name==='schema-out'){schemaZoomStep(name==='schema-in'?1:-1);return;}if(name==='show-schema'){revealSchema();root.querySelector('.bb-schema-wrap').scrollIntoView({block:'end',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return;}if(name==='help'){if(!helpDialog.open)helpDialog.showModal();return;}if(name==='cancel-edit'){draftDirty=false;renderProperties();return;}if(name==='show-connections'){propertyPanel.open=true;propertyPanel.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return;}if(name==='show-board'){if(window.PhysicalBreadboardWorkbench?.active){window.PhysicalBreadboardWorkbench.command('canvas');return;}root.querySelector('.bb-board-wrap').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return;}if(['analysis','clear','signal-view','full-view','undo','redo'].includes(name)&&!finishDraft())return;if(name==='signal-view'||name==='full-view'){settings.wiring=name==='full-view'?'full':'signal';save();updateControls();updateSelection();return;}if(name==='analysis'){setMode(false);if(isFree()){const editor=window.circuitEditor;if(!editor.readFields())return;editor.panel='analysis';editor.showProperties(true);editor.renderInspector();editor.setWorkspaceView('both');}else{window.GuidedLab.focusPanel('analysis');window.GuidedLab.setWorkspaceView('both');}return;}
   if(name==='undo'||name==='redo'){if(isFree()){draftDirty=false;window.circuitEditor.undo(name==='redo');refresh();}return;}
   if(['zoom-in','zoom-out','fit'].includes(name)){settings.zoom=name==='fit'?1:Math.max(.7,Math.min(2,Math.round((settings.zoom+(name==='zoom-in'?.15:-.15))*100)/100));save();applyZoom(name==='fit');return;}
   if(name==='isolate'){state.isolate=!state.isolate;updateSelection();return;}
@@ -400,6 +421,12 @@
   const menu=event.target.closest('.bb-menu');
   for(const other of root.querySelectorAll('.bb-menu[open]'))if(other!==menu)other.open=false;
   if(menu&&event.target.closest('button')){menu.open=false;menu.querySelector('summary').focus({preventScroll:true});}
+  const physical=window.PhysicalBreadboardWorkbench;
+  if(physical?.active&&schemaViewport.contains(event.target)){
+   const terminal=event.target.closest('[data-bb-ref]');
+   if(terminal)physical.pickSchematic(terminal.dataset.bbRef,terminal.getAttribute('aria-label'));
+   return;
+  }
   const measure=event.target.closest('[data-bb-measure-part]');if(measure){labTab='measure';openChecks();checkDialog.querySelector('[data-bb-lab-filter="part"]').value=measure.dataset.bbMeasurePart;renderChecks();return;}const framing=event.target.closest('[data-bb-framing]');if(framing){setFraming(framing.dataset.bbFraming);return;}const step=event.target.closest('[data-bb-step]');if(step){setStep(Number(step.dataset.bbStep));return;}const button=event.target.closest('[data-bb-command]');if(button){command(button.dataset.bbCommand);return;}for(const kind of ['terminal','destination','endpoint','source-field','part','source','net','pin','ref','hole','wire','contact','channel','action']){const el=event.target.closest('[data-bb-'+kind+']');if(el){choose(kind,el.getAttribute('data-bb-'+kind));return;}}if(event.target.closest('.bb-board,.bb-schema'))command('clear');});
  root.addEventListener('input',event=>{if(event.target.matches('[data-bb-field]'))draftDirty=true;});
  root.addEventListener('keydown',event=>{event.stopPropagation();if(event.ctrlKey||event.metaKey||event.altKey)return;const menu=event.target.closest('.bb-menu[open]');if(event.key==='Escape'&&menu){event.preventDefault();menu.open=false;menu.querySelector('summary').focus({preventScroll:true});return;}if(event.key==='Enter'&&event.target.matches('.bb-edit-part input[data-bb-field]')){event.preventDefault();const field=event.target.dataset.bbField;event.target.blur();root.querySelector('.bb-edit-part [data-bb-field="'+field+'"]')?.focus();}else if(event.key==='Escape'&&event.target.closest('.bb-edit-part')){event.preventDefault();command('cancel-edit');root.querySelector('.bb-edit-part summary')?.focus();}else if(event.key==='Escape'&&!event.target.closest('input,select')){command('clear');root.querySelector('.bb-guide-tools summary')?.focus({preventScroll:true});}else if(['Enter',' '].includes(event.key)&&event.target.matches('g[role="button"]')){event.preventDefault();event.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
@@ -408,6 +435,6 @@
  for(const type of ['guided-lab-state','circuit-lab-mode','circuit-lab-document','circuit-lab-view'])document.addEventListener(type,schedule);
  phoneLayout.addEventListener('change',event=>{propertyPanel.open=!event.matches;if(enabled())requestAnimationFrame(()=>applyZoom(true));});
  function savePhysical(board,key){const epoch=isFree()?(window.circuitEditor.projectEpoch||0):(window.GuidedLab.projectEpoch?.()||0);if(key!==ownerKey()+':'+model.context.key+':'+epoch)throw Error('Il progetto è cambiato. Riapri il montaggio prima di modificarlo.');const original=isFree()?window.circuitEditor.doc:window.GuidedLab.document();let study=M.clone(original.assemblyStudy||{version:1,records:{}});if(!study.records[contextKey])study=A.update(study,contextKey,A.signature(model),construction);study.records[contextKey].board=M.clone(board);A.validate(study);if(isFree()){const editor=window.circuitEditor,next=M.clone(editor.doc);next.assemblyStudy=study;M.parse(M.serialize(next));editor.doc=next;editor.persist();}else window.GuidedLab.updateStudies({assemblyStudy:study});}
- window.PhysicalBreadboardWorkbench=new window.PhysicalBreadboardEditor(root,{beforeMode:()=>!draftDirty||applyChanges(root.querySelector('.bb-property'),state.part),save:savePhysical,download:(...args)=>window.circuitEditor.download(...args)});
+ window.PhysicalBreadboardWorkbench=new window.PhysicalBreadboardEditor(root,{modeChanged:()=>{schemaView=null;drawGeometry();},locationChanged:updatePhysicalLocation,showSchema:focusSchema,beforeMode:()=>!draftDirty||applyChanges(root.querySelector('.bb-property'),state.part),save:savePhysical,download:(...args)=>window.circuitEditor.download(...args)});
  window.BreadboardWorkbench={measurementReference:()=>enabled()&&!isFree()?model:null,selectedPart:()=>model?.doc.components.some(c=>c.id===state.part)?state.part:null,editOwner:el=>el.closest('.bb-source-dialog')?sourceTarget?.id:state.part,contextId:()=>contextKey,restoreQuantity:(id,key,value,context)=>{if(context!==contextKey||!Number.isFinite(value))return false;try{return commitChanges({[key]:value},id);}catch(error){message(error.message,true);return false;}},centerSelected:()=>{const el=[...root.querySelectorAll('.bb-board [data-bb-part]')].find(el=>el.dataset.bbPart===state.part);if(!el)return false;el.scrollIntoView({block:'center',inline:'center'});return true;},selectPart:id=>{if(!finishDraft())return false;choose('part',id);return true;},refresh,prepare:finishDraft,isActive:enabled,setMode,snapshot:()=>model?{sectionsPerChip:model.sectionsPerChip,packages:M.clone(model.packages||[]),doc:M.clone(model.doc),pinHoles:M.clone(model.pinHoles),wires:M.clone(model.wires),equivalent:B.verify(model).length===0}:null};refresh();
 })();

@@ -351,6 +351,8 @@ const assert=require('node:assert/strict');
  click('[data-cmp-svg]');
  assert.equal(downloads.length,count);
  await waitFor(()=>document.querySelector('[data-cmp-status]').textContent.includes('almeno una traccia'));
+ document.dispatchEvent(new env.Event('guided-lab-state'));
+ assert.match(document.querySelector('[data-cmp-status]').textContent,/almeno una traccia/);
  select('traces:model',true);
  click('[data-cmp-svg]');
  assert.equal(downloads.length,count+1);

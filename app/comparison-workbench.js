@@ -426,12 +426,15 @@
   try{detectInstrument();status('Verifica le colonne e salva il confronto.');}catch(e){status(e.message,true);}
  });
  for(const input of dialog.querySelectorAll('input,textarea,select'))if(!input.closest('[data-plot-export-options],.comparison-fit-controls,.comparison-shelf,.comparison-bode-view')&&!input.matches('[data-cmp-kind],[data-cmp-file],[data-cmp-node],[data-cmp-bridge]'))input.addEventListener('input',()=>{fileTicket++;clearResult();dataset=null;status('Impostazioni modificate: controlla e salva prima del confronto.');$('[data-cmp-original]').disabled=true;if(input.matches('[data-cmp-raw]'))try{detectInstrument();}catch(e){status(e.message,true);}});
+ let contextActive=true;
  function changed(){
-  if(!sameContext()){
+  const active=sameContext();
+  if(!active){
    fileTicket++;clearResult();status('Pannello di un’altra esperienza: torna al circuito indicato o chiudi e riaprilo. Bozza conservata.',true);
   }else if(result&&C.stamp(current())!==result.modelStamp){
    clearResult();status('Il circuito è cambiato: dati conservati, confronto da ricalcolare.');drawPlots();
-  }else status('Circuito del pannello attivo.');
+  }else if(!contextActive)status('Circuito del pannello attivo.');
+  contextActive=active;
   wizard?.refreshGraph();wizard?.refreshTable();
  }
  for(const event of ['guided-lab-state','circuit-lab-document','circuit-lab-mode'])document.addEventListener(event,changed);dialog.addEventListener('close',()=>{leaveFullscreen();panels.delete(origin);document.removeEventListener('fullscreenchange',fullscreenChanged);try{savePresentation();}catch(error){window.circuitEditor.note(error.message,true);}fileTicket++;revision++;tasks.cancel();transientJob=null;fitTasks.cancel();plot.destroy();residual.destroy();phasePlot.destroy();phaseResidual.destroy();for(const event of ['guided-lab-state','circuit-lab-document','circuit-lab-mode'])document.removeEventListener(event,changed);dialog.remove();});

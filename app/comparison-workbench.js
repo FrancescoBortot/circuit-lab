@@ -102,6 +102,21 @@
   return null;
  }
 
+ const rangePrefix='diodeFit'+suffix;
+ fitControls.insertAdjacentHTML('beforeend',window.FitRange.markup(rangePrefix));
+ let fitWindow=null,fitWindowDataset=null,positiveDiodePoints=[];
+ const diodeBoundaries=()=>['min','max'].map(key=>{
+  const text=$('[data-cmp-fit-'+key+']').value.trim();
+  return text?Number(text.replace(',','.')):null;
+ });
+ const setupDiodeFitWindow=()=>{
+  fitWindow??=new window.FitRange(rangePrefix,{
+   fields:[$('[data-cmp-fit-min]'),$('[data-cmp-fit-max]')],read:diodeBoundaries,
+   write:(i,v)=>{$('[data-cmp-fit-'+(i?'max':'min')+']').value=v;},
+   format:x=>L.format(x,'V',5),
+   commit:()=>{drawPlots();schedulePresentation();}
+  });
+ };
  const presentationSelector='[data-cmp-fit],[data-cmp-fit-kind],[data-cmp-fit-min],[data-cmp-fit-max],[data-cmp-graph-title],[data-cmp-graph-x],[data-cmp-graph-y],[data-cmp-bode-view],'+
   '[data-plot-style],[data-plot-layout],[data-plot-content],[data-plot-legend],[data-plot-legend-title],[data-plot-legend-position],[data-plot-legend-note],'+
   '.table-fields input,.table-fields select,[data-table-per-page]';
@@ -283,6 +298,14 @@
   const transient=kind==='time',fitUnit=transient?dataset.format.xUnit:charge?'pC':diode?'V':'Vpp';
   const fitToggle=$('[data-cmp-fit]'),limitInput=$('[data-cmp-fit-max]'),startInput=$('[data-cmp-fit-min]'),fitNote=$('[data-cmp-fit-note]');
   limitInput.disabled=startInput.disabled=!fitToggle.checked;fitNote.textContent='';fit=null;
+  if(diode&&fitToggle.checked){
+   setupDiodeFitWindow();
+   if(fitWindowDataset!==dataset){
+    fitWindowDataset=dataset;
+    positiveDiodePoints=data.rows.filter(row=>row.observed>0).map(row=>({x:row.x,y:Math.log(row.observed)}));
+   }
+   fitWindow.update(positiveDiodePoints);
+  }else if(fitWindow)fitWindow.update([]);
   if(!fitControls.hidden&&fitToggle.checked){
    try{
     const boundary=(input,fallback)=>input.value.trim()?Number(input.value.trim().replace(',','.'))*D.X[fitUnit]:fallback;
@@ -419,8 +442,8 @@
   }catch(error){status(error.message,true);}
  });
  dialog.addEventListener('plot-export-change',schedulePresentation);
- dialog.addEventListener('input',event=>{if(event.target.matches(presentationSelector))schedulePresentation();});
- dialog.addEventListener('change',event=>{if(event.target.matches(presentationSelector))schedulePresentation();});
+ dialog.addEventListener('input',event=>{if(event.target.matches(presentationSelector)){fitWindow?.draw();schedulePresentation();}});
+ dialog.addEventListener('change',event=>{if(event.target.matches(presentationSelector)){fitWindow?.draw();schedulePresentation();}});
  $('[data-cmp-reference]').addEventListener('change',()=>{baselineControls();clearResult();dataset=null;status('Riferimento modificato: verifica e salva le colonne prima del confronto.');});
  $('[data-cmp-kind]').addEventListener('change',event=>{fileTicket++;loadKind(event);try{detectInstrument();}catch(e){status(e.message,true);}});
  $('[data-cmp-file]').addEventListener('change',async()=>{const ticket=++fileTicket;try{const file=$('[data-cmp-file]').files[0];if(file){if(file.size>D.limits.maxBytes)throw Error('CSV ammesso fino a 750 kB.');const raw=await file.text();if(ticket!==fileTicket||!dialog.isConnected)return;setRaw(raw);$('[data-cmp-name]').value=file.name.slice(0,120);dataset=null;$('[data-cmp-original]').disabled=true;clearResult();detectInstrument();status(wasInstrument?'Traccia Tektronix riconosciuta: controlla l’anteprima, poi salva.':'File letto: scegli colonne e unità, poi controlla e salva.');}}catch(e){if(ticket===fileTicket)status(e.message,true);}finally{if(ticket===fileTicket)$('[data-cmp-file]').value='';}});

@@ -19,10 +19,10 @@
 .plot-export-options>div{position:absolute;z-index:5;right:0;top:100%;display:grid;gap:8px;width:min(310px,calc(100vw - 28px));max-height:min(65vh,490px);overflow:auto;box-sizing:border-box;padding:10px;border:1px solid #9faec1;border-radius:6px;background:#fff;box-shadow:0 6px 18px #21324c24}
 .rc-footer .plot-export-options>div{bottom:100%;top:auto}
 .plot-export-options label,.comparison-fit-controls label{display:flex;align-items:center;justify-content:space-between;gap:7px}
-.plot-export-options select,.comparison-fit-controls input:not([type=checkbox]){min-width:0;padding:4px 6px;border:1px solid #9faec1;border-radius:4px;font:inherit;color:#25344a;background:#fff}
+.plot-export-options select,.comparison-fit-controls input:not([type=checkbox],[type=range]){min-width:0;padding:4px 6px;border:1px solid #9faec1;border-radius:4px;font:inherit;color:#25344a;background:#fff}
 .comparison-fit-controls{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:8px 0;font-size:12px}
 .comparison-fit-controls[hidden]{display:none}
-.comparison-fit-controls input:not([type=checkbox]){width:8em}
+.comparison-fit-controls input:not([type=checkbox],[type=range]){width:8em}
 .comparison-fit-controls p{flex-basis:100%;margin:0}
 .rc-footer .rc-exports{flex-wrap:wrap;flex-shrink:1;justify-content:flex-end}
 .comparison-dialog .plot-export-options[open],.lab-workbench .plot-export-options[open],
@@ -45,3 +45,14 @@
 .plot-legend-settings input[type=text]{min-width:0;width:100%;padding:5px 6px;border:1px solid #aebed4;background:#fff;border-radius:4px;font:inherit;color:#223c61}
 .plot-legend-settings fieldset[data-plot-parameters]>div{grid-template-columns:minmax(0,1fr)}
 .plot-legend-value{font-variant-numeric:tabular-nums}
+
+.rc-fit-window{padding:10px 12px;border:1px solid #e0e6f0;border-radius:8px;margin-bottom:12px}
+.rc-fit-window h3{margin:0 0 6px;font-size:13px}
+.rc-fit-window-track{position:relative;height:100px;margin:0 9px 16px}
+.rc-fit-window-track svg{width:100%;height:100%;display:block}
+.rc-fit-window-track input{position:absolute;appearance:none;-webkit-appearance:none;pointer-events:none;background:transparent;bottom:-13px;left:-9px;width:calc(100% + 18px);height:26px;margin:0}
+.rc-fit-window-track input::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;pointer-events:auto;background:#4264ef;border:2px solid white;border-radius:4px;width:18px;height:24px;cursor:ew-resize}
+.rc-fit-window-track input::-moz-range-thumb{pointer-events:auto;background:#4264ef;border:2px solid white;border-radius:4px;width:14px;height:20px;cursor:ew-resize}
+.rc-fit-window-track input:focus-visible{outline:2px solid #4264ef;z-index:2}
+
+.comparison-fit-controls .rc-fit-window{flex:1 1 100%;min-width:0}

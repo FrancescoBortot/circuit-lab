@@ -213,3 +213,16 @@
 
 .bb-sheet-notes{margin:10px 0;padding:9px 12px;border:1px solid #d1dfd0;border-radius:7px;background:#f8fbf6;color:#345541}
 .bb-sheet-notes summary{cursor:pointer;font-weight:650}.bb-sheet-notes ul{margin:8px 0 0;padding-left:20px}.bb-sheet-notes li+li{margin-top:5px}
+
+@media(max-width:1279px){.bb-side-option{display:none!important}}
+.bb-side-by-side .bb-layout{grid-template-columns:minmax(0,1fr)}
+.bb-side-by-side .bb-visual{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start;border-right:0}
+.bb-side-by-side .bb-visual>.bb-location{grid-column:1/-1}
+.bb-side-by-side .bb-board-wrap,.bb-side-by-side .bb-schema-wrap{min-width:0}
+.bb-side-by-side .bb-schema-wrap{clear:none;border-top:0;border-left:1px solid #d7e2d0}
+.bb-side-by-side .bb-schema-toolbar{flex-wrap:wrap}
+.bb-side-by-side .bb-properties{border-top:1px solid #d7e2d0}
+
+.bb-guide-tools .bb-guide-exit:not([hidden]){background:#fffef9;border-color:#759786;color:#21543d;font-weight:650;min-height:36px}
+.bb-guide-tools .bb-guide-exit:hover,.bb-guide-tools .bb-guide-exit:focus-visible{background:#daebdd}
+@media(max-width:760px){.bb-guide-tools .bb-guide-exit:not([hidden]){min-height:40px}}

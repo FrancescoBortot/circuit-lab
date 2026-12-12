@@ -858,3 +858,31 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
 .student-workbench .free-document-title .project-name{display:block;width:clamp(115px,20vw,260px);font-size:clamp(15px,2vw,20px);font-weight:700;background:transparent;border-color:transparent;text-overflow:ellipsis}
 .free-document-title .project-name:is(:hover,:focus){border-color:#b7c8e6;background:#fff}
 @media(max-width:760px){.student-workbench .free-document-title .project-name{width:min(220px,calc(100vw - 135px))}}
+
+.guided-window-stats{padding:4px 12px;border-top:1px solid var(--border,#e3e7ed);font-size:12px}
+.guided-window-stats summary{cursor:pointer;font-weight:600}
+.guided-window-stats label:not([hidden]),#guidedStatsResult{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 12px 4px 0}
+#guidedStatsResult span{padding:2px 6px;border-radius:4px;background:#f0f3f8;font-variant-numeric:tabular-nums}
+
+.plot-bode-stack{display:flex!important;flex-direction:column;min-height:290px!important}
+.plot-bode-stack>svg{position:static;inset:auto;flex:1 1 0;min-height:140px!important;height:0!important;min-width:0;width:100%}
+.plot-bode-stack>svg+svg{border-top:1px solid #e3e7ed}
+#plotPhase[hidden],#freePlotPhase[hidden]{display:none}
+
+.guided-mos-family{padding:4px 12px;border-top:1px solid #e3e7ed;font-size:12px}
+.guided-mos-family label{display:inline-flex;align-items:center;gap:6px;margin:4px 8px 4px 0}
+.guided-mos-family input{width:7em}
+.guided-mos-family #mosFamilyLevels{width:13em}
+.guided-mos-family small{display:block}
+
+.schematic-probe-panel:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 12px;font-size:12px}
+.schematic-probe-panel select{margin-left:4px}
+.schematic-probe-panel output{font-variant-numeric:tabular-nums}
+.schematic-probe-toggle{align-self:flex-start;margin-left:12px}
+.virtual-probe-active{cursor:crosshair!important}
+.virtual-probe-selected .terminal-dot{fill:#fff;stroke:#315ed3;stroke-width:4}
+.virtual-probe-selected .part-body,.virtual-probe-selected .free-symbol{stroke:#315ed3}
+
+.guided-bode-stage-control:not([hidden]){display:flex;align-items:center;gap:6px;padding:4px 12px;font-size:12px}
+
+.guided-compare-values:not([hidden]){align-self:flex-start;margin:4px 12px}

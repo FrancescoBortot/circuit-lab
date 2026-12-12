@@ -45,9 +45,33 @@
     const advice=$('sheetPresetAdvice'),hint=type==='diode-iv'?'':S.presetHint(type,trial.preset||(S.extra.is(type)?presets[type][0][0]:''));
     advice.textContent=hint;advice.hidden=!hint;
   }
+  function guidedCSV(){
+    if(project.analysis==='mosOutput'&&family){
+      const extra=familySeries();
+      return window.RCAnalysis.csv([['VDS_V','ID_riferimento_A',...extra.map(t=>t.label+' · A')],
+        ...familyRows().map(row=>[row.x,row.out,...extra.map(t=>row[t.key]??'')])]);
+    }
+    if(project.analysis==='bode'&&Object.hasOwn(data[0]||{},'preDb')){
+      return window.RCAnalysis.csv([['frequenza_Hz','OUT_dB','OUT_fase_gradi','PRE_dB','PRE_fase_gradi','SHAPER_dB','SHAPER_fase_gradi'],
+        ...data.map(row=>[row.x,row.db,row.phase,row.preDb,row.prePhase,row.shaperDb,row.shaperPhase].map(x=>Number.isFinite(x)?x:''))]);
+    }
+    return M.csv(params(),project.analysis,data);
+  }
   function sessionState(withResult=false){
     if(window.circuitEditor?.active)return;const detail={text:M.serialize(project)};
-    if(withResult&&calculationReady){const svg=$('plot').cloneNode(true);svg.setAttribute('xmlns','http://www.w3.org/2000/svg');const style=document.createElementNS('http://www.w3.org/2000/svg','style');style.textContent='text{font:10px Arial;fill:#65768c}';svg.prepend(style);detail.result={analysis:project.analysis,quantity,csv:M.csv(params(),project.analysis,data),svg:svg.outerHTML,count:data.length,...(lastSimulationResult?.values?.truth?{truthCsv:S.truthCsv(params(),lastSimulationResult.values.truth,project.extraStudy?.records[params().type])}:{}),points:params().type==='rc'&&project.analysis==='time'?data.map(p=>({x:p.x,y:p.out})):null};}
+    if(withResult&&calculationReady){
+      const ns='http://www.w3.org/2000/svg',phase=plot.phasePlot?.parentPlot===plot?plot.phasePlot.svg:null;
+      let svg=$('plot').cloneNode(true);
+      if(phase){
+        const stacked=document.createElementNS(ns,'svg'),second=phase.cloneNode(true);
+        const [, ,width,height]=svg.getAttribute('viewBox').split(' ').map(Number);
+        const [, ,phaseWidth,phaseHeight]=phase.getAttribute('viewBox').split(' ').map(Number);
+        svg.setAttribute('width',width);svg.setAttribute('height',height);
+        second.setAttribute('width',phaseWidth);second.setAttribute('height',phaseHeight);second.setAttribute('y',height);
+        stacked.setAttribute('viewBox','0 0 '+Math.max(width,phaseWidth)+' '+(height+phaseHeight));stacked.append(svg,second);svg=stacked;
+      }
+      svg.setAttribute('xmlns',ns);const style=document.createElementNS(ns,'style');style.textContent='text{font:10px Arial;fill:#65768c}';svg.prepend(style);
+      detail.result={analysis:project.analysis,quantity,csv:guidedCSV(),svg:svg.outerHTML,count:plot.data.length,...(lastSimulationResult?.values?.truth?{truthCsv:S.truthCsv(params(),lastSimulationResult.values.truth,project.extraStudy?.records[params().type])}:{}),points:params().type==='rc'&&project.analysis==='time'?data.map(p=>({x:p.x,y:p.out})):null};}
     return detail;
   }
   function emitState(withResult=false){const detail=sessionState(withResult);if(detail)document.dispatchEvent(new CustomEvent('guided-lab-state',{detail}));}
@@ -343,8 +367,76 @@
   let guidedMeasureTraces=[],hoveredMeasurementTrace=null;
   const guidedTraceVisibility=new Map();
   const guidedTraceId=key=>params().type+':'+key;
+  const familyTasks=new window.CircuitTasks(),familyColors=['#8754b3','#168b71','#ae6144','#5968bc','#127e98','#9a4771'];
+  let family=null;
+  function familySeries(){
+    if(!family)return [];
+    return family.curves.map((curve,i)=>({key:'family'+i,label:'Vɢₛ = '+format(curve.gate,'V',5),color:familyColors[i]})).concat(
+      family.load?[{key:'loadLine',label:'Retta di carico',color:'#526078',dash:'5 4'}]:[],
+      family.point?[{key:'loadPoint',label:'Q · polarizzazione selezionata',color:'#252d3b',points:true,line:false}]:[]);
+  }
+  function familyRows(){
+    const rows=data.map((row,i)=>({...row,...Object.fromEntries(family.curves.map((curve,j)=>['family'+j,curve.current[i]])),
+      loadLine:family.load&&row.x<=family.load.voltage?(family.load.voltage-row.x)/family.load.resistance:undefined}));
+    if(family.point){
+      const {x,current}=family.point,match=rows.find(row=>row.x===x);
+      if(match)match.loadPoint=current;
+      else{
+        const i=rows.findIndex(row=>row.x>x),a=rows[i-1],b=rows[i];
+        if(a&&b){
+          const row={...a,x,loadPoint:current},fraction=(x-a.x)/(b.x-a.x);
+          for(const {key} of familySeries())if(Number.isFinite(a[key])&&Number.isFinite(b[key]))row[key]=a[key]+fraction*(b[key]-a[key]);
+          row.out=current;row.loadLine=current;rows.splice(i,0,row);
+        }
+      }
+    }
+    return rows;
+  }
+  function showFamily(){
+    $('mosFamilyClear').hidden=!family;
+    if(!calculationReady||project.analysis!=='mosOutput')return;
+    renderLegend();
+    plot.set({...plot.config,data:family?familyRows():data,series:series()});
+  }
+  function clearFamily(status=''){
+    familyTasks.cancel();family=null;
+    $('mosFamilyRun').disabled=false;
+    $('mosFamilyClear').hidden=true;$('mosFamilyStatus').textContent=status;
+  }
+  $('mosFamilyClear').addEventListener('click',()=>{clearFamily();showFamily();emitState(true);});
+  for(const id of ['mosFamilyLevels','mosFamilySupply','mosFamilyResistor'])$(id).addEventListener('input',()=>{
+    if(family||familyTasks.job){clearFamily('Valori modificati: ricalcola la famiglia.');showFamily();}
+  });
+  $('mosFamilyRun').addEventListener('click',async()=>{
+    if(!applyFields()||!calculationReady||project.analysis!=='mosOutput')return;
+    const generation=calculationRevision,status=$('mosFamilyStatus'),number=text=>text.trim()?Number(text.trim().replace(',','.')):NaN;
+    const levels=$('mosFamilyLevels').value.split(/[;\s]+/).filter(Boolean).map(number),supply=$('mosFamilySupply').value.trim(),resistor=$('mosFamilyResistor').value.trim();
+    $('mosFamilyRun').disabled=true;status.textContent='Calcolo delle curve…';
+    try{
+      const result=await familyTasks.run('mosFamily',{params:copy(params()),levels,load:supply||resistor?{voltage:number(supply),resistance:number(resistor)*1000}:null});
+      if(generation!==calculationRevision||!valid||project.analysis!=='mosOutput')return;
+      family=result;showFamily();emitState(true);
+      status.textContent=result.point?'Q: '+format(result.point.x,'V',5)+' · '+format(result.point.current,'A',5):
+        result.load?'Q fuori dall’intervallo di Vᴅₛ mostrato.':'Curve calcolate.';
+    }catch(error){if(error.name!=='AbortError'&&generation===calculationRevision)status.textContent=error.message;}
+    finally{if(generation===calculationRevision&&!familyTasks.job)$('mosFamilyRun').disabled=false;}
+  });
+  function bodeTraces(phase){
+    const stages=data.some(row=>Object.hasOwn(row,'preDb'));
+    const output=[{key:phase?'phase':'db',label:stages?'OUT':phase?'Fase':'Guadagno',color:colors.out}];
+    if(stages)for(const [id,label] of [['pre','PRE'],['shaper','SHAPER']]){
+      output.push({key:id+(phase?'Phase':'Db'),label,color:colors[id]});
+    }
+    return output;
+  }
+  function bodePhaseSeries(){
+    if(project.analysis!=='bode'||quantity!=='both')return null;
+    return bodeTraces(true).map(t=>({...t,dash:'5 4',visible:visible[t.key==='phase'?'db':t.key.replace('Phase','Db')]!==false}));
+  }
+  $('guidedCompareValues').addEventListener('click',()=>window.parameterWorkbench.open({component:params().type==='half-wave-rc'?'C1':'Rpz'}));
+  $('guidedBodeStages').addEventListener('change',()=>{if(applyFields()&&!calculating)calculate();});
   function series(){const p=params();let s;
-    if(project.analysis==='bode')s=[{key:quantity==='phase'?'phase':'db',label:quantity==='phase'?'Fase':'Guadagno'}];
+    if(project.analysis==='bode')s=bodeTraces(quantity==='phase');
     else if(S.isCharacteristic(project.analysis))s=[{key:'out',label:'Corrente Iᴅ',points:project.analysis==='diodeIV'},...(project.analysis==='diodeIV'?[{key:'linear',label:'Fit semilogaritmico',dash:'5 5'}]:[])];
     else if(project.analysis==='charge')s=[{key:'out',label:'Picco rispetto alla baseline',points:true},{key:'linear',label:'Fit lineare',dash:'5 5'}];
     else if(project.analysis==='vtc')s=[{key:'out',label:'Vpp uscita'},{key:'linear',label:S.is(p)?'Piccolo segnale':'Senza saturazione',dash:'5 5'}];
@@ -352,7 +444,8 @@
     else if(quantity==='current'&&p.type==='rc')s=[{key:'current',label:'Corrente in R'}];
     else if(guidedMeasureTraces.length)s=guidedMeasureTraces;
     else{s=[{key:'vin',label:M.real(p)?(p.bench.channels?.[0]?.enabled===false?'Ingresso · IN virtuale':'Ingresso · CH1'):'Ingresso · V₁',dash:'5 4'}];if(secondInput(p))s.push({key:'vin2',label:M.real(p)?'Ingresso 2 · V₂ fisico':'Ingresso 2 · V₂',dash:'4 4'});if(M.isRadiation(p)&&M.radiation.hasPre(p)&&p.type!=='preamp')s.push({key:'pre',label:'Uscita preamplificatore',dash:'4 3'});if(p.type==='detector-chain')s.push({key:'shaper',label:'Uscita shaper',dash:'2 3'});s.push({key:'out',label:M.real(p)?(p.bench.channels?.[1]?.enabled===false?'Uscita · OUT virtuale':'Uscita · CH2'):'Uscita · OUT'});if(p.type==='rc'&&(M.real(p)||p.instrument!=='ideal'))s.push({key:'source',label:'Generatore Vɢ',dash:'2 4'});}
-    const traces=s.map(d=>({...d,color:colors[d.key],visible:(d.locations?guidedTraceVisibility.get(guidedTraceId(d.key)):visible[d.key])??d.defaultVisible??true}));
+    if(project.analysis==='mosOutput')s.push(...familySeries());
+    const traces=s.map(d=>({...d,color:d.color||colors[d.key],visible:(d.locations?guidedTraceVisibility.get(guidedTraceId(d.key)):visible[d.key])??d.defaultVisible??true}));
     if(guidedMeasureTraces.length&&!traces.some(trace=>trace.visible))traces.find(trace=>trace.key==='out').visible=true;
     return traces;
   }
@@ -383,18 +476,35 @@
     reference.textContent=params().type==='bridge-rectifier'?'Tensioni simulate rispetto a GND. Le differenze indicano l’ordine dei due puntali.':'Tensioni simulate rispetto a GND.';
   }
 
-  function quantityControls(){const p=params(),select=$('plotQuantity');if(project.analysis==='bode')select.innerHTML='<option value="db">Modulo (dB)</option><option value="phase">Fase (°)</option>';else select.innerHTML='<option value="voltage">Tensioni</option><option value="current">Corrente in R</option>';
-    if(project.analysis==='bode'&&!['db','phase'].includes(quantity))quantity='db';if(project.analysis==='time'&&!['voltage','current'].includes(quantity))quantity='voltage';
+  function quantityControls(){const p=params(),select=$('plotQuantity');if(project.analysis==='bode')select.innerHTML='<option value="both">Modulo e fase</option><option value="db">Modulo (dB)</option><option value="phase">Fase (°)</option>';else select.innerHTML='<option value="voltage">Tensioni</option><option value="current">Corrente in R</option>';
+    if(project.analysis==='bode'&&!['both','db','phase'].includes(quantity))quantity='both';if(project.analysis==='time'&&!['voltage','current'].includes(quantity))quantity='voltage';
     select.value=quantity;select.hidden=S.isCharacteristic(project.analysis)||['vtc','charge','xy'].includes(project.analysis)||(project.analysis==='time'&&p.type!=='rc');
+  }
+  function landmarks(p,analysis){
+    if(analysis==='bode'&&p.type==='rc'&&!M.real(p)){
+      const cutoff=M.rcSummary(p).cutoff;
+      if(cutoff<data[0].x||cutoff>data.at(-1).x)return [];
+      const value=M.response(p,cutoff),key=quantity==='phase'?'phase':'db';
+      return [{x:cutoff,y:value[key],key,label:'Taglio RC · '+format(cutoff,'Hz',4)}];
+    }
+    if(analysis!=='time'||!M.isRadiation(p)||p.wave1.kind!=='pulse')return [];
+    const metrics=M.radiation.pulseSummary(p,data);
+    if(!metrics)return [];
+    return [[metrics.maxIndex,'Picco'],[metrics.minIndex,'Minimo']].filter(([i],j,rows)=>i>=0&&(j===0||i!==rows[0][0])).map(([i,label])=>(
+      {x:data[i].x,y:data[i].out,key:'out',label:label+' · '+format(data[i].out-metrics.baseline,'V',4)+' dalla baseline'}));
   }
   async function calculate(){
     hoveredMeasurementTrace=null;
-    const p=copy(params()),revision=++calculationRevision,analysis=project.analysis;studentCalculationError='';stopPlayback();plot.lockHover=false;calculating=true;calculationReady=false;lastSimulationResult=null;derivedMetrics=[];$('guidedCancel').hidden=false;$('guidedCancel').textContent='Annulla calcolo';showErrors({});$('calculationStatus').textContent='Calcolo locale in corso…';data=[];plot.clear();$('plotLegend').replaceChildren();$('guidedTraceReference').hidden=true;$('readout').replaceChildren();$('resultNotice').hidden=true;$('timeline').hidden=true;quantityControls();drawDiagram(p);measurements();try{
-      const result=await tasks.run('guidedResult',{params:p,analysis},fraction=>{if(revision===calculationRevision){const message='Calcolo locale · '+(Math.floor(Math.max(0,Math.min(1,fraction))*20)*5)+'%';if($('calculationStatus').textContent!==message)$('calculationStatus').textContent=message;}});if(revision!==calculationRevision)return;lastSimulationResult=result;data=result.data;calculating=false;calculationReady=true;derivedMetrics=S.is(p)?S.metrics(p,analysis,result.values,format):M.metrics(p,analysis==='time'?null:p.bodeInput);if(M.usesNetwork(p)&&analysis==='bode')derivedMetrics.push(...M.curveMetrics(data));
+    probeTasks.cancel();probeSamples=null;if(guidedProbe.enabled&&!supportsGuidedProbe(params()))guidedProbe.enable(false);
+    clearFamily();$('guidedMosFamily').hidden=project.analysis!=='mosOutput';
+    $('guidedCompareValues').hidden=project.analysis!=='time'||!(params().type==='half-wave-rc'||['pz-shaper','detector-chain'].includes(params().type)&&params().pzEnabled);
+    $('guidedBodeStageControl').hidden=project.analysis!=='bode'||params().type!=='detector-chain';
+    const p=copy(params()),revision=++calculationRevision,analysis=project.analysis;studentCalculationError='';stopPlayback();plot.lockHover=false;calculating=true;calculationReady=false;lastSimulationResult=null;derivedMetrics=[];$('guidedCancel').hidden=false;$('guidedCancel').textContent='Annulla calcolo';showErrors({});$('calculationStatus').textContent='Calcolo locale in corso…';data=[];plot.clear();windowStatistics();$('plotLegend').replaceChildren();$('guidedTraceReference').hidden=true;$('readout').replaceChildren();$('resultNotice').hidden=true;$('timeline').hidden=true;quantityControls();drawDiagram(p);measurements();try{
+      const result=await tasks.run('guidedResult',{params:p,analysis,stages:!$('guidedBodeStageControl').hidden&&$('guidedBodeStages').checked},fraction=>{if(revision===calculationRevision){const message='Calcolo locale · '+(Math.floor(Math.max(0,Math.min(1,fraction))*20)*5)+'%';if($('calculationStatus').textContent!==message)$('calculationStatus').textContent=message;}});if(revision!==calculationRevision)return;lastSimulationResult=result;data=result.data;calculating=false;calculationReady=true;derivedMetrics=S.is(p)?S.metrics(p,analysis,result.values,format):M.metrics(p,analysis==='time'?null:p.bodeInput);if(M.usesNetwork(p)&&analysis==='bode')derivedMetrics.push(...M.curveMetrics(data));
       quantityControls();renderLegend();
       const characteristic=S.characteristic(analysis),xy=analysis==='xy';
-      plot.set({data:xy?data.slice().sort((a,b)=>a.x-b.x):data,parametric:xy,scope:analysis==='time',defaultSplitY:p.type!=='half-adder',namedMeasurementPoints:guidedMeasureTraces.length>0,scopeKey:projectEpoch+':'+project.experiment,baselineSettings:copy(p),wave:analysis==='time'?copy(p.wave1):null,dcBaseline:result.baselineDC,pulse:analysis==='time'&&p.wave1.kind==='pulse'?copy(p.wave1):null,series:series(),logX:analysis==='bode',logY:analysis==='diodeIV',yLabel:xy?'V_out':characteristic?'Iᴅ':undefined,xUnit:xy||characteristic?'V':project.analysis==='bode'?'Hz':project.analysis==='charge'?'C':project.analysis==='vtc'?'Vpp':'s',xLabel:xy?'V_in':characteristic?characteristic.xLabel:project.analysis==='bode'?'Frequenza':project.analysis==='charge'?'Carica iniettata Qin':project.analysis==='vtc'?'Ingresso':'Tempo',yUnit:characteristic?'A':project.analysis==='bode'?(quantity==='phase'?'°':'dB'):project.analysis==='vtc'?'Vpp':quantity==='current'?'A':'V',noZero:analysis==='bode'||analysis==='diodeIV',guides:project.analysis==='time'&&p.type==='rc'?[{x:M.rcSummary(p).tau,label:'τ'},...(p.wave1.kind==='cycle'?[{x:p.switchTime,label:'scarica'}]:[])]:[]});
-      drawDiagram(p);measurements();
+      plot.set({data:xy?data.slice().sort((a,b)=>a.x-b.x):data,parametric:xy,scope:analysis==='time',defaultSplitY:p.type!=='half-adder',namedMeasurementPoints:guidedMeasureTraces.length>0,scopeKey:projectEpoch+':'+project.experiment,landmarks:landmarks(p,analysis),baselineSettings:copy(p),wave:analysis==='time'?copy(p.wave1):null,dcBaseline:result.baselineDC,pulse:analysis==='time'&&p.wave1.kind==='pulse'?copy(p.wave1):null,series:series(),logX:analysis==='bode',phaseSeries:bodePhaseSeries(),logY:analysis==='diodeIV',yLabel:xy?'V_out':characteristic?'Iᴅ':undefined,xUnit:xy||characteristic?'V':project.analysis==='bode'?'Hz':project.analysis==='charge'?'C':project.analysis==='vtc'?'Vpp':'s',xLabel:xy?'V_in':characteristic?characteristic.xLabel:project.analysis==='bode'?'Frequenza':project.analysis==='charge'?'Carica iniettata Qin':project.analysis==='vtc'?'Ingresso':'Tempo',yUnit:characteristic?'A':project.analysis==='bode'?(quantity==='phase'?'°':'dB'):project.analysis==='vtc'?'Vpp':quantity==='current'?'A':'V',noZero:analysis==='bode'||analysis==='diodeIV',guides:project.analysis==='time'&&p.type==='rc'?[{x:M.rcSummary(p).tau,label:'τ'},...(p.wave1.kind==='cycle'?[{x:p.switchTime,label:'scarica'}]:[])]:[]});
+      drawDiagram(p);measurements();if(guidedProbe.enabled)loadProbeSamples();
       $('timeline').hidden=project.analysis!=='time';
       $('calculationStatus').textContent=xy?'V_out rispetto a V_in':project.analysis==='bode'?'Piccolo segnale':project.analysis==='charge'?'Linearità in carica · '+data.length+' impulsi':project.analysis==='vtc'?'Vpp a regime · '+data.length+' ampiezze':characteristic?characteristic.status:S.is(p)?'Transitorio · '+data.length.toLocaleString('it-IT')+' punti':(p.type==='rc'?'Rete RC':'Operazionale '+(p.opamp==='ideal'?'ideale':'a polo dominante'))+' · '+data.length.toLocaleString('it-IT')+' punti';
       const clipped=project.analysis!=='bode'&&data.some(d=>d.clipped);
@@ -407,6 +517,36 @@
     }catch(error){if(revision!==calculationRevision)return;calculating=false;$('exportCSV').disabled=true;$('exportSVG').disabled=true;studentCalculationError=error.name==='AbortError'?'':error.message;$('calculationStatus').textContent=error.name==='AbortError'?'Calcolo annullato':'Calcolo non disponibile';measurements();if(error.name!=='AbortError')toast('Calcolo non disponibile: '+error.message,true);}
     finally{if(revision===calculationRevision)$('guidedCancel').textContent='Ricalcola';}
   }
+  function windowStatistics(){
+    const panel=$('guidedStats'),picker=$('guidedStatsTrace'),result=$('guidedStatsResult');
+    panel.hidden=project.analysis!=='time'||!calculationReady||!plot.dual;
+    if(panel.hidden||!panel.open)return;
+    const available=plot.series.filter(t=>data.some(row=>Number.isFinite(row[t.key])));
+    const selectedKey=picker.value;
+    if(picker.options.length!==available.length||available.some((t,i)=>picker.options[i]?.value!==t.key||picker.options[i]?.text!==t.label)){
+      picker.replaceChildren(...available.map(t=>{const el=document.createElement('option');el.value=t.key;el.textContent=t.label;return el;}));
+      picker.value=available.some(t=>t.key===selectedKey)?selectedKey:available.find(t=>t.key==='out')?.key??available[0]?.key??'';
+    }
+    const key=picker.value,p=params(),unit=available.find(t=>t.key===key)?.unit||plot.config.yUnit;
+    const start=plot.cursorA.x,end=plot.cursorB.x,m=window.LabMeasurements.stats(data,key,start,end);
+    const ref=key==='out'&&unit==='V'&&(p.wave1.kind==='pulse'||p.baselineMode&&p.baselineMode!=='auto')?
+      window.LabMeasurements.reference(data,key,p.wave1,p,lastSimulationResult?.baselineDC?.out,Math.min(start,end)):null;
+    $('guidedStatsBaselineLabel').hidden=!ref;
+    if(!m){result.textContent='Sposta A e B su due istanti distinti della traccia.';return;}
+    const relative=ref&&$('guidedStatsBaseline').checked,value=relative?ref.value:0,complete=m.coverage>=1-1e-9;
+    const items=[['Media',format(m.mean,unit,5)],['RMS',format(m.rms,unit,5)],['Picco-picco',format(m.pp,unit,5)],
+      [relative?'Area dalla baseline':'Integrale',complete?format((m.mean-value)*(m.to-m.from),unit==='A'?'C':unit+'·s',5):'—']];
+    result.replaceChildren(...items.map(([label,reading])=>{
+      const el=document.createElement('span');el.textContent=label+' · '+reading;return el;
+    }));
+    if(relative||!complete){
+      const note=document.createElement('small');note.textContent=[relative?'Baseline: '+format(value,unit,5):'',!complete?'Copertura '+format(m.coverage*100,'%',4):''].filter(Boolean).join(' · ');
+      result.append(note);
+    }
+  }
+  $('guidedStats').addEventListener('toggle',windowStatistics);
+  $('guidedStatsTrace').addEventListener('change',windowStatistics);
+  $('guidedStatsBaseline').addEventListener('change',windowStatistics);
   function cursor(d,_fraction,cursors){
     if(project.analysis==='time'){
       const [from,to]=readingRange(),slider=$('timeCursor');
@@ -439,11 +579,16 @@
       if(quantity==='current'&&p.type==='rc')rows.push(['Corrente',format(d.current,'A',4),'primary-value']);
     }
     else if(project.analysis==='bode')rows=[['Frequenza',format(d.x,'Hz',4)],['Guadagno',d.magnitude===0?'0 V/V':format(d.magnitude,'',4)+' V/V','primary-value'],['Modulo',d.magnitude===0?'−∞ dB':format(d.db,'dB',4)],['Fase',format(d.phase,'°',4)]];
-    else if(S.isCharacteristic(project.analysis))rows=[[S.characteristic(project.analysis).xLabel,format(d.x,'V',4)],['Corrente Iᴅ',format(d.out,'A',4),'primary-value'],...(project.analysis==='diodeIV'?[['Fit',format(d.linear,'A',4)],['Residuo',format(d.residual,'A',4)]]:[])];
+    if(project.analysis==='bode'&&Object.hasOwn(d,'preDb')){
+      for(const [key,label] of [['pre','PRE'],['shaper','SHAPER']])rows.push(
+        [label+' · Modulo',format(d[key+'Db'],'dB',4)],[label+' · Fase',format(d[key+'Phase'],'°',4)]);
+    }
+    if(S.isCharacteristic(project.analysis))rows=[[S.characteristic(project.analysis).xLabel,format(d.x,'V',4)],['Corrente Iᴅ',format(d.out,'A',4),'primary-value'],...familySeries().filter(t=>Number.isFinite(d[t.key])).map(t=>[t.label,format(d[t.key],'A',4)]),...(project.analysis==='diodeIV'?[['Fit',format(d.linear,'A',4)],['Residuo',format(d.residual,'A',4)]]:[])];
     else if(project.analysis==='charge')rows=[['Qin nominale',format(d.x,'C',4)],['Durata impulso',format(d.width,'s',4)],['Baseline',format(d.baseline,'V',4)],['V_max assoluto',format(d.maximum,'V',4)],['Picco − baseline',format(d.out,'V',4)],['Residuo dal fit',format(d.residual,'V',4)]];
     else if(project.analysis==='xy')rows=[['V_in',format(d.x,'V',4)],['V_out',format(d.out,'V',4),'primary-value'],['Tempo',format(d.time,'s',4)]];
-    else rows=[['Ingresso',format(d.x,'V',4)+'pp'],['Uscita',format(d.out,'V',4)+'pp','primary-value'],['Risposta lineare',format(d.linear,'V',4)+'pp']];
-    if(cursors){const {a,b}=cursors,u=project.analysis==='time'?'s':project.analysis==='bode'?'Hz':project.analysis==='charge'?'C':S.isCharacteristic(project.analysis)||project.analysis==='xy'?'V':'Vpp';rows=[['A',format(a.x,u,4)],['B',format(b.x,u,4)],['Δ'+(project.analysis==='time'?'t':project.analysis==='bode'?'f':project.analysis==='charge'?'Q':'IN'),format(b.x-a.x,u,4)],...plot.series.flatMap(t=>{const unit=project.analysis==='bode'?(quantity==='phase'?'°':'dB'):quantity==='current'||S.isCharacteristic(project.analysis)?'A':'V';return[[t.label+' A / B',format(a[t.key],unit,4)+' / '+format(b[t.key],unit,4)],['Δ '+t.label,format(b[t.key]-a[t.key],unit,4)]];})];}
+    else if(!rows)rows=[['Ingresso',format(d.x,'V',4)+'pp'],['Uscita',format(d.out,'V',4)+'pp','primary-value'],['Risposta lineare',format(d.linear,'V',4)+'pp']];
+    if(cursors){const {a,b}=cursors,u=project.analysis==='time'?'s':project.analysis==='bode'?'Hz':project.analysis==='charge'?'C':S.isCharacteristic(project.analysis)||project.analysis==='xy'?'V':'Vpp';rows=[['A',format(a.x,u,4)],['B',format(b.x,u,4)],['Δ'+(project.analysis==='time'?'t':project.analysis==='bode'?'f':project.analysis==='charge'?'Q':'IN'),format(b.x-a.x,u,4)],...[...plot.series,...(plot.config.phaseSeries||[])].flatMap(t=>{const unit=project.analysis==='bode'?(/phase$/i.test(t.key)?'°':'dB'):quantity==='current'||S.isCharacteristic(project.analysis)?'A':'V';return[[t.label+' A / B',format(a[t.key],unit,4)+' / '+format(b[t.key],unit,4)],['Δ '+t.label,format(b[t.key]-a[t.key],unit,4)]];})];}
+    guidedProbe.update();windowStatistics();
     $('readout').innerHTML=rows.map(([label,value,cls=''])=>`<div class="${cls}"><span>${esc(label)}</span><strong>${value}</strong></div>`).join('');
   }
   function presetCandidate(key,base=project){
@@ -521,8 +666,10 @@
       id+':'+pin,{...terminals[pin],number}
     ])));
   }
+  const supportsGuidedProbe=p=>project.analysis==='time'&&['derivative','bridge-rectifier','common-source'].includes(p.type);
   function drawDiagram(p=params()){
-    const real=networkDiagram(p),wasHidden=$('realSchematic').hasAttribute('hidden');$('realSchematic').toggleAttribute('hidden',!real);$('schematic').toggleAttribute('hidden',real);
+    $('guidedSchematicProbe').hidden=!supportsGuidedProbe(p);
+    const real=networkDiagram(p)||(supportsGuidedProbe(p)&&guidedProbe.enabled),wasHidden=$('realSchematic').hasAttribute('hidden');$('realSchematic').toggleAttribute('hidden',!real);$('schematic').toggleAttribute('hidden',real);
     if(schematicType!==p.type){showSchematicDetails=false;schematicType=p.type;}
     const details=$('guidedSchematicDetails'),mosTable=$('guidedMosPinout');
     guidedMeasureTraces=[];
@@ -531,7 +678,7 @@
       renderOpampPinout(p.type,p.type==='rc'?[]:['U1']);
       diagram.render(p,project.layouts[p.type]||{},selected);return;
     }
-    const full=M.network(p,S.is(p)?project.analysis:project.analysis==='time'?null:p.bodeInput);
+    const full=networkDiagram(p)?M.network(p,S.is(p)?project.analysis:project.analysis==='time'?null:p.bodeInput):M.circuit(project);
     details.hidden=!window.GuidedSchematic.hasModelDetails(full,p.type);
     details.setAttribute('aria-pressed',String(!details.hidden&&showSchematicDetails));
     const d=!details.hidden&&showSchematicDetails?full:window.GuidedSchematic.layout(full,p.type,p);
@@ -558,7 +705,7 @@
     syncMeasurementHighlight();
     if(wasHidden)requestAnimationFrame(()=>realDiagram.fit());
   }
-  const activeDiagram=()=>networkDiagram(params())?realDiagram:diagram;
+  const activeDiagram=()=>!$('realSchematic').hidden?realDiagram:diagram;
   function measurementDrawing(){
     const d=activeDiagram();
     if(d===realDiagram){
@@ -586,6 +733,34 @@
   document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.defaultPrevented||window.circuitEditor?.active||e.target.closest('select,dialog')||document.querySelector('dialog[open]:not(.student-tool)'))return;clearSelection();});
   let lastContinuousReadout=0;
   const plot=new window.LabPlot($('plot'),cursor);
+  const probeTasks=new window.CircuitTasks();
+  let probeDocument=null,probeSamples=null;
+  const guidedProbe=new window.SchematicProbe($('guidedSchematicProbe'),realDiagram,{
+    document:()=>probeDocument,
+    sample:()=>{
+      if(!calculationReady||!probeSamples?.length||!plot.cursor)return null;
+      const time=plot.cursor.x,index=plot.data.indexOf(plot.cursor);
+      const direct=probeSamples.length===plot.data.length&&probeSamples[index]?.x===time?probeSamples[index]:null;
+      const row=direct||window.LabMeasurements.nearest(probeSamples,time);
+      return row?{...row,probeTime:true}:null;
+    },
+    onToggle:enabled=>{
+      if(!enabled){probeTasks.cancel();probeDocument=null;probeSamples=null;}
+      drawDiagram();
+      if(enabled&&calculationReady)loadProbeSamples();
+    }
+  });
+  async function loadProbeSamples(){
+    probeTasks.cancel();probeSamples=null;
+    if(!guidedProbe.enabled||!supportsGuidedProbe(params()))return;
+    const generation=calculationRevision;
+    try{
+      probeDocument=M.circuit(project);guidedProbe.update();
+      const result=await probeTasks.run('time',{doc:probeDocument});
+      if(!guidedProbe.enabled||generation!==calculationRevision)return;
+      probeSamples=result.data;guidedProbe.update();
+    }catch(error){if(error.name!=='AbortError'&&generation===calculationRevision)guidedProbe.output.textContent=error.message;}
+  }
   const playback=new window.ReadingPlayback({write:moveReading,onState:running=>{
     if(plot.playbackActive===running)return;
     plot.playbackActive=running;
@@ -605,7 +780,7 @@
 
   $('circuitList').addEventListener('click',e=>{if(e.target.closest('[data-open-editor]')){window.circuitEditor?.open();return;}const b=e.target.closest('[data-experiment]');if(b&&activate(b.dataset.experiment))document.dispatchEvent(new Event('guided-experience-selected'));});
   $$('[data-panel]').forEach(b=>b.addEventListener('click',()=>{if(!applyFields())return;panel=b.dataset.panel;renderInspector();}));
-  function changeAnalysis(value){if(!M.analyses(params()).some(([key])=>key===value))return;if(!applyFields()){const select=$('guidedAnalysis');if(select)select.value=project.analysis;return;}project.analysis=value;panel='analysis';quantity=value==='bode'?'db':'voltage';renderNavigation();renderInspector();$('inspectorContent').parentElement.scrollTop=0;calculate();persist();}
+  function changeAnalysis(value){if(!M.analyses(params()).some(([key])=>key===value))return;if(!applyFields()){const select=$('guidedAnalysis');if(select)select.value=project.analysis;return;}project.analysis=value;panel='analysis';quantity=value==='bode'?'both':'voltage';renderNavigation();renderInspector();$('inspectorContent').parentElement.scrollTop=0;calculate();persist();}
   $$('[data-analysis]').forEach(b=>b.addEventListener('click',()=>changeAnalysis(b.dataset.analysis)));
   $('editButton').addEventListener('click',()=>{const open=$('appLayout').classList.contains('inspector-closed');setInspector(open);if(open)$('inspectorTitle').focus({preventScroll:true});});
   function showTrials(){
@@ -655,7 +830,13 @@
   $$('[data-guided-view]').forEach(b=>b.addEventListener('click',()=>setWorkspaceView(b.dataset.guidedView)));
   $('toggleSchematic').addEventListener('click',()=>setWorkspaceView('plot'));$('hideGuidedPlot').addEventListener('click',()=>setWorkspaceView('circuit'));
   $('plotIn').addEventListener('click',()=>{stopPlayback();plot.zoom(1.6);});$('plotOut').addEventListener('click',()=>{stopPlayback();plot.zoom(1/1.6);});$('plotFit').addEventListener('click',()=>{stopPlayback();plot.fit();});
-  $('plotQuantity').addEventListener('change',()=>{quantity=$('plotQuantity').value;calculate();});
+  $('plotQuantity').addEventListener('change',()=>{
+    quantity=$('plotQuantity').value;
+    if(project.analysis==='bode'&&calculationReady){
+      renderLegend();
+      plot.set({...plot.config,yUnit:quantity==='phase'?'°':'dB',series:series(),phaseSeries:bodePhaseSeries(),landmarks:landmarks(params(),'bode')});
+    }else calculate();
+  });
   $('plotLegend').addEventListener('pointerover',event=>{
     if(event.pointerType!=='mouse')return;
     hoveredMeasurementTrace=event.target.closest('[data-trace]')?.dataset.trace;
@@ -677,7 +858,7 @@
     if(trace.visible&&traces.filter(d=>d.visible).length===1){toast('Mantieni visibile almeno una traccia.');return;}
     if(trace.locations)guidedTraceVisibility.set(guidedTraceId(key),!trace.visible);
     else visible[key]=!trace.visible;
-    renderLegend();plot.updateSeries(series());syncMeasurementHighlight();
+    renderLegend();if(project.analysis==='bode')plot.set({...plot.config,series:series(),phaseSeries:bodePhaseSeries()});else plot.updateSeries(series());syncMeasurementHighlight();
   });
   function seekReading(fraction){
     holdReading();const [from,to]=readingRange();moveReading(from+fraction*(to-from));
@@ -716,7 +897,7 @@
   $('openProject').addEventListener('click',()=>$('projectFile').click());
   $('projectFile').addEventListener('change',async()=>{const file=$('projectFile').files[0];if(!file)return;try{if(file.size>window.LocalProjects.MAX_BYTES)throw new Error('Il progetto supera il limite di 2,5 MB.');window.ProjectPanel.importText(await file.text());}catch(error){toast(error.message,true);}finally{$('projectFile').value='';}});
   $('guidedCancel').addEventListener('click',()=>calculating?tasks.cancel():window.LabWorkflow.execute());
-  $('exportCSV').addEventListener('click',()=>{if(!applyFields()||calculating)return;download(M.csv(params(),project.analysis,data),'text/csv;charset=utf-8',window.GuidedTrials.stem(project,M.CATALOG)+'-'+project.analysis+'.csv');toast('Download CSV richiesto al browser · unità SI.');});
+  $('exportCSV').addEventListener('click',()=>{if(!applyFields()||calculating)return;download(guidedCSV(),'text/csv;charset=utf-8',window.GuidedTrials.stem(project,M.CATALOG)+'-'+project.analysis+'.csv');toast('Download CSV richiesto al browser · unità SI.');});
 
   $('projectName').addEventListener('change',()=>{if(window.circuitEditor?.active)return;project.name=$('projectName').value.trim()||'Il mio laboratorio';persist();});
   $('helpButton').addEventListener('click',()=>window.circuitEditor?.active?window.circuitEditor.showHelp():$('helpDialog').showModal());for(const id of ['closeHelp','helpDone'])$(id).addEventListener('click',()=>$('helpDialog').close());

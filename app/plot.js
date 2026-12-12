@@ -89,6 +89,29 @@
         if(!select)return;
         this.traceAxes.set(this.config.yUnit+':'+select.dataset.traceKey,select.value);this.draw();this.onStateChange?.();
       });
+      this.landmarkButton=document.createElement('button');this.landmarkButton.type='button';
+      this.landmarkButton.textContent='Punti notevoli';
+      this.landmarkButton.hidden=true;this.landmarkButton.setAttribute('aria-pressed','false');
+      this.controls.append(this.landmarkButton);
+      this.landmarkButton.addEventListener('click',()=>{
+        this.showLandmarks=!this.showLandmarks;
+        this.landmarkButton.setAttribute('aria-pressed',String(this.showLandmarks));this.draw();
+      });
+      const chooseLandmark=event=>{
+        const el=event.target.closest('[data-plot-landmark]');
+        if(!el)return;
+        if(event.type==='keydown'&&!['Enter',' '].includes(event.key))return;
+        event.preventDefault();
+        const key=Number(el.dataset.plotLandmark),mark=this.config.landmarks[key];
+        if(this.pinnedLandmark===key)this.pinnedLandmark=null;
+        else this.pinnedLandmark=key;
+        this.activateInteraction(true);
+        this.inspectDomain(this.toDomain(mark.x),true);
+        this.draw();
+        this.svg.querySelector('[data-plot-landmark="'+key+'"]')?.focus({preventScroll:true});
+      };
+      this.svg.addEventListener('click',chooseLandmark);
+      this.svg.addEventListener('keydown',chooseLandmark);
       this.scopeControls.querySelector('.plot-time-controls').addEventListener('click',event=>{
         const action=event.target.closest('[data-time-zoom]')?.dataset.timeZoom;
         if(!action||!this.data.length)return;
@@ -102,11 +125,11 @@
       });
       const activate=value=>{this.interactionActive=value;svg.classList.toggle('canvas-interaction-active',value);svg.style.touchAction=value?'none':'pan-y';this.updateActivationHint();if(!value){const ids=[...this.pointers.keys()];this.pointers.clear();this.drag=null;this.pinch=null;for(const id of ids)if(svg.hasPointerCapture?.(id))svg.releasePointerCapture(id);}};
       this.activateInteraction=activate;activate(false);
-      this.activationPointer=e=>{if(!svg.contains(e.target)){activate(false);return;}if(e.button!==0||e.ctrlKey||e.metaKey||e.altKey||this.interactionActive)return;activate(true);svg.focus({preventScroll:true});e.preventDefault();e.stopImmediatePropagation();};
+      this.activationPointer=e=>{if(!svg.contains(e.target)){activate(false);return;}if(e.button!==0||e.ctrlKey||e.metaKey||e.altKey||this.interactionActive)return;activate(true);if(e.target.closest('[data-plot-landmark]'))return;svg.focus({preventScroll:true});e.preventDefault();e.stopImmediatePropagation();};
       this.activationBlur=()=>activate(false);
       this.activationFocus=e=>{if(e.relatedTarget&&!svg.contains(e.relatedTarget))activate(false);};
       document.addEventListener('pointerdown',this.activationPointer,true);window.addEventListener('blur',this.activationBlur);svg.addEventListener('focusout',this.activationFocus);
-      svg.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='Escape'){activate(false);e.stopImmediatePropagation();return;}if(!this.interactionActive){if(e.key==='Enter'||e.key===' '){activate(true);e.preventDefault();}e.stopImmediatePropagation();}},{capture:true});
+      svg.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='Escape'){activate(false);e.stopImmediatePropagation();return;}if(!this.interactionActive){if(e.target.closest('[data-plot-landmark]'))return;if(e.key==='Enter'||e.key===' '){activate(true);e.preventDefault();}e.stopImmediatePropagation();}},{capture:true});
 
       this.controls.addEventListener('click',e=>{if(e.target.closest('[data-ref-trace]')){this.toggleReference();return;}const key=e.target.closest('[data-cursor]')?.dataset.cursor;if(!key)return;if(key==='toggle')this.dual=!this.dual;else this.activeCursor=key;this.syncControls();this.drawCursor();this.onStateChange?.();});
       this.resizeObserver=new ResizeObserver(()=>{cancelAnimationFrame(this.frame);this.frame=requestAnimationFrame(()=>this.draw());});this.resizeObserver.observe(svg.parentElement);
@@ -119,7 +142,7 @@
         event.stopImmediatePropagation();
       },{passive:false});
       this.zoomInteraction=window.CanvasInteraction.installZoom(svg,{active:()=>this.interactionActive,accept:e=>this.point(e).inside,begin:()=>{activate(false);activate(true);},touching:()=>this.pointers.size>0,zoom:(factor,e)=>{const q=this.point(e);if(q.inside)this.zoom(factor,q.domain);}});
-      svg.addEventListener('pointerdown',e=>{if(!this.interactionActive||e.ctrlKey||e.metaKey||e.altKey)return;if(e.button!==0)return;const q=this.point(e);if(!q.inside)return;svg.setPointerCapture(e.pointerId);this.pointers.set(e.pointerId,q.x);if(this.pointers.size===2){this.pinch=Math.abs([...this.pointers.values()][0]-[...this.pointers.values()][1]);this.drag=null;}else{this.drag={x:q.x,start:this.view[0],end:this.view[1],moved:false};this.inspectPoint(q);}});
+      svg.addEventListener('pointerdown',e=>{if(!this.interactionActive||e.ctrlKey||e.metaKey||e.altKey)return;if(e.button!==0||e.target.closest('[data-plot-landmark]'))return;const q=this.point(e);if(!q.inside)return;svg.setPointerCapture(e.pointerId);this.pointers.set(e.pointerId,q.x);if(this.pointers.size===2){this.pinch=Math.abs([...this.pointers.values()][0]-[...this.pointers.values()][1]);this.drag=null;}else{this.drag={x:q.x,start:this.view[0],end:this.view[1],moved:false};this.inspectPoint(q);}});
       svg.addEventListener('pointermove',e=>{if(!this.interactionActive||!this.geometry)return;const q=this.point(e);if(this.pointers.has(e.pointerId))this.pointers.set(e.pointerId,q.x);
         if(this.pointers.size===2&&this.pinch){const[a,b]=[...this.pointers.values()],distance=Math.abs(a-b);if(distance>5)this.zoom(distance/this.pinch,(this.view[0]+this.view[1])/2);this.pinch=distance;}
         else if(this.drag){const dx=q.x-this.drag.x;if(Math.abs(dx)>4)this.drag.moved=true;if(this.drag.moved){const span=this.drag.end-this.drag.start;this.panTo(this.drag.start-dx/this.geometry.pw*span,span,false);}}
@@ -266,7 +289,50 @@
       else {this.verticalSteps[axis]=step;this.draw();this.onStateChange?.();}
       this.syncDivisions();
     }
+    configurePhase(config){
+      if(!config?.phaseSeries?.length){
+        if(this.phasePlot){
+          this.phasePlot.parentPlot=null;
+          this.phasePlot.activateInteraction(false);
+          this.phasePlot.svg.setAttribute('hidden','');
+          this.svg.parentElement.classList.remove('plot-bode-stack');
+        }
+        return;
+      }
+      if(!this.phasePlot){
+        const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        svg.id=this.svg.id+'Phase';
+        svg.setAttribute('role','img');
+        svg.setAttribute('aria-label','Fase del Bode, in gradi');
+        this.svg.after(svg);
+        this.phasePlot=new LabPlot(svg,()=>{},()=>this.onStateChange?.());
+        this.phasePlot.controls.remove();
+        this.phasePlot.scopeControls.remove();
+        svg.removeAttribute('aria-describedby');
+      }
+      const phase=this.phasePlot;
+      phase.svg.removeAttribute('hidden');
+      phase.parentPlot=null;
+      this.svg.parentElement.classList.add('plot-bode-stack');
+      phase.set({...config,phaseSeries:null,landmarks:null,series:config.phaseSeries,yUnit:'°',yLabel:'Fase'});
+      phase.parentPlot=this;
+    }
+    syncHorizontal(){
+      const other=this.parentPlot||(this.phasePlot?.parentPlot===this?this.phasePlot:null);
+      if(!other||this.syncingHorizontal||!other.data.length)return;
+      const redraw=this.view[0]!==other.view[0]||this.view[1]!==other.view[1];
+      other.view=[...this.view];
+      other.dual=this.dual;other.activeCursor=this.activeCursor;
+      other.cursorA=this.cursorA;other.cursorB=this.cursorB;
+      other.syncingHorizontal=true;
+      try{
+        other.syncControls();
+        if(redraw)other.draw();else other.drawCursor();
+      }finally{other.syncingHorizontal=false;}
+    }
     clear(){
+      this.configurePhase(null);
+      if(this.landmarkButton)this.landmarkButton.hidden=true;
       this.data=[];this.series=[];this.geometry=null;this.scopeControls.hidden=true;this.svg.replaceChildren();this.syncControls();
     }
     set(config){
@@ -275,12 +341,14 @@
       const oldData=config.scope?old?.data:this.data;
       const same=old&&(!config.scope||sameScope)&&old.logX===config.logX&&old.xUnit===config.xUnit&&oldData?.[0]?.x===config.data[0]?.x&&oldData?.at(-1)?.x===config.data.at(-1)?.x,ax=this.cursorA?.x,bx=this.cursorB?.x;
       if(!sameScope&&config.scope){this.splitY=config.defaultSplitY!==false;this.verticalSteps={};this.traceAxes.clear();this.resetDivisionInputs();}
+      if(old?.landmarks!==config.landmarks)this.pinnedLandmark=null;
+      if(this.landmarkButton)this.landmarkButton.hidden=!config.landmarks?.length;
       this.config=config;this.data=config.data;this.series=config.series.filter(s=>s.visible!==false);this.toDomain=config.logX?x=>Math.log10(x):x=>x;this.fromDomain=config.logX?x=>10**x:x=>x;
       this.trajectory=config.parametric?this.data.slice().sort((a,b)=>a.time-b.time):null;
       this.domain=(config.xRange??[this.data[0].x,this.data.at(-1).x]).map(this.toDomain);if(this.domain[0]===this.domain[1]){const gap=config.logX?.1:Math.max(Math.abs(this.domain[0])*.05,1e-9);this.domain=[this.domain[0]-gap,this.domain[1]+gap];}if(!same||(config.xRange&&(this.view[0]<this.domain[0]||this.view[1]>this.domain[1])))this.view=[...this.domain];
       this.cursorA=same?window.LabMeasurements.nearest(this.data,ax):this.data[Math.floor((this.data.length-1)*.15)];
       this.cursorB=same?window.LabMeasurements.nearest(this.data,bx):this.data[Math.floor((this.data.length-1)*.65)];
-      this.cursor=this.activeCursor==='b'&&this.dual?this.cursorB:this.cursorA;this.syncControls();this.syncScope();this.draw();
+      this.cursor=this.activeCursor==='b'&&this.dual?this.cursorB:this.cursorA;this.configurePhase(config);this.syncControls();this.syncScope();this.draw();
     }
     arrangeWorkspaceControls({zoom,download,openAnalysis}){
       this.liveDivisions=true;
@@ -385,7 +453,7 @@
       const series=exportView?.series??this.series;
       const split=this.config.scope&&this.splitY&&(exportView?.series?series.length:this.config.series.length)>1;
       const groups=split?['A','B'].map(axis=>({axis,traces:series.filter(s=>this.axisFor(s)===axis)})).filter(g=>g.traces.length):[{axis:'A',traces:series}];
-      const rect=exportView??this.svg.parentElement.getBoundingClientRect(),w=Math.max(250,rect.width),h=Math.max(140,rect.height);
+      const rect=exportView??(this.svg.parentElement.classList?.contains('plot-bode-stack')?this.svg:this.svg.parentElement).getBoundingClientRect(),w=Math.max(250,rect.width),h=Math.max(140,rect.height);
       const widescreen=Boolean(exportView&&w>=1400),style=exportView?.profile;
       const left=style?(widescreen?122:102):widescreen?102:split?68:60;
       const right=groups.some(g=>g.axis==='B')?left:style?36:widescreen?44:24;
@@ -554,6 +622,15 @@
         }
         html+='</g>';
       }
+      if(this.showLandmarks)for(const [i,mark] of (this.config.landmarks||[]).entries()){
+        const y=traceY.get(mark.key),domain=this.toDomain(mark.x),fixed=this.pinnedLandmark===i;
+        if(!y||!validY(mark.y)||domain<view[0]||domain>view[1]||exportView&&!fixed)continue;
+        const px=x(mark.x),py=y(mark.y);
+        if(py<top||py>h-bottom)continue;
+        const label=mark.label.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        const labelX=Math.min(px+9,w-right),anchor=px>w-right-115?'end':'start';
+        html+=`<g class="plot-landmark"${exportView?'':` data-plot-landmark="${i}" role="button" tabindex="0" aria-label="${label}" aria-pressed="${fixed}"`}><title>${label}</title><circle cx="${px}" cy="${py}" r="6" fill="${fixed?'#4264ef':'white'}" stroke="#4264ef" stroke-width="2"/>${fixed?`<text x="${anchor==='end'?px-9:labelX}" y="${py<top+22?py+18:py-9}" text-anchor="${anchor}" fill="#243359" stroke="white" paint-order="stroke" stroke-width="3" font-size="12">${label}</text>`:''}</g>`;
+      }
       html+=`<g id="${this.svg.id}-cursor"></g></g>`;
       const target=exportView?.target??this.svg;
       target.setAttribute('viewBox',`0 0 ${w} ${h}`);target.innerHTML=html;
@@ -578,6 +655,7 @@
         return`<path d="M${x},${g.top}V${g.h-g.bottom}" stroke="${color}" stroke-dasharray="3 4"/><text x="${x+5}" y="${g.top+12}" style="fill:${color};font-weight:600">${label}</text>`+refDot+this.series.filter(s=>g.validY(d[s.key])).map(s=>`<circle cx="${x}" cy="${g.traceY.get(s.key)(d[s.key])}" r="3.4" fill="${s.color}" stroke="white" stroke-width="1.5"/>`).join('');
       }).join('');
       this.onCursor(this.cursor,(this.toDomain(this.cursor.x)-this.domain[0])/(this.domain[1]-this.domain[0]),this.dual?{a:this.cursorA,b:this.cursorB,active:this.activeCursor}:null);
+      this.syncHorizontal();
       if(activeRef&&!this.dual&&['plot','freePlot'].includes(this.svg.id)){
         const readout=this.svg.ownerDocument?.getElementById(this.svg.id==='freePlot'?'freeReadout':'readout'),refVal=this.refAt(this.cursor.x);
         if(readout&&Number.isFinite(refVal)){

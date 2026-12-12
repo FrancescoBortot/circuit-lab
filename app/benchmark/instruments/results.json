@@ -2,7 +2,7 @@
   "hashes": {
     "free-model.js": "dfdae55bb2e5b8d7b2f54f87589a8ca2884f5b3723c91f6f795f0c115f3e10b5",
     "bench-model.js": "60d1b624c2028b623a21c566fae6043b5a2bdd813e1e2fb1dcdb4eb211d78814",
-    "lab-model.js": "f95f783c031458f7521627c7b20ee0ebfc43064561bb62038b6855debcd0f10e",
+    "lab-model.js": "8202902bf9dd61a565e5c5b484f0bfe763a4c238fd99a2a60a5f8faee385df10",
     "spice-netlist.js": "940d54f947329c14acc5a7cc25b97d27de7a34130c35f8eb7e3a062f439145d3"
   },
   "reference": "Official locally compiled ngspice 47; native R/C and controlled sources",

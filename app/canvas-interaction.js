@@ -1,12 +1,12 @@
 /* Explicit ownership of diagram gestures. An inactive drawing lets the page scroll. */
 (() => {
  'use strict';let sequence=0;
- function install(svg,{cancel=()=>{},onActivate=()=>{},activeHint='Schema attivo · trascina per spostare · pizzica con due dita per zoom · Esc per uscire',idleHint='Tocca o clicca nello schema per attivarlo · Invio da tastiera'}={}){
+ function install(svg,{cancel=()=>{},onActivate=()=>{},acceptFirstPointer=()=>false,activeHint='Schema attivo · trascina per spostare · pizzica con due dita per zoom · Esc per uscire',idleHint='Tocca o clicca nello schema per attivarlo · Invio da tastiera'}={}){
   let active=false;const hint=document.createElement('span');hint.className='canvas-interaction-hint';hint.id='canvasInteractionHint'+(++sequence);hint.setAttribute('role','status');hint.style.pointerEvents='none';svg.after(hint);
   const described=svg.getAttribute('aria-describedby');svg.setAttribute('aria-describedby',[described,hint.id].filter(Boolean).join(' '));
   function render(){svg.classList.toggle('canvas-interaction-active',active);svg.classList.toggle('canvas-interaction-idle',!active);svg.style.touchAction=active?'none':'pan-y';hint.textContent=active?activeHint:idleHint;hint.hidden=Boolean(svg.closest('[hidden]'));}
   function set(value){if(active===value)return;active=value;if(!active)cancel();render();}
-  document.addEventListener('pointerdown',event=>{if((event.button!==undefined&&event.button!==0)||event.ctrlKey||event.metaKey||event.altKey)return;if(svg.hidden||svg.closest('[hidden]')){set(false);return;}if(!svg.contains(event.target)){set(false);return;}if(!active){set(true);svg.focus({preventScroll:true});onActivate(event);event.preventDefault();event.stopImmediatePropagation();}},true);
+  document.addEventListener('pointerdown',event=>{if((event.button!==undefined&&event.button!==0)||event.ctrlKey||event.metaKey||event.altKey)return;if(svg.hidden||svg.closest('[hidden]')){set(false);return;}if(!svg.contains(event.target)){set(false);return;}if(!active){set(true);svg.focus({preventScroll:true});onActivate(event);if(!acceptFirstPointer(event)){event.preventDefault();event.stopImmediatePropagation();}}},true);
   svg.addEventListener('wheel',event=>{if(!active||event.metaKey||event.altKey)event.stopImmediatePropagation();},{capture:true,passive:true});
   svg.addEventListener('keydown',event=>{if(event.ctrlKey||event.metaKey||event.altKey)return;if(event.key==='Escape'){set(false);return;}if(!active){if(['Enter',' '].includes(event.key)){set(true);event.preventDefault();}event.stopImmediatePropagation();return;}},{capture:true});
   // Dropping a palette component is already an explicit editing gesture.

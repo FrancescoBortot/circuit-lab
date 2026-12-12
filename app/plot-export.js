@@ -647,7 +647,9 @@
    const config=free?(editor.result&&!editor.busy&&!editor.fieldError&&editor.lastPlotAnalysis===analysis?plot.config:null):window.GuidedLab.plotSnapshot();
    if(analysis==='op'||!config?.data?.length)return null;
    const title=doc.name+' · '+({time:'Transitorio',bode:'Bode',dc:'Scansione DC',vtc:'VTC',xy:'VTC · V_out rispetto a V_in',charge:'Caratteristica in carica',diodeIV:'Caratteristica del diodo',mosOutput:'Curva Iᴅ–Vᴅₛ',mosTransfer:'Curva Iᴅ–Vɢₛ'}[analysis]||'Analisi');
-   return {title,analysis,doc,plots:[{svg:document.getElementById(free?'freePlot':'plot'),plot,series:config.series}]};
+   const plots=[{svg:plot.svg,plot,series:config.series}];
+   if(plot.phasePlot?.parentPlot===plot)plots.push({svg:plot.phasePlot.svg,plot:plot.phasePlot,series:plot.phasePlot.config.series,label:'Fase'});
+   return {title,analysis,doc,plots};
   }
   const choices=addControls(svgButton,false,describe);
   pngButton.id=id;pngButton.className='text-button';pngButton.textContent='PNG';

@@ -5,13 +5,18 @@
   class FreeCanvas {
     constructor(svg,callbacks){
       this.svg=svg;this.callbacks=callbacks;this.view={x:0,y:0,w:1000,h:600};this.mode='select';this.pointers=new Map();
-      this.interaction=window.CanvasInteraction?.install(svg,{cancel:()=>this.cancelGesture()});
+      this.interaction=window.CanvasInteraction?.install(svg,{cancel:()=>this.cancelGesture(),acceptFirstPointer:()=>this.probe?.enabled});
       svg.addEventListener('pointerdown',e=>this.down(e));svg.addEventListener('pointermove',e=>this.move(e));for(const t of ['pointerup','pointercancel'])svg.addEventListener(t,e=>this.up(e));
       svg.addEventListener('lostpointercapture',e=>this.up({pointerId:e.pointerId,type:'pointercancel'}));
       window.CanvasInteraction?.installZoom(svg,{active:()=>this.interaction?.active,begin:()=>this.cancelGesture(),touching:()=>this.pointers.size>0,zoom:(factor,e)=>this.zoom(factor,this.point(e))});
       svg.addEventListener('keydown',e=>{
         if(e.ctrlKey||e.metaKey||e.altKey)return;
         const pin=e.target.closest('[data-pin]')?.dataset.pin,id=e.target.closest('[data-part]')?.dataset.part,wire=e.target.closest('[data-wire]')?.dataset.wire;
+        if(this.probe?.enabled){
+          if(e.key==='Escape'){e.preventDefault();this.probe.enable(false);this.probe.button.focus();return;}
+          if(['Enter',' '].includes(e.key)&&(pin||id||wire)){e.preventDefault();this.probe.choose(pin,id,wire);return;}
+          if(id&&e.key.startsWith('Arrow'))return;
+        }
         if(['Enter',' '].includes(e.key)&&(pin||id||wire)){e.preventDefault();if(pin)this.callbacks.pin(pin);else this.callbacks.select(id?'component':'wire',id||wire,e.shiftKey||this.mode==='multi');}
         if(id&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();const c=this.doc.components.find(c=>c.id===id),d=e.shiftKey?40:10;this.callbacks.move(id,c.x+(e.key==='ArrowLeft'?-d:e.key==='ArrowRight'?d:0),c.y+(e.key==='ArrowUp'?-d:e.key==='ArrowDown'?d:0));}
         if(['+','=','-','0'].includes(e.key)){e.preventDefault();if(e.key==='0')this.fit();else this.zoom(e.key==='-'?1/1.25:1.25);}
@@ -74,6 +79,7 @@
       if(this.drag?.region){const r=this.drag.region;html+=`<rect class="free-selection-box" x="${r.x0}" y="${r.y0}" width="${r.x1-r.x0}" height="${r.y1-r.y0}"/>`;}
       this.svg.innerHTML=html;this.svg.setAttribute('viewBox',`${this.view.x} ${this.view.y} ${this.view.w} ${this.view.h}`);this.svg.classList.toggle('wire-mode',this.mode==='wire');this.labelBounds=window.SchematicLabels?.place(this.svg)?.bounds;
       if(focused)for(const e of this.svg.querySelectorAll('[data-pin],[data-part],[data-wire]'))if([e.dataset.pin,e.dataset.part,e.dataset.wire].includes(focused)){e.focus({preventScroll:true});break;}
+      this.probe?.paint();
       this.callbacks.zoom?.(Math.round(1000/this.view.w*100));
     }
     measurementBadge(ref,points){
@@ -140,11 +146,12 @@
       else if(drag.id){const c=this.doc.components.find(c=>c.id===drag.id);if(c)Object.assign(c,{x:drag.start.x,y:drag.start.y});}
       if(drag.wire){const index=this.doc.wires.findIndex(w=>w.id===drag.wire);if(index>=0)this.doc.wires[index]={...drag.wireStart};}
     }
-    cancelDrag(){const drag=this.drag;this.drag=null;if(drag&&(drag.moved||drag.region)){this.restoreDrag(drag);this.draw();}}
+    cancelDrag(){const drag=this.drag;this.drag=null;if(drag&&!drag.probe&&(drag.moved||drag.region)){this.restoreDrag(drag);this.draw();}}
     cancelGesture(){this.cancelDrag();const pointers=[...this.pointers.keys()];this.pointers.clear();this.pinch=null;this.navigation=false;for(const id of pointers)if(this.svg.hasPointerCapture(id))this.svg.releasePointerCapture(id);}
     down(e){if(e.button!==0)return;const point=this.point(e);this.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});this.svg.setPointerCapture(e.pointerId);
       if(this.pointers.size>=2){this.cancelDrag();this.navigation=true;this.pinch=this.pinchState();return;}
       const pin=e.target.closest('[data-pin]')?.dataset.pin,id=e.target.closest('[data-part]')?.dataset.part,wire=e.target.closest('[data-wire]')?.dataset.wire;
+      if(this.probe?.enabled&&(pin||id||wire)){this.drag={probe:true,pin,id,wire,point};return;}
       this.drag={pin,id,wire,point,matrix:this.svg.getScreenCTM().inverse(),view:{...this.view},start:id?{...this.doc.components.find(c=>c.id===id)}:null,moved:false,multi:e.shiftKey||this.mode==='multi',wireStart:wire?{...this.doc.wires.find(w=>w.id===wire)}:null,groupStart:id&&this.selection?.kind==='group'&&this.selection.ids.includes(id)?this.doc.components.filter(c=>this.selection.ids.includes(c.id)).map(c=>({id:c.id,x:c.x,y:c.y})):null};
     }
     move(e){
@@ -157,6 +164,7 @@
         this.view={x:anchor.x-(center.x-this.view.x)*ratio,y:anchor.y-(center.y-this.view.y)*ratio,w,h:this.view.h*ratio};
         this.pinch=next;this.draw();this.callbacks.view?.();return;
       }
+      if(this.drag?.probe){if(Math.hypot(point.x-this.drag.point.x,point.y-this.drag.point.y)>this.view.w/100)this.drag.moved=true;return;}
       if(!this.drag||this.drag.pin)return;const fixed=new DOMPoint(e.clientX,e.clientY).matrixTransform(this.drag.matrix),dx=fixed.x-this.drag.point.x,dy=fixed.y-this.drag.point.y;if(Math.hypot(dx,dy)>5)this.drag.moved=true;
       if(this.drag.wire){if(this.drag.moved){const w=this.doc.wires.find(w=>w.id===this.drag.wire),a=this.port(w.a),b=this.port(w.b),original=this.drag.wireStart;w.route=original.route&&original.route!=='auto'?original.route:a.dx&&b.dx?'horizontal':'vertical';w.offset=Math.round(((original.offset||0)+(w.route==='horizontal'?dx:dy))/10)*10;this.draw();}return;}
       if(!this.drag.id&&this.drag.multi){this.drag.region={x0:Math.min(this.drag.point.x,fixed.x),y0:Math.min(this.drag.point.y,fixed.y),x1:Math.max(this.drag.point.x,fixed.x),y1:Math.max(this.drag.point.y,fixed.y)};this.draw();return;}
@@ -171,6 +179,11 @@
         if(this.pointers.size===1){const p=[...this.pointers.values()][0];this.drag={point:this.point({clientX:p.x,clientY:p.y}),matrix:this.svg.getScreenCTM().inverse(),view:{...this.view},moved:true};}
         if(!this.pointers.size)this.navigation=false;this.callbacks.view?.();return;
       }const drag=this.drag;this.drag=null;this.pointers.delete(e.pointerId);this.pinch=null;
+      if(drag?.probe){
+        if(e.type==='pointerup'&&!drag.moved)this.probe.choose(drag.pin,drag.id,drag.wire);
+        if(this.svg.hasPointerCapture?.(e.pointerId))this.svg.releasePointerCapture(e.pointerId);
+        return;
+      }
       if(drag&&e.type==='pointerup'){
         if(drag.pin)this.callbacks.pin(drag.pin);
         else if(drag.id){if(drag.moved){if(drag.groupStart){const c=this.doc.components.find(c=>c.id===drag.id),start=drag.groupStart.find(c=>c.id===drag.id),dx=c.x-start.x,dy=c.y-start.y;this.restoreDrag(drag);this.callbacks.moveGroup(drag.groupStart.map(c=>c.id),dx,dy);}else{const c=this.doc.components.find(c=>c.id===drag.id),x=c.x,y=c.y;this.restoreDrag(drag);this.callbacks.move(drag.id,x,y);}}else this.callbacks.select('component',drag.id,drag.multi);}

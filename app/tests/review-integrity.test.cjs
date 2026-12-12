@@ -9,6 +9,7 @@ function harness(file){
   const document={createElement:element,body:{append(){}},addEventListener(){},querySelectorAll(){return[];},getElementById(id){if(!elements.has(id))elements.set(id,element());return elements.get(id);}};
   class Plot{constructor(){this.controls={};}}
   const globals={window:{LabModel:Lab,RCAnalysis:RC,ACAnalysis:AC,LocalProjects:Files,LabPlot:Plot},document,clearTimeout,setTimeout,matchMedia:()=>({matches:false})};
+  if(file==='rc-workbench.js')vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../fit-range.js'),'utf8'),globals);
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),globals);
   return{bench:file==='rc-workbench.js'?globals.window.rcWorkbench:globals.window.acWorkbench,get:id=>document.getElementById(id),window:globals.window};
 }

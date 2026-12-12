@@ -18,8 +18,14 @@ const {env,document,click,flush,waitFor,change,fill}=new Function('require','__d
  click('.bb-part-list [data-bb-part="R1"]');fill('.bb-property [data-bb-field="value"]','20k');await flush();click('[data-bb-command="lab-check"]');assert.equal(q('[data-bb-check-status="part:R1"]').value,'review');assert.match(q('[data-bb-check-row="part:R1"]').textContent,/Montaggio cambiato/);assert.equal(q('[data-bb-check-note="part:R1"]').value,'Verificato con tester');click('[data-bb-lab-close]');
  console.log('PASS manual status, notes, filters, save/reopen and review after a changed component');
  assert.equal(q('[data-bb-command="build-start"]').textContent,'Inizia montaggio');
- click('[data-bb-command="build-start"]');click('[data-bb-command="build-stop"]');
- assert.equal(q('[data-bb-command="build-start"]').textContent,'Continua montaggio');
+ click('[data-bb-command="build-start"]');
+ const exit=q('.bb-guide-tools [data-bb-command="build-stop"]');
+ assert.equal(exit.hidden,false);assert.equal(exit.textContent,'← Esci dalla guida');
+ assert.equal(q('[data-bb-command="build-back"]').disabled,true);
+ exit.focus();click('[data-bb-command="build-stop"]');
+ assert.equal(exit.hidden,true);assert.equal(q('.bb-build-panel').hidden,true);
+ assert.equal(q('[data-bb-command="build-start"]').textContent,'Riprendi dal passo 1');
+ assert.equal(document.activeElement,q('[data-bb-command="build-start"]'));
  click('[data-bb-command="build-start"]');click('[data-bb-command="build-next"]');click('[data-bb-command="build-next"]');
  const current=q('[data-bb-build-text]').textContent;assert.match(current,/3 \/ 24/);change('[data-bb-build-status]','mounted');change('[data-bb-guide-note]','Montaggio parziale');
  click('[data-bb-command="build-stop"]');click('[data-bb-command="build-start"]');assert.equal(q('[data-bb-build-text]').textContent,current);assert.equal(q('[data-bb-build-status]').value,'mounted');assert.equal(q('[data-bb-guide-note]').value,'Montaggio parziale');

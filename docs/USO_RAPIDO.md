@@ -76,9 +76,15 @@ Fai clic dentro lo schema per attivarlo: il bordo diventa azzurro e il primo cli
 
 **Prova da caricare** applica la configurazione scelta e mostra la prova attiva. **Percorso del segnale** e **Tutti i collegamenti** regolano il dettaglio dei cavi; **Mostra nel disegno** offre controlli diretti per contatti interni, pin e schema a colori. Il selettore degli strumenti dichiara il carico ideale, dei cavi diretti o delle sonde ×10.
 
-In **Costruzione guidata** ogni Avanti mostra un pezzo o un collegamento alla volta, con una breve spiegazione. I punti precisi sono evidenziati nel disegno; il testo evita elenchi ripetuti di coordinate. L’avanzamento non richiede spunte obbligatorie. **Come leggere la breadboard** include esempi interattivi sui fori collegati, barre e canale centrale, pinout TL082, distinzione GND/V−, uso degli strumenti e controlli pratici. Lo schema a colori rimane in fondo al montaggio. Per tornare alle analisi usa la vista Schema o i passaggi principali.
+In **Costruzione guidata** ogni Avanti mostra un pezzo o un collegamento alla volta, con una breve spiegazione. I punti precisi sono evidenziati nel disegno; il testo evita elenchi ripetuti di coordinate. L’avanzamento non richiede spunte obbligatorie. **Esci dalla guida** riporta alla vista completa della basetta. **Riprendi dal passo N** riapre la guida nel punto salvato. **Come leggere la breadboard** include esempi interattivi sui fori collegati, barre e canale centrale, pinout TL082, distinzione GND/V−, uso degli strumenti e controlli pratici. Su schermi larghi apri **Vista → Affianca schema e basetta**. Puoi risalire dal foro al pin sullo schema e viceversa. Nella vista in colonna trovi lo schema a colori sotto il montaggio. Per tornare alle analisi usa la vista Schema o i passaggi principali.
 
 ## Leggere le curve con calma
+
+In **Bode**, **Modulo e fase** mostra due pannelli con frequenze, zoom e cursori condivisi. Nella **Catena completa**, puoi aggiungere PRE e SHAPER allo stesso riferimento AC di OUT. **Punti notevoli** mostra i riferimenti disponibili per la prova; seleziona un punto per portare lì il cursore e fissarne l’etichetta nell’esportazione SVG o PNG.
+
+Nel **Transitorio guidato**, attiva **Due cursori** e apri **Misure tra A e B**. Scegli la traccia per leggere media, RMS, picco-picco e integrale. Se è disponibile una baseline dell’uscita, puoi riferirvi l’area. **Sonda virtuale** nell’editor libero e negli schemi guidati del derivatore, del ponte e del Common Source legge il punto o il ramo selezionato al cursore.
+
+In **Giornata 5 → nMOS · punto di lavoro e curve**, apri **Famiglia di curve nMOS** dalla caratteristica di drain. Per aggiungere la retta e il punto Q della polarizzazione selezionata, indica anche alimentazione e resistenza di carico. In shaper compensato e raddrizzatore con filtro, **Confronta valori…** apre le curve sovrapposte per una lista di valori nominali.
 
 La legenda distingue **Ingresso · V₁** (tratteggio) e **Uscita · OUT** (linea continua); i campioni di linea hanno gli stessi colori e tratteggi del grafico. Un clic nasconde o mostra la curva; il nome barrato indica una curva nascosta. Deve restarne visibile almeno una. Nell’editor libero le etichette principali sono **Ingresso · IN** e **Uscita · OUT**.
 
@@ -125,7 +131,7 @@ Sono disponibili transitorio, Bode, linearità in carica dei preamplificatori e 
 ### Fit e bilancio specifici della RC
 
 1. Scegli RC nelle esperienze guidate oppure nell’editor libero. Seleziona R o C e apri la spiegazione per prevedere come cambierà la risposta. La formula R·C viene distinta dagli effetti degli strumenti.
-2. Premi **Misura τ**. Scegli **Simulazione** oppure **Dati sperimentali**; gli esempi sintetici sono identificati come tali. Seleziona un tratto di sola carica o scarica e premi **Calcola il fit**.
+2. Premi **Misura τ**. Scegli **Simulazione** oppure **Dati sperimentali**; gli esempi sintetici sono identificati come tali. Seleziona un tratto di sola carica o scarica. Con i dati sperimentali puoi trascinare le due maniglie nell’anteprima dell’intervallo: al rilascio si aggiornano fit e residui. Le maniglie sono disponibili anche nel confronto sperimentale della caratteristica del diodo.
 3. Controlla τ, residui e ipotesi. Un errore o una modifica delle impostazioni disabilita la prosecuzione fino al ricalcolo.
 4. Con dati importati, **Bilancio e relazione →** apre il quaderno sulla stessa tabella RC. Dichiara i contributi disponibili e calcola il bilancio. Con campioni simulati, **Relazione →** porta direttamente ai file senza assegnare incertezze sperimentali al fit.
 5. In **Relazione e file**, apri l’anteprima e poi scarica HTML o ZIP. Il documento include curva RC, fit, residui e parametri; il pacchetto contiene anche `rc-misure.csv` e `rc-dati-residui.csv`. **Torna al fit RC** rilegge lo studio salvato e ricalcola, così le modifiche alla tabella vengono recepite.

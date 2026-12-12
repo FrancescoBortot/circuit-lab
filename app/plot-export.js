@@ -547,7 +547,7 @@
   return button;
  }
  function source(plots,title,options){return new XMLSerializer().serializeToString(build(plots,title,options));}
- async function savePNG(svg,name){
+ async function png(svg){
   const markup=new XMLSerializer().serializeToString(svg);
   const url=URL.createObjectURL(new Blob([markup],{type:'image/svg+xml'}));
   try{
@@ -566,8 +566,11 @@
    ctx.drawImage(img,0,0,canvas.width,canvas.height);
    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
    if(!blob)throw Error('Esportazione PNG non riuscita.');
-   window.circuitEditor.download(blob,'image/png',name+'.png');
+   return blob;
   }finally{URL.revokeObjectURL(url);}
+ }
+ async function savePNG(svg,name){
+  window.circuitEditor.download(await png(svg),'image/png',name+'.png');
  }
  async function save(plots,title,name,format='png',options){
   const svg=build(plots,title,options);
@@ -711,5 +714,5 @@
    menu.lastElementChild.append(...csv,choices,button,code);
   }
  }
- window.PlotExport={build,source,save,savePNG,addControls,settings,parameter,downloadSVG,showSource,capture,restore};
+ window.PlotExport={build,source,save,savePNG,png,addControls,settings,parameter,downloadSVG,showSource,capture,restore};
 })();

@@ -17,6 +17,7 @@
  function closeCatalog(restoreFocus=false){
   if(catalog.hidden)return;
   catalog.hidden=true;
+  catalog.querySelector('[data-logbook-menu]').open=false;
   syncLibrary();
   if(restoreFocus)library.focus({preventScroll:true});
  }

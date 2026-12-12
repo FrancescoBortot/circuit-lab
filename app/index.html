@@ -18,7 +18,7 @@
   <script defer src="mos-pinout.js?v=20261210-pinout"></script><script defer src="opamp-pinout.js"></script><script defer src="schematic-labels.js"></script><script defer src="canvas-interaction.js?v=20261211-lab-tools"></script><script defer src="diagram.js?v=20261029-days34"></script><script defer src="plot.js?v=20261211-lab-tools"></script><script defer src="free-canvas.js?v=20261211-lab-tools"></script><script defer src="reading-playback.js"></script><script defer src="guided-schematic.js"></script><script defer src="guided-measure-points.js"></script><script defer src="schematic-probe.js"></script><script defer src="lab-app.js?v=20261211-lab-tools"></script>
   <script defer src="circuit-operations.js?v=20261029-days34"></script><script defer src="analysis-views.js?v=20261211-lab-tools"></script><script defer src="free-editor.js?v=20261211-lab-tools"></script>
   <script defer src="study-context.js?v=20261029-days34"></script>
-  <script defer src="experiment-comparison.js"></script><script defer src="spice-netlist.js?v=20261029-days34"></script><script defer src="spice-import.js?v=20261029-days34"></script><script defer src="lab-files.js?v=20261029-days34"></script><script defer src="parameter-study.js?v=20261211-lab-tools"></script>
+  <script defer src="experiment-comparison.js"></script><script defer src="spice-netlist.js?v=20261029-days34"></script><script defer src="spice-import.js?v=20261029-days34"></script><script defer src="lab-files.js?v=20261029-days34"></script><script defer src="comparison-fits.js"></script><script defer src="xlsx-workbook.js"></script><script defer src="lab-xlsx.js"></script><script defer src="lab-xlsx-ui.js"></script><script defer src="parameter-study.js?v=20261211-lab-tools"></script>
   <script defer src="project-panel.js?v=20261029-days34"></script>
   <script defer src="fit-range.js"></script><script defer src="rc-workbench.js?v=20261029-days34"></script><script defer src="ac-workbench.js?v=20261029-days34"></script><script defer src="opamp-workbench.js?v=20261029-days34"></script>
 <link rel="stylesheet" href="opamp-workbench.css?v=20261029-days34">
@@ -80,7 +80,19 @@
 </header>
 <div class="app-layout" id="appLayout">
   <aside class="library" id="guidedCatalog" aria-labelledby="guidedCatalogTitle" hidden>
-    <header class="studio-library-heading"><h2 id="guidedCatalogTitle">Esperienze guidate</h2><button class="icon-button" type="button" data-close-catalog aria-label="Chiudi catalogo">×</button></header>
+    <header class="studio-library-heading">
+      <h2 id="guidedCatalogTitle">Esperienze guidate</h2>
+      <details class="library-logbook" data-logbook-menu>
+        <summary aria-label="Scarica quaderno Excel" title="Scarica quaderno Excel">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+        </summary>
+        <div class="library-logbook-options">
+          <button type="button" data-logbook-scope="experiment"></button>
+          <button type="button" data-logbook-scope="day"></button>
+        </div>
+      </details>
+      <button class="icon-button" type="button" data-close-catalog aria-label="Chiudi catalogo">×</button>
+    </header>
     <label class="sr-only" for="guidedCatalogSearch">Filtra circuiti per nome o giornata</label>
     <input id="guidedCatalogSearch" class="student-library-search" type="search" placeholder="Cerca circuito o giornata" autocomplete="off">
     <nav id="circuitList" aria-label="Scegli il circuito"></nav>
@@ -302,7 +314,6 @@
   <button id="helpDone" class="button primary">Ho capito</button>
 </dialog>
 <noscript>Abilita JavaScript per modificare e simulare i circuiti. Non servono account o installazioni.</noscript>
-<script defer src="comparison-fits.js"></script>
 <script defer src="comparison-workbench.js?v=20261211-lab-tools"></script>
 <script defer src="common-source-design.js"></script>
 <script defer src="student-dock.js"></script>

@@ -4,6 +4,7 @@
  const limits={maxBytes:750000,maxPoints:20000};
  const csvRows=(text,delimiter='auto')=>R.rows(text,delimiter,limits);
  const instrumentRows=table=>R.instrumentTable(table,limits.maxPoints);
+ const observedValue=(kind,point)=>kind==='charge'&&point.baseline!==undefined?point.y-point.baseline:point.y;
  const recordBase=key=>key.replace(/:run-[a-zA-Z0-9-]+$/,'');
  function collections(study,base){
   return Object.entries(study?.records||{}).filter(([id])=>recordBase(id)===base).reverse();
@@ -47,5 +48,5 @@
  const f=checked.format;
  if(f.target&&recordBase(key)!=='precision-rectifier:time:'+f.target||f.subtractColumn!==undefined&&recordBase(key)!=='bridge-rectifier:time')throw Error('Il nodo o il canale non appartiene a questo confronto.');
  if(d.instrument!==undefined&&JSON.stringify(checked.instrument)!==JSON.stringify(d.instrument))throw Error('Metadati dello strumento diversi dal CSV originale.');if(!(d.points===undefined&&storesRawOnly(key,f,d.raw))&&JSON.stringify(checked.points)!==JSON.stringify(d.points))throw Error('I punti non corrispondono al CSV e alle unità salvate.');}}
- return{parse,validateStudy,recordBase,collections,limits,csvRows,instrumentRows,X,Y,currentKinds,xUnits,yUnits,channelLabel,channels,storesRawOnly};
+ return{parse,observedValue,validateStudy,recordBase,collections,limits,csvRows,instrumentRows,X,Y,currentKinds,xUnits,yUnits,channelLabel,channels,storesRawOnly};
 });

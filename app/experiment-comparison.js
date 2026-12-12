@@ -37,7 +37,7 @@
  if(kind==='diodeIV')warnings.push('Corrente del diodo confrontata in ampere con interpolazione semilogaritmica.');}else if(kind==='charge'){if(free||!L.radiation.hasPre(params))throw Error('Il confronto in carica richiede un’esperienza con preamplificatore.');curve=L.charge(params);warnings.push('Qin nominale = |Vin|·T/Rin; dati di uscita come picco rispetto alla baseline.');}else{if(free)throw Error('Per il confronto VTC usa un’esperienza guidata.');curve=L.vtc({...params,sweepPoints:101});warnings.push('VTC in ampiezza a regime, interpolata su 101 ampiezze alla frequenza impostata.');}const reference=kind==='diodeIV'?curve.map(row=>({...row,out:Math.log(row.out)})):curve;theory=x=>{const y=interpolate(reference,x,d.format.side);return y===null?null:kind==='diodeIV'?Math.exp(y):y;};warnings.push('Confronto interpolato nel dominio calcolato; nessuna estrapolazione. Ai fronti esatti è usato il lato '+(d.format.side==='right'?'destro.':'sinistro.'));}
  const domain=curve.length?[curve[0].x,curve.at(-1).x]:null;
  const rows=d.points.map(p=>{
-  const observed=kind==='charge'&&p.baseline!==undefined?p.y-p.baseline:p.y;
+  const observed=D.observedValue(kind,p);
   const outside=domain&&(p.x<domain[0]||p.x>domain[1]),predicted=outside?null:theory(p.x),available=Number.isFinite(predicted);
   const phaseTheory=kind==='bode'&&!outside?phase(p.x):null;
   const phaseResidual=p.phase!==undefined&&Number.isFinite(phaseTheory)?wrap(p.phase-phaseTheory):null;

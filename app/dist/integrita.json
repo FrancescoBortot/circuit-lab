@@ -2,9 +2,9 @@
   "application": "Circuit Lab",
   "format": "offline-single-html",
   "file": "Circuit Lab.html",
-  "bytes": 2258186,
-  "sha256": "5d76a7300f61de3d9cf46b40fc845f1e56108fcf53e9c545ade2dac3d2fcf23b",
-  "scripts": 98,
+  "bytes": 2370664,
+  "sha256": "d690c510786683eed0784ecb125cebc625acaec079c8fd0eb0f2c2d4a567151b",
+  "scripts": 101,
   "network": "connect-src none",
   "course_materials": false,
   "license": "MIT"

@@ -55,6 +55,18 @@
 #guidedCatalog :is(.library-editor,.circuit-option){width:100%;min-width:0}
 #guidedCatalog .library-group{margin:0 0 8px}
 #guidedCatalog .library-group h2{display:block;position:sticky;top:0;z-index:1;margin:0;padding:7px 4px;background:var(--panel,#fff)}
+.studio-library-heading h2{margin-inline-end:auto}
+.library-logbook{position:relative;flex:none}
+.library-logbook summary{display:grid;place-items:center;list-style:none;width:30px;height:30px;border-radius:6px;cursor:pointer}
+.library-logbook summary::-webkit-details-marker{display:none}
+.library-logbook summary:is(:hover,:focus-visible),.library-logbook[open] summary{background:#edf1f7}
+.library-logbook[aria-busy=true] summary{cursor:progress;opacity:.65}
+.library-logbook-options{position:absolute;z-index:2;inset:calc(100% + 4px) 0 auto auto;width:min(230px,calc(100vw - 92px));padding:4px;
+ border:1px solid #cad7e9;border-radius:8px;background:var(--panel,#fff);box-shadow:0 6px 18px #23395726}
+.studio-library-heading .library-logbook-options button{display:block;width:100%;padding:7px 8px;border:0;border-radius:5px;text-align:left;
+ background:none;color:inherit;font:inherit;font-size:13px;cursor:pointer}
+.library-logbook-options button:is(:hover,:focus-visible){background:#edf1f7}
+.studio-library-heading .library-logbook-options button[hidden]{display:none}
 .studio-catalog-empty{margin:0 4px 6px;color:#4d617d}
 .student-context .free-back{margin:0 0 0 auto;padding:5px 9px;width:auto}
 @media(max-width:760px){

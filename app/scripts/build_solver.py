@@ -1,8 +1,9 @@
-"""Bundle only the local numerical models into a worker; no runtime loading."""
+"""Bundle the local computational tasks into a worker; no runtime loading."""
 from pathlib import Path
 import json
 ROOT = Path(__file__).resolve().parents[1]
-FILES = ['measurements.js', 'notebook-model.js', 'breadboard-layout.js', 'assembly-guide.js', 'rc-analysis.js', 'comparison-fits.js', 'comparison-data.js', 'ac-analysis.js', 'opamp-analysis.js', 'metrology.js', 'local-projects.js', 'semiconductors.js', 'free-model.js', 'bench-model.js', 'parameter-study.js', 'rc-model.js', 'radiation-model.js', 'extra-experiments.js', 'semiconductor-lab.js', 'guided-trials.js', 'lab-model.js', 'analysis-extensions.js', 'model-info.js', 'lab-quality.js', 'study-context.js', 'experiment-comparison.js']
+FILES = ['measurements.js', 'notebook-model.js', 'breadboard-layout.js', 'assembly-guide.js', 'rc-analysis.js', 'comparison-fits.js', 'comparison-data.js', 'ac-analysis.js', 'opamp-analysis.js', 'metrology.js', 'local-projects.js', 'semiconductors.js', 'free-model.js', 'bench-model.js', 'parameter-study.js', 'rc-model.js', 'radiation-model.js', 'extra-experiments.js', 'semiconductor-lab.js', 'guided-trials.js', 'lab-model.js', 'analysis-extensions.js', 'model-info.js', 'lab-quality.js', 'study-context.js', 'experiment-comparison.js',
+         'latex-export.js', 'lab-files.js', 'xlsx-workbook.js', 'lab-xlsx.js']
 DISPATCH = '''
 self.onmessage = event => {
   const {action, doc, params} = event.data;
@@ -32,13 +33,14 @@ self.onmessage = event => {
       guidedVtc: () => LabModel.vtc(params, options),
       context: () => StudyContext.build(event.data.text),
       parameterStudy: () => ParameterStudy.run(event.data.doc,event.data.study,options),
+      logbookXlsx: () => LabXlsx.build(doc,event.data.exportOptions),
       metrologyData: () => Metrology.analyze(event.data.doc,event.data.study),
       opampData: () => {const result=OpampAnalysis.analyze(event.data.study.points, event.data.study);return event.data.doc?OpampAnalysis.compare(result,event.data.doc,FreeModel,event.data.study):result;}
     };
     if (!Object.hasOwn(actions, action)) throw new Error('Analisi non supportata.');
     self.postMessage({type:'progress', fraction:0});
     const result = actions[action]();
-    self.postMessage({type:'result', result});
+    self.postMessage({type:'result', result},result instanceof Uint8Array?[result.buffer]:[]);
   } catch(error) { self.postMessage({type:'error', message:error.message}); }
 };
 '''

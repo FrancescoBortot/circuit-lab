@@ -279,7 +279,7 @@
   const xUnit=currentCurve?'V':{time:'s',bode:'Hz',charge:'C',vtc:'Vpp',dc:['A','mA','µA'].includes(format.xUnit)?'A':'V'}[kind];
   const unit=currentCurve?'A':kind==='bode'?format.yUnit:kind==='vtc'?'Vpp':'V';
   return result??{xUnit,unit,kind,curve:[],channel:D.channelLabel(format),rows:measurements().map(row=>({
-    ...row,observed:charge&&row.baseline!==undefined?row.y-row.baseline:row.y,residual:null,residualStatus:'Modello da calcolare'
+    ...row,observed:D.observedValue(kind,row),residual:null,residualStatus:'Modello da calcolare'
   }))};
  }
  function tableSpec(){

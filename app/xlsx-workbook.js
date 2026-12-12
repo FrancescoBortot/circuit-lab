@@ -28,15 +28,20 @@
     <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
       <fill><patternFill patternType="solid"><fgColor rgb="FFF0F1F2"/></patternFill></fill>
     </fills>
-    <borders count="2"><border/><border><bottom style="thin"><color rgb="FFB6BCC4"/></bottom></border></borders>
+    <borders count="3"><border/><border><bottom style="thin"><color rgb="FFB6BCC4"/></bottom></border>
+      <border><left style="thin"><color rgb="FFC7CFD7"/></left><right style="thin"><color rgb="FFC7CFD7"/></right><top style="thin"><color rgb="FFC7CFD7"/></top><bottom style="thin"><color rgb="FFC7CFD7"/></bottom></border>
+    </borders>
     <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-    <cellXfs count="6">
+    <cellXfs count="9">
       <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center"/></xf>
       <xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>
       <xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
       <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
       <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
       <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+      <xf numFmtId="0" fontId="0" fillId="0" borderId="2" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+      <xf numFmtId="164" fontId="0" fillId="0" borderId="2" xfId="0" applyBorder="1" applyNumberFormat="1"/>
+      <xf numFmtId="0" fontId="2" fillId="2" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
     </cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
   </styleSheet>`);
   const relationships=entries=>xml('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
@@ -48,7 +53,9 @@
       for(const [a,b] of iMerges||[])merges.push(`${col(a)}${r}:${col(b)}${r}`);
       const values=cells.map((value,j)=>{
         const id=col(j+1)+r;
-        const s=(Array.isArray(style)?style[j]:style)||(finite(value)&&value!==0&&(Math.abs(value)<.001||Math.abs(value)>=1e7)?5:0);
+        const base=Array.isArray(style)?style[j]:style;
+        const scientific=finite(value)&&value!==0&&(Math.abs(value)<.001||Math.abs(value)>=1e7);
+        const s=scientific&&base===6?7:base||(scientific?5:0);
         const formatting=s?` s="${s}"`:'';
         if(finite(value))return `<c r="${id}"${formatting}><v>${value}</v></c>`;
         if(typeof value==='string'&&value!=='')return `<c r="${id}"${formatting} t="inlineStr"><is><t xml:space="preserve">${cellText(value)}</t></is></c>`;
@@ -58,7 +65,7 @@
     }).join('');
     const widths=[2,...sheet.widths];
     const pane=sheet.freeze?`<pane ySplit="${sheet.freeze}" topLeftCell="A${sheet.freeze+1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="B${sheet.freeze+1}" sqref="B${sheet.freeze+1}"/>`:'<selection activeCell="B2" sqref="B2"/>';
-    return xml(`<worksheet xmlns="${main}" xmlns:r="${rel}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" zoomScale="90" workbookViewId="0">${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="14"/><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows}</sheetData>`+
+    return xml(`<worksheet xmlns="${main}" xmlns:r="${rel}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="1" zoomScale="90" workbookViewId="0">${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="14"/><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows}</sheetData>`+
       (sheet.filter?`<autoFilter ref="${sheet.filter}"/>`:'')+
       (merges.length?`<mergeCells count="${merges.length}">${merges.map(ref=>`<mergeCell ref="${ref}"/>`).join('')}</mergeCells>`:'')+
       '<printOptions horizontalCentered="1"/><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="1"/>'+

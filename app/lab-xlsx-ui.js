@@ -30,14 +30,10 @@
   }
   document.addEventListener('pointerdown',closeOutside);
   document.addEventListener('focusin',closeOutside);
-  async function schema(doc){
-    const markup=window.LabFiles.schematic(doc,{compact:true});
-    const svg=new DOMParser().parseFromString(markup,'image/svg+xml').documentElement;
-    const [, ,w,h]=svg.getAttribute('viewBox').split(' ').map(Number);
+  async function schema(svg){
+    const w=Number(svg.getAttribute('width')),h=Number(svg.getAttribute('height'));
     const scale=Math.min(520/w,221/h);
     const width=Math.round(w*scale),height=Math.round(h*scale);
-    svg.setAttribute('width',width);
-    svg.setAttribute('height',height);
     const blob=await window.PlotExport.png(svg);
     return {width,height,bytes:new Uint8Array(await blob.arrayBuffer())};
   }
@@ -51,8 +47,8 @@
       const doc=window.GuidedLab.document(),entry=entryFor(doc);
       const choice=scope==='day'&&!entry.group?{day:entry.day}:{experiment:doc.experiment};
       const contexts=excel.experiences(doc,choice);
-      const images={};
-      for(const context of contexts)images[context.entry.id]=await schema(context.doc);
+      const pictures=contexts.map(context=>[context.entry.id,window.GuidedLab.schematicForExport(context.doc)]);
+      const images=Object.fromEntries(await Promise.all(pictures.map(async ([id,svg])=>[id,await schema(svg)])));
       const exportOptions={choice,images};
       const bytes=typeof Worker!=='undefined'&&window.CircuitSolverSource?
         await new window.CircuitTasks().run('logbookXlsx',{doc,exportOptions}):excel.build(doc,exportOptions);

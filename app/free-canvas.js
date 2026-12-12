@@ -4,7 +4,8 @@
   const local={R:{a:[-44,0],b:[44,0]},C:{a:[-34,0],b:[34,0]},L:{a:[-44,0],b:[44,0]},V:{p:[0,-43],n:[0,43]},I:{p:[0,-43],n:[0,43]},U:{plus:[-52,25],minus:[-52,-25],out:[60,0]},G:{g:[0,-22]},J:{j:[0,0]},D:{a:[-44,0],b:[44,0]},Q:{c:[20,-42],b:[-46,0],e:[20,42]},M:{d:[24,-42],g:[-46,0],s:[24,42]}};
   class FreeCanvas {
     constructor(svg,callbacks){
-      this.svg=svg;this.callbacks=callbacks;this.view={x:0,y:0,w:1000,h:600};this.mode='select';this.pointers=new Map();
+      this.svg=svg;this.callbacks=callbacks||{};this.view={x:0,y:0,w:1000,h:600};this.mode='select';this.pointers=new Map();
+      if(!callbacks)return;
       this.interaction=window.CanvasInteraction?.install(svg,{cancel:()=>this.cancelGesture(),acceptFirstPointer:()=>this.probe?.enabled});
       svg.addEventListener('pointerdown',e=>this.down(e));svg.addEventListener('pointermove',e=>this.move(e));for(const t of ['pointerup','pointercancel'])svg.addEventListener(t,e=>this.up(e));
       svg.addEventListener('lostpointercapture',e=>this.up({pointerId:e.pointerId,type:'pointercancel'}));

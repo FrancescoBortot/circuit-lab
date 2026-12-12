@@ -6,7 +6,8 @@
   const bounded=(n,min,max,fallback)=>Number.isFinite(n)?Math.max(min,Math.min(max,n)):fallback;
   class LabDiagram {
     constructor(svg,callbacks){
-      this.svg=svg;this.callbacks=callbacks;this.view={x:0,y:0,k:1};this.pointers=new Map();
+      this.svg=svg;this.callbacks=callbacks||{};this.view={x:0,y:0,k:1};this.pointers=new Map();
+      if(!callbacks)return;
       this.interaction=window.CanvasInteraction?.install(svg,{cancel:()=>this.cancelGesture()});
       window.CanvasInteraction?.installZoom(svg,{active:()=>this.interaction?.active,begin:()=>this.cancelGesture(),touching:()=>this.pointers.size>0,zoom:(factor,e)=>this.zoom(factor,this.point(e))});
       svg.addEventListener('pointerdown',e=>this.down(e));svg.addEventListener('pointermove',e=>this.move(e));

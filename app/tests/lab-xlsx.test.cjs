@@ -4,7 +4,6 @@ const Excel=require('../lab-xlsx.js');
 const Lab=require('../lab-model.js');
 const Compare=require('../comparison-data.js');
 const Context=require('../study-context.js');
-const Files=require('../lab-files.js');
 const project=()=>Lab.parse(Lab.serialize({name:'Banco',experiment:'rc',analysis:'time',
   circuits:{rc:Lab.defaults('rc')},layouts:{}}));
 function run(doc,raw,format,name){
@@ -24,9 +23,10 @@ test('one sheet per requested experience, with blank measurements and unconfigur
   const zip=Buffer.from(Excel.build(doc,options));
   assert.ok(zip.includes('xl/media/schema1.png'));
   assert.ok(zip.includes('_xlnm.Print_Area'));
+  assert.ok(zip.includes('showGridLines="1"'));
+  assert.ok(sheets[1].rows.some(r=>r.style===6&&r.cells.length===3&&r.cells.every(value=>value===null)));
+  assert.match(zip.toString(),/<c r="C[0-9]+" s="6"\/>/);
   assert.equal(JSON.stringify(doc),before);
-  assert.match(Files.schematic(doc,{compact:true}),/>R<\/text>/);
-  assert.doesNotMatch(Files.schematic(doc,{compact:true}),/>\d+ kΩ<\/text>/);
 });
 
 test('measurement chart uses the active run, the selected columns and unchanged missing uncertainty',()=>{

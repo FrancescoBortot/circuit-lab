@@ -12,6 +12,8 @@
   const withUnit=(label,unit)=>unit?`${label} (${unit})`:label;
   const row=(cells=[],style=0,height,merges)=>({cells,style,height,merges});
   const widths=[26,14,10,9,3,14,13,13,13,13,13];
+  const tableHeader=cells=>row(cells,8,24);
+  const tableCell=(cells,height)=>row(cells,6,height);
   function experiences(doc,choice={}){
     const entries=choice.day?L.CATALOG.filter(c=>c.day===choice.day&&!c.group):
       L.CATALOG.filter(c=>c.id===(choice.experiment||doc.experiment));
@@ -125,11 +127,13 @@
   function sheet({entry,doc,configured},image){
     const name=((entry.step?entry.step+' ':'')+entry.name).replace(/[\[\]:*?\/\\]/g,' ').slice(0,31);
     const rows=[row(),row([entry.name],1,25,[[1,11]]),row(),row(['Componenti e sorgenti',null,null,null,null,'Schema elettrico'],[2,2,2,2,0,2,2,2,2,2,2],20,[[1,4],[6,11]]),
-      row(['Elemento','Valore','Unità'],[4,4,4])];
-    for(const cells of components(L.circuit(doc),configured,entry.id))rows.push(row(cells,3,18));
+      tableHeader(['Elemento','Valore','Unità'])];
+    for(const cells of components(L.circuit(doc),configured,entry.id))rows.push(tableCell(cells,18));
     rows.push(row(),row(['Misure al banco'],[2,2,2,2],20,[[1,4]]),
-      row(['Punto','Valore','Unità'],[4,4,4]));
-    for(const cells of benchRows(doc,entry))rows.push(row(cells,3,18));
+      tableHeader(['Punto','Valore','Unità']));
+    const bench=benchRows(doc,entry);
+    for(const cells of bench)rows.push(tableCell(cells,18));
+    for(let i=bench.length;i<3;i++)rows.push(tableCell([null,null,null],18));
     while(rows.length<18)rows.push(row());
     const charts=[];
     const groups=runs(doc,entry.id).map(measurement);
@@ -145,16 +149,20 @@
     const printEnd=top+Math.max(1,groups.length)*16;
     while(rows.length<printEnd)rows.push(row());
     rows.push(row(),row(['Dati delle misure raccolte'],2,20,[[1,11]]));
+    if(!groups.length){
+      rows.push(tableHeader(['Ascissa','Misura','u']));
+      for(let i=0;i<4;i++)rows.push(tableCell([null,null,null]));
+    }
     for(const group of groups){
-      rows.push(row([group.title],4,18,[[1,11]]),row(group.head,2,28));
+      rows.push(row([group.title],4,18,[[1,11]]),tableHeader(group.head));
       const from=rows.length+1;
-      for(const cells of group.cells)rows.push(row(cells));
+      for(const cells of group.cells)rows.push(tableCell(cells));
       const to=rows.length;
       for(const plot of group.plots)Object.assign(plot,{from,to});
       if(group.curve){
-        rows.push(row(['Ascissa del fit','Fit'],[4,4]));
+        rows.push(tableHeader(['Ascissa del fit','Fit']));
         const start=rows.length+1;
-        for(const cells of group.curve)rows.push(row(cells));
+        for(const cells of group.curve)rows.push(tableCell(cells));
         group.plots[0].series.push({label:'Fit delle misure',column:1,range:{from:start,to:rows.length}});
       }
       rows.push(row());

@@ -556,10 +556,10 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
 .pinout-supply span{white-space:nowrap}
 .pinout-supply b{margin-left:3px}
 @media(max-width:760px){.guided-pinout>summary{min-height:40px;padding-block:10px}}
-#realSchematic .part-name{fill:#344d70;font-size:15px}
-#realSchematic .part-value{fill:#2949ae;font-size:14px}
-#realSchematic .free-terminal :is(.mos-pin-label,.opamp-pin-label),#schematic .opamp-pin-label{fill:#233d64;font-size:14px;stroke:#fcfdff;stroke-width:3px;paint-order:stroke;font-weight:650}
-#schematic .opamp-pin-label{pointer-events:none}
+:is(#realSchematic,[data-export-schematic="real"]) .part-name{fill:#344d70;font-size:15px}
+:is(#realSchematic,[data-export-schematic="real"]) .part-value{fill:#2949ae;font-size:14px}
+:is(#realSchematic,[data-export-schematic="real"]) .free-terminal :is(.mos-pin-label,.opamp-pin-label),:is(#schematic,[data-export-schematic="ideal"]) .opamp-pin-label{fill:#233d64;font-size:14px;stroke:#fcfdff;stroke-width:3px;paint-order:stroke;font-weight:650}
+:is(#schematic,[data-export-schematic="ideal"]) .opamp-pin-label{pointer-events:none}
 @media(max-width:760px){
  #schematicStage:not([hidden]){display:flex;flex-direction:column}
  #schematicStage>svg{flex:1 1 0;min-height:0}
@@ -570,13 +570,13 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
 #plotLegend .legend-button small{display:block;font-size:11px;font-weight:450;color:#526681;text-decoration:none}
 #plotLegend .legend-button[aria-pressed=false]:has(small) span{text-decoration:none}
 #plotLegend .legend-button[aria-pressed=false] strong{text-decoration:line-through}
-#realSchematic :is(.guided-measure-badge,.guided-measure-leader,.guided-measure-pin){pointer-events:none}
-#realSchematic .guided-measure-badge rect{fill:#fff;stroke:#bccbe2;stroke-width:1.2}
-#realSchematic .guided-measure-badge text{fill:#243b5e;font-size:15px;font-weight:700}
-#realSchematic .guided-measure-pin{fill:#fcfdff;stroke-width:2.5}
-#realSchematic .guided-measure-leader{fill:none;stroke:#667f9f;stroke-width:1.4;stroke-dasharray:none}
-#realSchematic .guided-measure-badge.measurement-highlight rect{fill:#edf3ff;stroke:#335cc4;stroke-width:2}
-#realSchematic :is(.guided-measure-pin,.guided-measure-leader).measurement-highlight{stroke:#335cc4;stroke-width:3}
+:is(#realSchematic,[data-export-schematic="real"]) :is(.guided-measure-badge,.guided-measure-leader,.guided-measure-pin){pointer-events:none}
+:is(#realSchematic,[data-export-schematic="real"]) .guided-measure-badge rect{fill:#fff;stroke:#bccbe2;stroke-width:1.2}
+:is(#realSchematic,[data-export-schematic="real"]) .guided-measure-badge text{fill:#243b5e;font-size:15px;font-weight:700}
+:is(#realSchematic,[data-export-schematic="real"]) .guided-measure-pin{fill:#fcfdff;stroke-width:2.5}
+:is(#realSchematic,[data-export-schematic="real"]) .guided-measure-leader{fill:none;stroke:#667f9f;stroke-width:1.4;stroke-dasharray:none}
+:is(#realSchematic,[data-export-schematic="real"]) .guided-measure-badge.measurement-highlight rect{fill:#edf3ff;stroke:#335cc4;stroke-width:2}
+:is(#realSchematic,[data-export-schematic="real"]) :is(.guided-measure-pin,.guided-measure-leader).measurement-highlight{stroke:#335cc4;stroke-width:3}
 #plot [data-measure-curve].measurement-highlight{stroke-width:3}
 #plot:has([data-measure-curve].measurement-highlight) [data-measure-curve]:not(.measurement-highlight){opacity:.45}
 @media(max-width:760px){
@@ -898,3 +898,6 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
 .guided-bode-stage-control:not([hidden]){display:flex;align-items:center;gap:6px;padding:4px 12px;font-size:12px}
 
 .guided-compare-values:not([hidden]){align-self:flex-start;margin:4px 12px}
+
+.schematic-export-stage{position:fixed;left:-2000px;top:0;opacity:0;pointer-events:none}
+.schematic-export-stage svg{display:block;width:940px;height:340px}

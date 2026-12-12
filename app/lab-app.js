@@ -648,8 +648,8 @@
     $(id+'Minus').textContent='pin '+pinout.supply.negative;
   }
   function renderOpampPinout(type,ids){
-    const {forParts,sections,terminals}=window.OpampPinout;
-    const parts=forParts(ids,type,project.assemblyStudy?.sectionsPerChip);
+    const {sections}=window.OpampPinout;
+    const parts=window.OpampPinout.forParts(ids,type,project.assemblyStudy?.sectionsPerChip);
     const table=$('guidedOpampPinout'),list=$('guidedOpampPinList'),used=new Map();
     for(const {id,section} of parts){
       if(!used.has(section))used.set(section,[]);
@@ -662,9 +662,28 @@
     if(list.innerHTML!==html)list.innerHTML=html;
     table.hidden=!parts.length;
     if(table.hidden)table.open=false;
-    return Object.fromEntries(parts.flatMap(({id,pins})=>Object.entries(pins).map(([pin,number])=>[
+  }
+  function schematicModel(doc,p,showDetails=false){
+    const full=networkDiagram(p)?M.network(p,S.is(p)?doc.analysis:doc.analysis==='time'?null:p.bodeInput):M.circuit(doc);
+    const hasDetails=window.GuidedSchematic.hasModelDetails(full,p.type);
+    const d=hasDetails&&showDetails?full:window.GuidedSchematic.layout(full,p.type,p);
+    d.compactComponentLabels=true;
+    const opamps=full.components.filter(part=>part.type==='U').map(part=>part.id);
+    const {forParts,terminals}=window.OpampPinout;
+    const parts=forParts(opamps,p.type,doc.assemblyStudy?.sectionsPerChip);
+    d.opampPinLabels=Object.fromEntries(parts.flatMap(({id,pins})=>Object.entries(pins).map(([pin,number])=>[
       id+':'+pin,{...terminals[pin],number}
     ])));
+    const traces=doc.analysis==='time'&&S.extra.is(p.type)?window.GuidedMeasurePoints.describe(p,full):[];
+    if(traces.length){
+      d.guidedMeasurePoints=window.GuidedMeasurePoints.markers(traces,d);
+      d.guidedMeasureColors=colors;
+    }
+    const pinout=window.MosPinout.transistors(d,p.type);
+    d.mosPinLabels=Object.fromEntries(pinout.flatMap(({id,pins})=>pins.map(pin=>[id+':'+pin.terminal,pin])));
+    d.settings.analysis=doc.analysis==='bode'?'bode':S.isCharacteristic(doc.analysis)?'dc':'time';
+    for(const c of d.components)if(doc.layouts[p.type]?.[c.id])Object.assign(c,doc.layouts[p.type][c.id]);
+    return {d,hasDetails,opamps,traces,pinout};
   }
   const supportsGuidedProbe=p=>project.analysis==='time'&&['derivative','bridge-rectifier','common-source'].includes(p.type);
   function drawDiagram(p=params()){
@@ -678,19 +697,12 @@
       renderOpampPinout(p.type,p.type==='rc'?[]:['U1']);
       diagram.render(p,project.layouts[p.type]||{},selected);return;
     }
-    const full=networkDiagram(p)?M.network(p,S.is(p)?project.analysis:project.analysis==='time'?null:p.bodeInput):M.circuit(project);
-    details.hidden=!window.GuidedSchematic.hasModelDetails(full,p.type);
-    details.setAttribute('aria-pressed',String(!details.hidden&&showSchematicDetails));
-    const d=!details.hidden&&showSchematicDetails?full:window.GuidedSchematic.layout(full,p.type,p);
-    d.compactComponentLabels=true;
-    d.opampPinLabels=renderOpampPinout(p.type,full.components.filter(part=>part.type==='U').map(part=>part.id));
-    if(project.analysis==='time'&&S.extra.is(p.type)){
-      guidedMeasureTraces=window.GuidedMeasurePoints.describe(p,full);
-      d.guidedMeasurePoints=window.GuidedMeasurePoints.markers(guidedMeasureTraces,d);
-      d.guidedMeasureColors=colors;
-    }
-    const pinout=window.MosPinout.transistors(d,p.type),pinList=$('guidedMosPinList');
-    d.mosPinLabels=Object.fromEntries(pinout.flatMap(({id,pins})=>pins.map(pin=>[id+':'+pin.terminal,pin])));
+    const {d,hasDetails,opamps,traces,pinout}=schematicModel(project,p,showSchematicDetails);
+    details.hidden=!hasDetails;
+    details.setAttribute('aria-pressed',String(hasDetails&&showSchematicDetails));
+    renderOpampPinout(p.type,opamps);
+    guidedMeasureTraces=traces;
+    const pinList=$('guidedMosPinList');
     const labels=pinout.map(({id,pins})=>{
       const {g,d,s}=Object.fromEntries(pins.map(({terminal,number})=>[terminal,number]));
       return `<tr><th scope="row">${esc(id)}</th><td>${g}</td><td>${d}</td><td>${s}</td></tr>`;
@@ -698,8 +710,6 @@
     if(pinList.innerHTML!==labels)pinList.innerHTML=labels;
     mosTable.hidden=!pinout.length;
     if(mosTable.hidden)mosTable.open=false;
-    d.settings.analysis=project.analysis==='bode'?'bode':S.isCharacteristic(project.analysis)?'dc':'time';
-    for(const c of d.components)if(project.layouts[p.type]?.[c.id])Object.assign(c,project.layouts[p.type][c.id]);
     const id=p.type==='rc'&&selected==='R'?'R1':p.type==='rc'&&selected==='C'?'C1':selected;
     realDiagram.render(d,id?{kind:'component',id}:null,'select',null,false);
     syncMeasurementHighlight();
@@ -720,6 +730,26 @@
       return d.terminal(id,terminal==='p'?'a':terminal==='n'?'b':terminal);
     };
     return {svg:d.svg,root:d.svg.querySelector('#diagramScene'),pin};
+  }
+  function schematicForExport(doc){
+    const same=doc.experiment===project.experiment;
+    const live=activeDiagram().svg;
+    if(same&&live.getBoundingClientRect().width>0)return window.PlotExport.schematicImage(live);
+
+    const type=M.CATALOG.find(entry=>entry.id===doc.experiment).type,p=doc.circuits[type];
+    const real=networkDiagram(p)||(same&&supportsGuidedProbe(p)&&guidedProbe.enabled);
+    const stage=document.createElement('div');
+    stage.className='schematic-export-stage';
+    stage.setAttribute('inert','');
+    stage.setAttribute('aria-hidden','true');
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.dataset.exportSchematic=real?'real':'ideal';
+    stage.append(svg);document.body.append(stage);
+    try{
+      if(real)new window.FreeCanvas(svg,null).render(schematicModel(doc,p,same&&showSchematicDetails).d,null,'select',null);
+      else new window.LabDiagram(svg,null).render(p,doc.layouts[type]||{});
+      return window.PlotExport.schematicImage(svg);
+    }finally{stage.remove();}
   }
   function fitDiagram(){
     drawDiagram();
@@ -947,7 +977,7 @@
     if(packagingChanged)drawDiagram();
     persist();
   }
-  window.GuidedLab={refreshSchematic:()=>drawDiagram(),saveCommonSourceDesign,applyPreampSheet,measurementDrawing,projectEpoch:()=>projectEpoch,selectedComponent:()=>selected,captureReading:()=>calculationReady&&!calculating&&valid?{config:copy(plot.config),index:plot.data.indexOf(plot.cursor)}:null,revealErrors:()=>setInspector(true),calculationState:()=>({valid,calculating,ready:calculationReady,analysis:project.analysis,error:studentCalculationError}),inspectSample:index=>{if(!calculationReady||calculating||!valid)return false;if(project.analysis==='time')holdReading();return plot.inspectSample(index);},centerSelected:()=>{if(!selected)return false;const id=networkDiagram(params())&&params().type==='rc'?({R:'R1',C:'C1'}[selected]||selected):selected;return activeDiagram().center(id);},selectComponent,run:()=>{if(!applyFields())return false;calculate();return true;},resultDiagnostics:()=>lastSimulationResult?copy({diagnostics:lastSimulationResult.diagnostics,warnings:lastSimulationResult.warnings,assumptions:lastSimulationResult.assumptions}):null,applyBreadboardPreset:applyPreset,editBreadboard,breadboardColors,setWorkspaceView,showInspector:setInspector,showTrials,focusPanel:next=>{if(!applyFields())return false;setInspector(true);panel=next;renderInspector();return true;},outputPlot:()=>plot,plotSnapshot:()=>calculationReady&&!calculating?copy(plot.config):null,setBench:(config,reference)=>{if(S.isCharacteristic(project.analysis)||!applyFields())return false;try{const p=copy(params());p.bench=window.BenchModel.config(config);p.benchReference=reference||p.benchReference||'input';p.instrument='ideal';const candidate=M.normalizeTime(p),errors=M.validate(candidate);if(Object.keys(errors).length)throw Error(Object.values(errors)[0]);if(M.real(candidate))M.network(candidate);project.circuits[p.type]=candidate;selected=null;renderInspector();calculate();persist();requestAnimationFrame(fitDiagram);return true;}catch(e){toast(e.message,true);return false;}},sessionState:()=>sessionState(true),document:()=>copy(project),startSession:name=>{if(!applyFields())return false;project.name=String(name).trim().slice(0,80)||'Nuova sessione';project.session=null;project.guidedTrials={};ensureSession();$('projectName').value=project.name;renderInspector();persist();return true;},updateStudies,setOpampStudy:s=>{project.opampStudy=copy(s);persist();},exportCircuit:()=>{if(!applyFields())return null;return M.circuit(project);},parameters:()=>copy(params()),getACStudy:()=>project.acStudy,setACStudy:s=>{project.acStudy=copy(s);persist();},getRCStudy:()=>project.rcStudy,setRCStudy:s=>{project.rcStudy=copy(s);persist();},storageState:()=>storageState,hasPrevious:()=>Boolean(store.previous()),snapshot:()=>{if(!applyFields())return null;project.name=$('projectName').value.trim()||'Il mio laboratorio';persist();return M.serialize(project);},load:loadProject,recoverPrevious:()=>{const old=store.previous();if(!old)return false;loadProject(M.serialize(old));return true;},suspend:()=>{stopPlayback();const ok=applyFields();if(ok){tasks.cancel();calculationRevision++;calculating=false;$('guidedCancel').hidden=true;}return ok;},resume:()=>{$('appLayout').hidden=false;$('projectName').value=project.name;$('saveProject').disabled=!valid;updateSaveStatus();if(!calculationReady)calculate();else requestAnimationFrame(()=>plot.draw());document.dispatchEvent(new Event('circuit-lab-mode'));}};
+  window.GuidedLab={schematicForExport,refreshSchematic:()=>drawDiagram(),saveCommonSourceDesign,applyPreampSheet,measurementDrawing,projectEpoch:()=>projectEpoch,selectedComponent:()=>selected,captureReading:()=>calculationReady&&!calculating&&valid?{config:copy(plot.config),index:plot.data.indexOf(plot.cursor)}:null,revealErrors:()=>setInspector(true),calculationState:()=>({valid,calculating,ready:calculationReady,analysis:project.analysis,error:studentCalculationError}),inspectSample:index=>{if(!calculationReady||calculating||!valid)return false;if(project.analysis==='time')holdReading();return plot.inspectSample(index);},centerSelected:()=>{if(!selected)return false;const id=networkDiagram(params())&&params().type==='rc'?({R:'R1',C:'C1'}[selected]||selected):selected;return activeDiagram().center(id);},selectComponent,run:()=>{if(!applyFields())return false;calculate();return true;},resultDiagnostics:()=>lastSimulationResult?copy({diagnostics:lastSimulationResult.diagnostics,warnings:lastSimulationResult.warnings,assumptions:lastSimulationResult.assumptions}):null,applyBreadboardPreset:applyPreset,editBreadboard,breadboardColors,setWorkspaceView,showInspector:setInspector,showTrials,focusPanel:next=>{if(!applyFields())return false;setInspector(true);panel=next;renderInspector();return true;},outputPlot:()=>plot,plotSnapshot:()=>calculationReady&&!calculating?copy(plot.config):null,setBench:(config,reference)=>{if(S.isCharacteristic(project.analysis)||!applyFields())return false;try{const p=copy(params());p.bench=window.BenchModel.config(config);p.benchReference=reference||p.benchReference||'input';p.instrument='ideal';const candidate=M.normalizeTime(p),errors=M.validate(candidate);if(Object.keys(errors).length)throw Error(Object.values(errors)[0]);if(M.real(candidate))M.network(candidate);project.circuits[p.type]=candidate;selected=null;renderInspector();calculate();persist();requestAnimationFrame(fitDiagram);return true;}catch(e){toast(e.message,true);return false;}},sessionState:()=>sessionState(true),document:()=>copy(project),startSession:name=>{if(!applyFields())return false;project.name=String(name).trim().slice(0,80)||'Nuova sessione';project.session=null;project.guidedTrials={};ensureSession();$('projectName').value=project.name;renderInspector();persist();return true;},updateStudies,setOpampStudy:s=>{project.opampStudy=copy(s);persist();},exportCircuit:()=>{if(!applyFields())return null;return M.circuit(project);},parameters:()=>copy(params()),getACStudy:()=>project.acStudy,setACStudy:s=>{project.acStudy=copy(s);persist();},getRCStudy:()=>project.rcStudy,setRCStudy:s=>{project.rcStudy=copy(s);persist();},storageState:()=>storageState,hasPrevious:()=>Boolean(store.previous()),snapshot:()=>{if(!applyFields())return null;project.name=$('projectName').value.trim()||'Il mio laboratorio';persist();return M.serialize(project);},load:loadProject,recoverPrevious:()=>{const old=store.previous();if(!old)return false;loadProject(M.serialize(old));return true;},suspend:()=>{stopPlayback();const ok=applyFields();if(ok){tasks.cancel();calculationRevision++;calculating=false;$('guidedCancel').hidden=true;}return ok;},resume:()=>{$('appLayout').hidden=false;$('projectName').value=project.name;$('saveProject').disabled=!valid;updateSaveStatus();if(!calculationReady)calculate();else requestAnimationFrame(()=>plot.draw());document.dispatchEvent(new Event('circuit-lab-mode'));}};
   const loaded=store.read();if(loaded.doc){project=loaded.doc;storageState.ok=true;}else if(!loaded.error)try{const old=localStorage.getItem('rc-studio-project-v1');if(old)project=M.parse(old);}catch{}
   if(loaded.recovered||loaded.error)setTimeout(()=>toast(loaded.recovered?'Recuperata la copia precedente del laboratorio: la più recente non era leggibile.':loaded.error,true),200);
   ensureSession();$('projectName').value=project.name;renderNavigation();renderInspector();calculate();persist();

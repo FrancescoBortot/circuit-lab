@@ -627,9 +627,10 @@
    const editor=window.circuitEditor;
    try{
     if(free?!editor.readFields():window.GuidedLab.snapshot()===null)throw Error('Correggi i valori prima di scaricare lo schema.');
-    const svg=document.getElementById(free?'freeCanvas':document.getElementById('realSchematic').hasAttribute('hidden')?'schematic':'realSchematic');
-    const name=free?window.GuidedTrials.slug(editor.doc.name,60):window.GuidedTrials.stem(window.GuidedLab.document(),window.LabModel.CATALOG);
-    await savePNG(schematicImage(svg),name+'-schema');
+    const doc=free?editor.doc:window.GuidedLab.document();
+    const name=free?window.GuidedTrials.slug(doc.name,60):window.GuidedTrials.stem(doc,window.LabModel.CATALOG);
+    const image=free?schematicImage(document.getElementById('freeCanvas')):window.GuidedLab.schematicForExport(doc);
+    await savePNG(image,name+'-schema');
    }catch(error){editor.note(error.message,true);}
   });
  }
@@ -714,5 +715,5 @@
    menu.lastElementChild.append(...csv,choices,button,code);
   }
  }
- window.PlotExport={build,source,save,savePNG,png,addControls,settings,parameter,downloadSVG,showSource,capture,restore};
+ window.PlotExport={build,source,save,savePNG,png,schematicImage,addControls,settings,parameter,downloadSVG,showSource,capture,restore};
 })();

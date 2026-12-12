@@ -46,13 +46,25 @@
 \newcommand{\divider}{\par\vspace{2mm}{\color{rulegray}\hrule height .55pt}\vspace{4mm}}
 \newcommand{\sezione}[1]{\par{\color{ink}\normalsize\bfseries #1}\par\nobreak\vspace{2mm}}
 \newcommand{\figura}[3]{\noindent\makebox[\linewidth][c]{\includegraphics[width=#1,height=#2,keepaspectratio]{#3}}\par}
+\newsavebox{\misurebox}
+\newlength{\altezzagrafico}
+\newcommand{\graficoetabella}[3]{%
+ \sbox{\misurebox}{\begin{minipage}{\linewidth}\sezione{Misure}#3\end{minipage}}%
+ \setlength{\altezzagrafico}{\dimexpr\pagegoal-\pagetotal-\ht\misurebox-\dp\misurebox-6mm\relax}%
+ \ifdim\altezzagrafico>#2\setlength{\altezzagrafico}{#2}\fi
+ \ifdim\altezzagrafico<63mm\setlength{\altezzagrafico}{#2}\fi
+ \noindent\begin{minipage}{\linewidth}
+ \figura{\linewidth}{\altezzagrafico}{#1}\vspace{3mm}\usebox{\misurebox}
+ \end{minipage}\par}
 \begin{document}
 `;
- function table(head,rows,{numeric=false}={}){
+ function table(head,rows,{numeric=false,compact=false}={}){
   if(!rows.length)return '';
   const column=tex`>{\raggedleft\arraybackslash}p{\dimexpr\linewidth/${head.length}-2\tabcolsep-1pt\relax}`;
   const columns=numeric?column.repeat(head.length):tex`p{.59\linewidth}>{\raggedleft\arraybackslash}p{.32\linewidth}`;
   const header=head.map(item=>tex`\textbf{${escape(item)}}`).join(' & ')+tex` \\ \hline`;
+  if(compact)return [tex`{\small\noindent\begin{tabular}{${columns}}\hline`,
+   header,...rows.map(row),tex`\hline\end{tabular}\par}`].join('\n');
   return [tex`{\small\begin{longtable}{${columns}}`,tex`\hline`,header,tex`\endfirsthead\hline`,header,
    tex`\endhead\hline\endfoot`,...rows.map(row),tex`\end{longtable}}`].join('\n');
  }
@@ -99,8 +111,14 @@
     if(analysis.conditions)sections.push(tex`{\small\color{muted}${escape(analysis.conditions)}\par}\vspace{2mm}`);
     if(analysis.estimates.length)sections.push(table(['Stima','Valore'],analysis.estimates));
     if(analysis.note)sections.push(tex`{\small\color{muted}${escape(analysis.note)}\par}\vspace{2mm}`);
-    if(analysis.image)sections.push(image(analysis.image,tex`\linewidth`,continuation?144:108),tex`\vspace{3mm}`);
-    sections.push(section('Misure'),table(analysis.table.head,analysis.table.rows,{numeric:true}));
+    const height=continuation?144:108;
+    const {head,rows}=analysis.table;
+    if(analysis.image&&rows.length<=14){
+     sections.push(tex`\graficoetabella{${analysis.image}}{${height}mm}{${table(head,rows,{numeric:true,compact:true})}}`);
+    }else{
+     if(analysis.image)sections.push(image(analysis.image,tex`\linewidth`,height),tex`\vspace{3mm}`);
+     sections.push(section('Misure'),table(head,rows,{numeric:true}));
+    }
    });
   });
   sections.push(tex`\end{document}`);

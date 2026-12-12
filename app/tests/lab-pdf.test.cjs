@@ -24,7 +24,7 @@ test('the LaTeX report renders the current session without interpreting student 
   assert.match(report,/Prima prova \\& \\textbackslash\{\}input\\\{altro\\\}/);
   assert.match(report,/schema-0\.png[\s\S]*analisi-0-0\.png[\s\S]*schema-1\.png/);
   assert.match(report,/200 &  \\\\/);
-  assert.equal((report.match(/\\sezione\{Misure\}/g)||[]).length,1);
+  assert.match(report,/\\graficoetabella\{analisi-0-0\.png\}\{108mm\}/);
   assert.doesNotMatch(report,/\\input\{/);
   assert.equal(LabPdf.fileName({day:2},'2026-12-12'),'Circuit-Lab-giornata-2-2026-12-12.pdf');
 });

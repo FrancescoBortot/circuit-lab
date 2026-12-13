@@ -47,7 +47,18 @@
       if(!this.doc)return;const focused=this.svg.contains(document.activeElement)?document.activeElement.getAttribute('data-pin')||document.activeElement.getAttribute('data-part')||document.activeElement.getAttribute('data-wire'):null;
       const t=M.topology(this.doc),used=new Set(this.doc.wires.flatMap(w=>[w.a,w.b])),unconnected=new Set(M.diagnostics(this.doc).map(d=>d.pin).filter(Boolean));
       let html='<defs><pattern id="free-grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r=".8" fill="#ced9eb"/></pattern></defs>'+`<rect x="${this.view.x}" y="${this.view.y}" width="${this.view.w}" height="${this.view.h}" fill="url(#free-grid)"/>`;
-      html+=this.doc.wires.map(w=>`<g data-wire="${w.id}" tabindex="0" role="button" aria-label="Seleziona filo ${esc(w.id)} da ${esc(w.a)} a ${esc(w.b)}" class="free-wire ${this.selection?.kind==='wire'&&this.selection.id===w.id?'selected':''}"><title>${esc(w.id)} · ${esc(w.a)} → ${esc(w.b)} · ${t.nodes[w.a]<0?'massa':'N'+(t.nodes[w.a]+1)}</title><path class="wire-hit" d="${this.route(w)}"/><path class="wire-separation" d="${this.route(w)}" fill="none" stroke="#fcfdff" stroke-width="6" pointer-events="none"/><path class="wire-ink" d="${this.route(w)}"/></g>`).join('');
+      const nets=new Map();
+      for(const wire of this.doc.wires){
+        const net=t.nodes[wire.a];
+        if(!nets.has(net))nets.set(net,[]);
+        nets.get(net).push({wire,path:this.route(wire)});
+      }
+      // Paint a net's underlay before any of its wires so branches never erase each other.
+      for(const [net,items] of nets){
+        const underlay=items.map(({path})=>`<path class="wire-separation" d="${path}" fill="none" stroke="#fcfdff" stroke-width="6" pointer-events="none"/>`).join('');
+        const wires=items.map(({wire:w,path})=>`<g data-wire="${w.id}" tabindex="0" role="button" aria-label="Seleziona filo ${esc(w.id)} da ${esc(w.a)} a ${esc(w.b)}" class="free-wire ${this.selection?.kind==='wire'&&this.selection.id===w.id?'selected':''}"><title>${esc(w.id)} · ${esc(w.a)} → ${esc(w.b)} · ${net<0?'massa':'N'+(net+1)}</title><path class="wire-hit" d="${path}"/><path class="wire-ink" d="${path}"/></g>`).join('');
+        html+=`<g class="free-net"><g aria-hidden="true">${underlay}</g>${wires}</g>`;
+      }
       html+=this.doc.components.map(c=>this.symbol(c)).join('');
       if(this.labels||this.dcValues)for(const n of t.groups){const at=this.port(n.pins[0]);html+=`<text class="free-net-label" x="${at.x+12}" y="${at.y-15}">${esc(n.label||n.name)+(this.dcValues?' · '+esc(fmt(this.dcValues[n.name],'V')):'')}</text>`;}
       const measurePoints=this.doc.guidedMeasurePoints;
@@ -135,7 +146,7 @@
           else if(!c.deviceLabel&&!this.doc.sheetSchematic)value='Iₛ '+fmt(c.is,'A');
         }
       }
-      const vertical=['R','C','L'].includes(c.type)&&c.rotation%180===90,source=['V','I'].includes(c.type),x=source?-35:vertical?30:0,anchor=source?'end':vertical?'start':'middle',nameY=c.type==='U'?64:source?-4:vertical?-6:c.type==='G'?42:c.type==='J'?-18:-52,valueY=c.type==='U'?85:source?17:vertical?17:-30;
+      const vertical=['R','C','L'].includes(c.type)&&c.rotation%180===90,source=['V','I'].includes(c.type),x=source?-35:vertical?30:0,anchor=source?'end':vertical?'start':'middle',nameY=c.type==='U'?64:source?-4:vertical?-6:c.type==='G'?42:c.type==='J'?-18:c.schematicLabelBelow?33:-52,valueY=c.type==='U'?85:source?17:vertical?17:c.schematicLabelBelow?54:-30;
       const hit=c.type==='U'?[-49,-47,105,95]:['Q','M'].includes(c.type)?[-40,-45,80,90]:source?[-28,-28,56,56]:c.type==='G'?[-21,-20,42,43]:c.type==='J'?[-12,-12,24,24]:vertical?[-25,-31,50,62]:[-31,-25,62,50];
       const description=[...new Set([value,modelValue])].filter(Boolean).join(' · ');
       return`<g data-part="${c.id}" class="free-part ${c.benchRole?'bench-part':''} ${(this.selection?.kind==='component'&&this.selection.id===c.id)||(this.selection?.kind==='group'&&this.selection.ids.includes(c.id))?'selected':''}" role="button" tabindex="0" aria-label="Seleziona ${esc(c.id)}, ${M.NAMES[c.type]}" transform="translate(${c.x} ${c.y})"><title>${esc(c.id)} · ${M.NAMES[c.type]}${c.benchRole?' · '+esc(c.benchRole):''}${description?' · '+esc(description):''}</title><rect class="part-hit" x="${hit[0]}" y="${hit[1]}" width="${hit[2]}" height="${hit[3]}" rx="8"/><g class="part-ink" transform="rotate(${c.rotation})${c.schematicFlipX?' scale(-1 1)':c.schematicFlipY?' scale(1 -1)':''}">${shape}</g><g data-label-block="${c.id}"><text class="part-name" x="${x}" y="${nameY}" text-anchor="${anchor}">${esc(c.id)}</text>${value?`<text class="part-value" x="${x}" y="${valueY}" text-anchor="${anchor}">${esc(value)}</text>`:''}</g></g>`;

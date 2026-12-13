@@ -5,12 +5,82 @@
 })(globalThis,function(Free,Bench){
   'use strict';
 
+  function shaperStage(doc){
+    const parts=new Map(doc.components.map(part=>[part.id,part]));
+    const pre=parts.get('Upre'),source=pre||parts.get('V1');
+    const x=source.x,y=pre?source.y:235;
+    const place=(id,dx,dy,rotation=0)=>Object.assign(parts.get(id),{x:x+dx,y:y+dy,rotation});
+    const ground=(pin,dx,dy)=>{
+      const wire=doc.wires.find(wire=>wire.a===pin&&wire.b.endsWith(':g'));
+      place(wire.b.split(':')[0],dx,dy);
+    };
+    if(!pre){
+      place('V1',0,90);
+      ground('V1:n',0,179);
+    }
+    place('Csh1',pre?202:135,0);
+    place('Rsh1',pre?350:265,106,90);
+    const amp=place('Ubuf',pre?492:412,-25);
+    place('Rsh2',amp.x-x+190,-25);
+    const cap=place('Csh2',amp.x-x+306,82,90);
+    ground('Rsh1:b',parts.get('Rsh1').x-x,197);
+    ground('Csh2:b',cap.x-x,163);
+    const output=parts.get('Uout'),final=parts.get('Ufinal'),compensation=parts.get('Rpz');
+    if(output)place('Uout',cap.x-x+162,-50);
+    if(final)final.x=(output?.x??cap.x)+(parts.has('Vbias')?475:300);
+
+    const rerouted=new Set(['Csh1','Ubuf','Rsh2','Rpz','Uout']);
+    doc.wires=doc.wires.filter(wire=>![wire.a,wire.b].some(pin=>rerouted.has(pin.split(':')[0])));
+    doc.sheetSchematic=true;
+    const point=(x,y,junction=false)=>{
+      const id='JSH'+doc.components.length;
+      doc.components.push({...Free.component('J',id,x,y),schematicDecoration:true,schematicJunction:junction});
+      return id+':j';
+    };
+    const connect=(a,b,route)=>doc.wires.push({id:'WSH'+doc.wires.length,a,b,...route});
+    const path=(...pins)=>{
+      for(let i=1;i<pins.length;i++)connect(pins[i-1],pins[i]);
+    };
+    function follower(part,junction){
+      const tap=point(part.x+88,part.y,junction);
+      connect(part.id+':minus',tap,{route:'vertical',offset:-70});
+      connect(part.id+':out',tap);
+      return tap;
+    }
+    const input=pre?'Upre:out':point(x,y);
+    if(!pre)path('V1:p',input);
+    const toBuffer=point(parts.get('Rsh1').x,y,true);
+    if(compensation){
+      const capX=parts.get('Csh1').x,rx=capX-72,tx=capX+70;
+      place('Rpz',capX-x,-122);
+      const left=point(rx,y,true),right=point(tx,y,true);
+      path(input,left,'Csh1:a');path('Csh1:b',right,toBuffer);
+      path(left,point(rx,y-122),'Rpz:a');path('Rpz:b',point(tx,y-122),right);
+    }else{
+      path(input,'Csh1:a');path('Csh1:b',toBuffer);
+    }
+    path(toBuffer,'Rsh1:a');path(toBuffer,'Ubuf:plus');
+    path(follower(amp,true),'Rsh2:a');
+    const filtered=point(cap.x,amp.y,Boolean(output||final));
+    path('Rsh2:b',filtered,'Csh2:a');
+    let tap=filtered;
+    if(output){
+      path(filtered,'Uout:plus');
+      tap=follower(output,Boolean(final));
+    }
+    if(final){
+      doc.wires=doc.wires.filter(wire=>wire.b!=='Ufinal:plus');
+      path(tap,'Ufinal:plus');
+    }else doc.probes.output=tap;
+    return doc;
+  }
+
   function finalStage(doc){
     const byId=new Map(doc.components.map(part=>[part.id,part]));
     const amp=byId.get('Ufinal');
     const input=doc.wires.find(wire=>wire.b==='Ufinal:plus').a;
     const source=byId.get(input.split(':')[0]);
-    const inputY=source.y+({V1:-43,Csh2:-34,Uout:0}[source.id]);
+    const inputY=source.y+({V1:-43,Csh2:-34}[source.id]??0);
     const x=amp.x,y=inputY+50;
     Object.assign(amp,{y:inputY+25,schematicFlipY:true});
     Object.assign(byId.get('Ri'),{x:x-135,y:y+75});
@@ -40,11 +110,13 @@
     path('Ri:b',point(x-135,y+157,'G'));
     path('Ufinal:out',output,point(x+125,y+185),'Rgain:b');
     if(byId.has('Rbias')){
-      Object.assign(byId.get('Rbias'),{x:x-330,y});
-      Object.assign(byId.get('Vbias'),{x:x-435,y:y+50});
+      const fromShaper=source.schematicDecoration;
+      const biasX=x-(fromShaper?389:435),biasY=y+(fromShaper?114:50);
+      Object.assign(byId.get('Rbias'),{x:x-(fromShaper?285:330),y,schematicLabelBelow:fromShaper});
+      Object.assign(byId.get('Vbias'),{x:biasX,y:biasY});
       path(feedback,'Rbias:b');
-      path('Rbias:a',point(x-435,y),'Vbias:p');
-      path('Vbias:n',point(x-435,y+145,'G'));
+      path('Rbias:a',point(biasX,y),'Vbias:p');
+      path('Vbias:n',point(biasX,biasY+95,'G'));
     }
     doc.probes.output=output;
     return doc;
@@ -67,6 +139,7 @@
       doc.wires=doc.wires.filter(w=>![w.a,w.b].some(pin=>hidden.has(pin.split(':')[0])));
       return doc;
     }
+    if(doc.components.some(part=>part.id==='Csh1'))shaperStage(doc);
     if(type==='detector-chain'||type==='noninverting')return finalStage(doc);
     if(!['diode-iv','half-wave','half-wave-rc','mos-iv','mos-amplifier','nmos-inverter','nmos-nor','nmos-nand','cmos-inverter'].includes(type))return doc;
 

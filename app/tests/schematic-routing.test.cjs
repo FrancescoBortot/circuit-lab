@@ -42,3 +42,34 @@ test('the guided final stage preserves all terminal connections with and without
   assert.ok(sheet.components.some(c=>c.schematicJunction&&drawn[c.id+':j']===drawn['Ufinal:minus']));
  }
 });
+
+test('the compact CR–RC drawings preserve all electrical nodes and mark the buffer junctions',()=>{
+ const {layout}=require('../guided-schematic'),Bench=require('../bench-model');
+ const fixtures=[
+  ['shaper'],['shaper-buffer'],['shaper-buffer',{outputBuffer:false}],
+  ['preamp-shaper'],['pz-shaper'],['pz-shaper',{pzEnabled:false}],
+  ['detector-chain'],['detector-chain',{biasEnabled:true}],['detector-chain',{biasEnabled:true,outputBuffer:true}]
+ ];
+ for(const [type,variant] of fixtures)for(const mode of ['ideal','real']){
+  const p={...L.defaults(type),...variant,bench:{...Bench.defaults(),mode}};
+  const full=L.network(p),original=JSON.stringify(full),nominal=Bench.remove(full);
+  const sheet=layout(full,type,p),before=M.topology(nominal).nodes,after=M.topology(sheet).nodes;
+  assert.equal(JSON.stringify(full),original);
+  assert.deepEqual(M.validate(sheet),[],type+' '+mode);
+  const pins=nominal.components.filter(c=>c.type!=='G').flatMap(c=>M.PINS[c.type].map(pin=>c.id+':'+pin));
+  for(const a of pins){
+   assert.equal(after[a]<0,before[a]<0,type+' ground '+a);
+   for(const b of pins)assert.equal(after[a]===after[b],before[a]===before[b],type+' '+a+' '+b);
+  }
+  for(const role of ['input','output'])assert.ok(pins.some(pin=>
+   after[pin]===after[sheet.probes[role]]&&before[pin]===before[nominal.probes[role]]),type+' '+role);
+  for(const terminal of ['Rsh1:a','Ubuf:out']){
+   const junction=sheet.components.find(c=>c.schematicJunction&&after[c.id+':j']===after[terminal]);
+   assert.ok(junction,type+' '+terminal);
+   const pin=junction.id+':j';
+   assert.equal(sheet.wires.filter(w=>w.a===pin||w.b===pin).length,3);
+  }
+  assert.equal(sheet.components.find(c=>c.id==='Csh1').rotation,0);
+  assert.equal(sheet.components.find(c=>c.id==='Rsh2').y,sheet.components.find(c=>c.id==='Ubuf').y);
+ }
+});

@@ -909,7 +909,7 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
 .logbook-pdf-dialog{width:min(420px,calc(100vw - 24px))}
 .logbook-pdf-dialog form{display:grid;gap:12px}
 .logbook-pdf-dialog label{display:grid;gap:4px;font-size:13px;font-weight:600}
-.logbook-pdf-dialog input{width:100%;min-width:0}
+.logbook-pdf-dialog :is(input,select){width:100%;min-width:0}
 .logbook-pdf-dialog [role=status]{margin:0;color:#385778;font-size:13px}
 .logbook-pdf-dialog [role=status][data-error]{color:#a7352c}
 .logbook-plot-staging{position:fixed;left:-6000px;top:0;width:1120px;visibility:hidden;pointer-events:none}

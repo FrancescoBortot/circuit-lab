@@ -253,7 +253,7 @@
  function selectedPlots(plots,options,theme){
   const {scientific}=traceOptions(plots);
   const items=plots.map(item=>{
-   const {svg,plot,label='',note='',residual,xLabel,yLabel}=item;
+   const {svg,plot,label='',note='',residual,xLabel,yLabel,xDisplay,yDisplay}=item;
    const [,,w,h]=(svg.getAttribute('viewBox')||'0 0 700 240').split(/\s+/).map(Number);
    const fullSeries=mainSeries(item);
    const hasData=!options.traces||options.traces.has('data');
@@ -269,7 +269,7 @@
    if(ref&&options.showLegend!==false&&(!options.legendItems||options.legendItems.has('reference')))legend.push({
     series:{label:ref.label},id:'reference',label:options.legendNames?.get('reference')||ref.label,
     color:referenceDesign?.color||ref.color,width:referenceDesign?.['line-width'],dash:referenceDesign?.dash?dashPattern[referenceDesign.dash]:'6 4'});
-   return{svg,plot,series,label,note,residual,ref,legend,fullSeries,models,w,h,xLabel,yLabel};
+   return{svg,plot,series,label,note,residual,ref,legend,fullSeries,models,w,h,xLabel,yLabel,xDisplay,yDisplay};
   }).filter(item=>(!item.residual||options.includeResiduals!==false)&&
     (item.series.length||item.ref||(!options.traces&&!item.fullSeries.length&&!item.plot)));
   if(!items.length)throw Error('Seleziona almeno una traccia da scaricare.');
@@ -283,10 +283,12 @@
  function build(plots,title,options={}){
   const root=document.createElementNS(ns,'svg'),theme=themes[options.style],screen=options.layout==='screen';
   const {items,scientific}=selectedPlots(plots,options,theme);
-  const width=screen?1920:theme?1120:Math.max(640,...items.map(p=>p.w));
+  const compact=Boolean(theme&&options.compactReport&&!screen);
+  const stack=items.length>1&&items.every(item=>!item.residual);
+  const width=compact?760:screen?1920:theme?1120:Math.max(640,...items.map(p=>p.w));
   if(theme)root.dataset.plotStyle=['laboratory','vtc'].includes(options.style)?theme.profile:options.style;
   root.setAttribute('role','img');root.setAttribute('aria-label',title);
-  let y=screen?34:29;
+  let y=compact?7:screen?34:29;
   const font=theme?.font||'Arial, sans-serif';
   const measure=typeof CanvasRenderingContext2D==='function'?document.createElement('canvas').getContext('2d'):null;
   function textWidth(value,size,bold=false){
@@ -317,7 +319,7 @@
    return wrapped;
   }
   function wrap(value,size){for(const line of lines(value,size)){text(line,16,y,size);y+=size+6;}}
-  const labelSize=screen?19:16,noteSize=screen?16:13,legendSize=screen?21:17,legendStep=screen?31:25;
+  const labelSize=screen?19:16,noteSize=screen?16:13,legendSize=compact?23:screen?21:17,legendStep=compact?28:screen?31:25;
   const titleSize=screen?34:23;
   const boldTitle=theme?.profile==='root'||Boolean(theme?.strongTitle);
   const alignLeft=Boolean(theme?.accent);
@@ -405,13 +407,13 @@
   for(const [index,item] of items.entries()){
    wrap(item.label,labelSize);
    const height=screen?minimumPlotHeight+(screenHeight-reserved-minimumPlotHeight*items.length)*weights[index]/totalWeight:
-     theme&&item.plot?(item.residual?220:510):item.h*width/item.w;
+     theme&&item.plot?(compact?(item.residual?154:stack?205:220):(item.residual?220:510)):item.h*width/item.w;
    const resized=Boolean(item.plot&&theme&&item.plot.data.length);
    const next=items[index+1],previous=items[index-1],bands=bandsFor(item,theme);
    const sharedX=theme&&resized&&sharesAxis(item,next)&&
       (theme.residualBands||next.plot.view.every((value,i)=>Math.abs(value-item.plot.view[i])<1e-10*Math.max(1,Math.abs(value))));
    const view=theme?.residualBands&&sharesAxis(previous,item)?previous.plot.view:undefined;
-   const copy=resized?item.plot.exportSVG(width,height,{profile:theme.profile,hideX:sharedX,view,bands,preview:options.preview,
+   const copy=resized?item.plot.exportSVG(width,height,{profile:theme.profile,compactReport:compact,xDisplay:item.xDisplay,yDisplay:item.yDisplay,hideX:sharedX,view,bands,preview:options.preview,
     xLabel:item.xLabel,yLabel:item.yLabel,series:item.series,includeReference:Boolean(item.ref),includeGuides:!scientific||!options.traces||options.traces.has('data')}):item.svg.cloneNode(true);
    const clones=[copy,...copy.querySelectorAll('*')];
    const ids=new Map(clones.filter(node=>node.id).map(node=>[node.id,'plot-'+index+'-'+node.id]));
@@ -424,7 +426,7 @@
    if(theme){
     for(const node of copy.querySelectorAll('text')){
      node.style.setProperty('fill',theme.ink);node.style.setProperty('font-family',theme.font);
-     node.style.setProperty('font-size',node.matches('.axis-unit')?(screen?'23px':'18px'):(screen?'20px':'15px'));
+     node.style.setProperty('font-size',compact?(node.matches('.axis-unit')?'25px':'22px'):node.matches('.axis-unit')?(screen?'23px':'18px'):(screen?'20px':'15px'));
      if(node.matches('.axis-unit')&&theme.profile==='root')node.style.setProperty('font-weight','600');
     }
     for(const node of copy.querySelectorAll('[data-plot-grid]')){if(theme.grid)node.style.setProperty('stroke',theme.grid);else node.remove();}
@@ -477,7 +479,7 @@
     });
    }
    for(const node of copy.querySelectorAll('[id$="-cursor"]'))node.remove();
-   copy.setAttribute('x','0');copy.setAttribute('y',String(y));copy.setAttribute('width',String(width));copy.setAttribute('height',String(height));copy.removeAttribute('tabindex');root.append(copy);y+=height+14;wrap(item.note,noteSize);
+   copy.setAttribute('x','0');copy.setAttribute('y',String(y));copy.setAttribute('width',String(width));copy.setAttribute('height',String(height));copy.removeAttribute('tabindex');root.append(copy);y+=height+(compact?5:14);wrap(item.note,noteSize);
   }
   if(legendBelow)drawLegend();
   const height=screenHeight??y;

@@ -3,11 +3,13 @@
  'use strict';
  const D=window.ComparisonData,Workbook=window.LabXlsx,L=window.LabModel,Graphs=window.ComparisonGraphs;
  const labels={
-  time:['Tempo','Tensione'],bode:['Frequenza','Modulo'],charge:['Carica','Picco − baseline'],
-  vtc:['Ingresso','Uscita'],diodeIV:['Tensione','Corrente'],mosOutput:['V DS','Corrente di drain'],
-  mosTransfer:['V GS','Corrente di drain'],dc:['Sorgente','Uscita']
+  time:['t','Uscita'],bode:['f','G'],charge:['Carica','Picco − baseline'],
+  vtc:['Ingresso','Uscita'],diodeIV:['Tensione','Corrente'],mosOutput:['V DS','Drain'],
+  mosTransfer:['V GS','Drain'],dc:['Sorgente','Uscita']
  };
+ const seriesLabels={observed:'Misure',prediction:'Modello',fit:'Fit',phaseMeasured:'Misure',phaseModel:'Modello'};
  const finite=Number.isFinite;
+ const reportYUnit=format=>format.kind==='vtc'&&['V','mV','µV'].includes(format.yUnit)?format.yUnit+'pp':format.yUnit;
  const bytes=async svg=>new Uint8Array(await (await window.PlotExport.png(svg)).arrayBuffer());
  function componentsFor(context,entry,configured){
   const circuit=L.circuit(context);
@@ -25,7 +27,7 @@
  }
  function estimate(value,unit,uncertainty){
   if(!finite(value))return '';
-  const {value:n,uncertainty:u}=window.ComparisonTable.formatMeasurement(value,uncertainty,2);
+  const {value:n,uncertainty:u}=window.ComparisonTable.formatMeasurement(value,uncertainty,1);
   return (u==='—'?n:n+' ± '+u)+(unit?' '+unit:'');
  }
  function estimatesFor(fit,kind){
@@ -42,9 +44,7 @@
  }
  function tableFor(data,format,fit){
   const [xLabel,yLabel]=labels[data.kind];
-  const yUnit= data.kind==='vtc'&&format.yUnit==='V'?'Vpp':
-   data.kind==='vtc'&&format.yUnit==='mV'?'mVpp':format.yUnit;
-  const xScale=D.X[format.xUnit],yScale=D.Y[yUnit];
+  const yUnit=reportYUnit(format),xScale=D.X[format.xUnit],yScale=D.Y[format.yUnit];
   const rows=fit?data.rows.map(row=>({...row,estimated:row.x>=fit.from&&row.x<=fit.to&&
    (data.kind!=='diodeIV'||row.observed>0)?fit.predict(row.x):null})):data.rows;
   const has=key=>rows.some(row=>finite(row[key]));
@@ -53,10 +53,11 @@
    {key:'baseline',label:'Baseline',unit:yUnit,scale:yScale});
   if(has('ch1'))extra.push({key:'ch1',label:'CH1 · A',unit:'V',scale:1},{key:'ch2',label:'CH2 · B',unit:'V',scale:1});
   return window.ComparisonTable.reportData({rows,xScale,yScale,xUnit:format.xUnit,yUnit},
-   {style:'academic',digits:2,xLabel,yLabel:data.channel||yLabel,uLabel:'u',uncertainty:has('sigma'),
+   {style:'academic',digits:1,xLabel,yLabel:data.channel||(format.yUnit==='Ω'?'|Z|':yLabel),uLabel:'σ',uncertainty:has('sigma'),
+    roundPhase:true,phaseULabel:'σ fase',
     fit:Boolean(fit),roundFit:true,phase:has('phase'),phaseUncertainty:has('phaseSigma'),phaseModel:false,extra});
  }
- async function picture(data,run,fit){
+ async function picture(data,run,fit,format,plotStyle){
   const {axes,main,residuals,references}=Graphs.overlay(data,fit,data.curve.length>0);
   // Leave room for the first and last markers without including an unrelated sweep.
   const toAxis=axes.logX?Math.log:value=>value,fromAxis=axes.logX?Math.exp:value=>value;
@@ -67,7 +68,9 @@
   const margin=(max-min)*.035;
   const xRange=[fromAxis(min-margin),fromAxis(max+margin)];
   const fields=run.presentation?.fields||{},bode=data.kind==='bode';
-  const opts={style:'laboratory',legendPosition:'bottom',preview:true};
+  const opts={style:plotStyle,compactReport:true,legendPosition:'bottom',preview:true};
+  const xDisplay=axes.logX?undefined:{unit:format.xUnit,factor:D.X[format.xUnit]};
+  const yDisplay=main.logY?undefined:{unit:reportYUnit(format),factor:D.Y[format.yUnit]};
   const items=[];
   const host=document.createElement('div');
   host.className='logbook-plot-staging';host.setAttribute('aria-hidden','true');
@@ -77,7 +80,8 @@
    wrapper.append(svg);host.append(wrapper);
    svg.id='logbook-plot-'+items.length;
    const plot=new window.LabPlot(svg,()=>{});
-   items.push({svg,plot,series:config.series,xLabel:String(fields['data-cmp-graph-x']||''),...options});
+   config={...config,series:config.series.map(series=>({...series,label:seriesLabels[series.key]||series.label}))};
+   items.push({svg,plot,series:config.series,xLabel:String(fields['data-cmp-graph-x']||''),xDisplay,...options});
    plot.set(config);
    return plot.domain.map(plot.fromDomain);
   };
@@ -88,10 +92,14 @@
    const phase=bode?Graphs.phase(data,{...axes,xRange}).config:null;
    const phaseOnly=bode&&fields['data-cmp-bode-view']==='phase'&&phase;
    if(!phaseOnly&&hasValues(main)){
-    const domain=add({...main,xRange},{yLabel:String(fields['data-cmp-graph-y']||'')});
+    const yLabel=fields['data-cmp-graph-y']||data.channel||(bode&&data.unit!=='Ω'?'Guadagno':
+     ['time','vtc','dc'].includes(data.kind)?'Uscita':main.yLabel);
+    const domain=add({...main,xRange},{yLabel,yDisplay});
     if(!bode&&references.length){
-     const residual=window.LabPlot.residualConfig(residuals,references,{...axes,requireNormalized:true,xRange:domain});
-     if(hasValues(residual))add(residual,{residual:true});
+     const traces=references.map(ref=>({...ref,label:references.length===1?'Residui':
+      ref.role==='fit'?'Residui fit':'Residui modello'}));
+     const residual=window.LabPlot.residualConfig(residuals,traces,{...axes,requireNormalized:true,xRange:domain});
+     if(hasValues(residual))add(residual,{residual:true,yLabel:'Residui / σ'});
     }
     if(bode&&phase&&fields['data-cmp-bode-view']!=='magnitude')add({...phase,xRange:domain});
    }else if(phaseOnly)add(phase);
@@ -103,6 +111,7 @@
   }
  }
  async function prepare(doc,choice,metadata,onProgress=()=>{},signal){
+  const plotStyle=metadata.plotStyle==='vtc'?'vtc':'laboratory';
   const files={},experiences=[];
   const tasks=new window.CircuitTasks(),contexts=Workbook.experiences(doc,choice);
   const cancel=()=>tasks.cancel();
@@ -135,12 +144,16 @@
      catch{fitUnavailable=true;}
      signal?.throwIfAborted();
      const imageName='analisi-'+index+'-'+runIndex+'.png';
-     const png=await picture(data,run,fit);
+     const png=await picture(data,run,fit,format,plotStyle);
      if(png)files[imageName]=png;
      const fitScale=D.X[format.xUnit];
      const fitRange=fit?'Fit '+(fit.weighted?'pesato':'non pesato')+' · '+fit.count+' punti · '+
       [fit.from,fit.to].map(value=>window.LabPdf.quantity(value/fitScale,format.xUnit)).join(' – '):'';
-     const title=[Workbook.labels[kind],channel,run.name!=='I miei dati'?run.name:''].filter(Boolean).join(' · ');
+     const view=run.presentation?.fields?.['data-cmp-bode-view'];
+     const phase=data.rows.some(row=>finite(row.phase))||data.curve.some(row=>finite(row.phase));
+     const label=kind==='bode'?(phase&&view!=='magnitude'?(view==='phase'?'Bode · Fase':'Bode · Modulo e fase'):'Bode'):
+      kind==='vtc'?'VTC':Workbook.labels[kind];
+     const title=[label,channel,run.name!=='I miei dati'?run.name:''].filter(Boolean).join(' · ');
      const note=[fitRange,fitUnavailable?'Fit non disponibile per l’intervallo selezionato.':'',
       provenanceChanged?'Configurazione del circuito modificata dopo l’acquisizione.':'',
       !png&&kind==='diodeIV'?'La scala logaritmica richiede correnti positive.':''].filter(Boolean).join(' ');

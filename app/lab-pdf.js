@@ -23,112 +23,130 @@
  const number=value=>Number.isFinite(value)?(value!==0&&(Math.abs(value)<1e-3||Math.abs(value)>=1e6)?scientific:italian).format(value):'';
  const quantity=(value,unit)=>[typeof value==='number'?number(value):value,unit].filter(v=>v!==null&&v!==undefined&&v!=='').join(' ');
  const row=parts=>parts.map(escape).join(' & ')+tex` \\`;
- const section=label=>tex`\sezione{${flowingText(label)}}`;
  const image=(name,width,height)=>tex`\figura{${width}}{${height}mm}{${name}}`;
  const fileName=(choice,date)=>'Circuit-Lab-'+(choice.day?'giornata-'+choice.day:choice.experiment)+'-'+date+'.pdf';
  const preamble=tex`\documentclass[10pt,a4paper]{article}
-\usepackage[top=14mm,bottom=18mm,left=17mm,right=17mm,footskip=11mm]{geometry}
+\usepackage[top=9.5mm,bottom=12mm,left=12mm,right=12mm,footskip=8mm]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage{graphicx}
-\usepackage{color}
 \usepackage{array}
+\usepackage{color}
+\usepackage{colortbl}
 \usepackage{longtable}
 \renewcommand{\familydefault}{\sfdefault}
 \definecolor{ink}{rgb}{.13,.19,.28}
-\definecolor{muted}{rgb}{.29,.36,.44}
-\definecolor{rulegray}{rgb}{.78,.82,.85}
-\setlength{\parindent}{0pt}
-\setlength{\LTpre}{2pt}
-\setlength{\LTpost}{5pt}
+\definecolor{muted}{rgb}{.30,.35,.42}
+\definecolor{rulegray}{rgb}{.72,.77,.82}
+\definecolor{intestazione}{rgb}{.89,.92,.95}
+\definecolor{alternata}{rgb}{.961,.968,.977}
+\parindent=0pt
+\setlength{\LTpre}{1mm}
+\setlength{\LTpost}{2mm}
 \setlength{\emergencystretch}{2em}
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{1.13}
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.025}
 \raggedbottom
 \makeatletter
-\def\ps@circuitlab{\let\@oddhead\@empty\def\@oddfoot{\vbox{\color{muted}\hrule height .35pt\vskip 4pt
+\def\ps@circuitlab{\let\@oddhead\@empty\def\@oddfoot{\vbox{\color{muted}\hrule height .35pt\vskip 3pt
  \hbox to \textwidth{\footnotesize Circuit Lab\hfil\thepage}}}\let\@evenfoot\@oddfoot\let\@evenhead\@oddhead}
 \makeatother
 \pagestyle{circuitlab}
-\newcommand{\divider}{\par\vspace{2mm}{\color{rulegray}\hrule height .55pt}\vspace{4mm}}
-\newcommand{\sezione}[1]{\par{\color{ink}\normalsize\bfseries #1}\par\nobreak\vspace{2mm}}
+\newcommand{\regola}{\par\vspace{1.3mm}{\color{rulegray}\hrule height .5pt}\vspace{1.7mm}}
+\newcommand{\etichetta}[1]{{\color{ink}\bfseries #1}\par\vspace{.9mm}}
 \newcommand{\figura}[3]{\noindent\makebox[\linewidth][c]{\includegraphics[width=#1,height=#2,keepaspectratio]{#3}}\par}
-\newsavebox{\misurebox}
-\newlength{\altezzagrafico}
-\newcommand{\graficoetabella}[3]{%
- \sbox{\misurebox}{\begin{minipage}{\linewidth}\sezione{Misure}#3\end{minipage}}%
- \setlength{\altezzagrafico}{\dimexpr\pagegoal-\pagetotal-\ht\misurebox-\dp\misurebox-6mm\relax}%
- \ifdim\altezzagrafico>#2\setlength{\altezzagrafico}{#2}\fi
- \ifdim\altezzagrafico<63mm\setlength{\altezzagrafico}{#2}\fi
- \noindent\begin{minipage}{\linewidth}
- \figura{\linewidth}{\altezzagrafico}{#1}\vspace{3mm}\usebox{\misurebox}
- \end{minipage}\par}
+\newsavebox{\esperienzabox}
+\newcommand{\esperienza}[2]{%
+ \sbox{\esperienzabox}{\begin{minipage}{\linewidth}#1#2\end{minipage}}%
+ \ifdim\dimexpr\ht\esperienzabox+\dp\esperienzabox\relax>\textheight
+  #1#2%
+ \else
+  \noindent\usebox{\esperienzabox}\par
+ \fi}
 \begin{document}
 `;
- function table(head,rows,{numeric=false,compact=false}={}){
+ function mini(width,body){
+  return tex`\begin{minipage}[t]{${width}\linewidth}\vspace{0pt}
+${body}
+\end{minipage}`;
+ }
+ function block(body){
+  return tex`\noindent${mini(1,body)}\par\vspace{1.4mm}`;
+ }
+ function table(head,rows,{numeric=false,widths,spanning=false}={}){
   if(!rows.length)return '';
-  const column=tex`>{\raggedleft\arraybackslash}p{\dimexpr\linewidth/${head.length}-2\tabcolsep-1pt\relax}`;
-  const columns=numeric?column.repeat(head.length):tex`p{.59\linewidth}>{\raggedleft\arraybackslash}p{.32\linewidth}`;
-  const header=head.map(item=>tex`\textbf{${escape(item)}}`).join(' & ')+tex` \\ \hline`;
-  if(compact)return [tex`{\small\noindent\begin{tabular}{${columns}}\hline`,
-   header,...rows.map(row),tex`\hline\end{tabular}\par}`].join('\n');
-  return [tex`{\small\begin{longtable}{${columns}}`,tex`\hline`,header,tex`\endfirsthead\hline`,header,
-   tex`\endhead\hline\endfoot`,...rows.map(row),tex`\end{longtable}}`].join('\n');
+  const shares=widths||head.map(()=>1/head.length);
+  const columns=shares.map((share,i)=>{
+   const alignment=i===0&&!numeric?tex`\raggedright`:tex`\raggedleft`;
+   return tex`>{${alignment}\arraybackslash}p{\dimexpr ${share.toFixed(5)}\linewidth-2\tabcolsep-.02pt\relax}`;
+  }).join('');
+  const header=tex`\rowcolor{intestazione}`+head.map(label=>{
+   const [,name,unit]=label.match(/^(.+) \(([^()]*)\)$/)||[null,label,''];
+   return tex`\textbf{${flowingText(name)}}`+(unit?tex`\par{\scriptsize ${escape(unit)}}`:'');
+  }).join(' & ')+tex`\\[-.2ex]`;
+  const striped=rows.map((parts,i)=>{
+   const cells=numeric?row(parts):[flowingText(parts[0]),...parts.slice(1).map(escape)].join(' & ')+tex` \\`;
+   return (i%2===0?tex`\rowcolor{alternata}`:'')+cells;
+  });
+  const font=tex`{\fontsize{9.5}{11}\selectfont`;
+  if(spanning)return [font+tex`\begin{longtable}{${columns}}`,header,tex`\endfirsthead`,header,
+   tex`\endhead`,...striped,tex`\end{longtable}}`].join('\n');
+  return [font+tex`\noindent\begin{tabular}{${columns}}`,header,...striped,tex`\end{tabular}\par}`].join('\n');
  }
- function parts(components){
-  return [tex`{\small\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}l r@{}}\hline`,
-   ...components.map(([label,value,unit])=>row([label,quantity(value,unit)])),
-   tex`\hline\end{tabular*}}\par`].join('\n');
+ const benchTable=(bench,spanning=false)=>table(['Misure al banco','Valore'],
+  bench.map(([label,value,unit])=>[label,quantity(value,unit)]),{widths:[.70,.30],spanning});
+ const benchFits=bench=>bench.length<=8;
+ function setup({schema,components,bench}){
+  const parts=components.map(([name,value,unit])=>[name.split(' · ')[0],quantity(value,unit)]);
+  const mid=Math.ceil(parts.length/2);
+  const pairs=parts.slice(0,mid).map((part,i)=>[...part,...(parts[i+mid]||['',''])]);
+  const tables=[table(['ID','Valore','ID','Valore'],pairs,{numeric:true,widths:[.14,.36,.14,.36]})];
+  if(bench.length&&benchFits(bench))tables.push(tex`\vspace{2mm}`,benchTable(bench));
+  return [
+   mini(.565,tex`\etichetta{Schema elettrico}`+'\n'+image(schema,tex`\linewidth`,48)),
+   tex`\hfill`,mini(.405,tables.join('\n')),tex`\par\vspace{1.5mm}`
+  ].join('\n');
  }
- function shortParts(components){
-  return components.length<=11&&components.every(([label,value,unit])=>
-   label.length<28&&quantity(value,unit).length<20);
+ const beside=({image,table})=>Boolean(image&&table.rows.length<=14&&table.head.length<=5);
+ function analysis(item){
+  const condition=item.conditions?tex`\quad{\small\color{muted} ${flowingText(item.conditions)}}`:'';
+  const heading=tex`{\color{ink}\bfseries ${flowingText(item.title)}}${condition}\par\vspace{.8mm}`;
+  const {head,rows}=item.table;
+  const estimates=item.estimates.map(([label,value])=>flowingText(label)+' '+escape(value)).join(tex` \textperiodcentered{} `);
+  const details=[estimates,item.note&&flowingText(item.note)].filter(Boolean).map(line=>
+   tex`\vspace{1mm}{\small\color{muted} ${line}\par}`).join('\n');
+  if(beside(item))return block([heading,mini(.56,image(item.image,tex`\linewidth`,55)),
+   tex`\hfill`,mini(.415,table(head,rows,{numeric:true})+'\n'+details)].join('\n'));
+  const picture=item.image?image(item.image,tex`.78\linewidth`,82):'';
+  return block([heading,picture,details].join('\n'))+
+   '\n'+table(head,rows,{numeric:true,spanning:true});
  }
  function compose({title,date,day,experiences}){
-  const sections=[preamble];
   const [year,month,dayOfMonth]=date.split('-').map(Number);
   const reportDate=new Date(0);
   reportDate.setUTCFullYear(year,month-1,dayOfMonth);
   const dateLabel=dateFormat.format(reportDate);
-  const dayLabel=day?'Giornata '+day:'';
-  const line=(left,right)=>tex`{\small\color{muted}\parbox[t]{.74\linewidth}{\raggedright ${flowingText(left)}}\hfill
-   \parbox[t]{.24\linewidth}{\raggedleft ${escape(right)}}}\par`;
-  experiences.forEach(({entry,schema,components,bench,analyses},i)=>{
-   if(i)sections.push(tex`\clearpage`);
-   const isSingle=experiences.length===1;
-   const displayedTitle=isSingle?title:entry.name;
-   const context=isSingle?(title===entry.name?(entry.group?'Attività integrative':'Giornata '+entry.day):entry.name):
-    [title===dayLabel?dayLabel:title,'Esperienza '+entry.step].filter(Boolean).join(' · ');
-   sections.push(line(context,dateLabel),
-    tex`\vspace{2.4mm}{\raggedright\color{ink}\fontsize{25}{29}\selectfont\bfseries ${flowingText(displayedTitle)}\par}\divider`);
-   const scheme=section('Schema elettrico')+'\n'+image(schema,tex`\linewidth`,components.length>11?61:42);
-   if(shortParts(components)){
-    sections.push(tex`\begin{minipage}[t]{.56\linewidth}\vspace{0pt}`,scheme,
-     tex`\end{minipage}\hfill\begin{minipage}[t]{.40\linewidth}\vspace{0pt}`,
-     section('Componenti e sorgenti'),parts(components),tex`\end{minipage}\par\vspace{4mm}`);
+  const header=tex`\noindent\parbox[t]{.74\linewidth}{\raggedright\color{ink}\Large\bfseries ${flowingText(title)}\par}\hfill
+\parbox[t]{.24\linewidth}{\raggedleft\small\color{muted} ${escape(dateLabel)}}\regola`;
+  const sections=[preamble];
+  for(const [index,unit] of experiences.entries()){
+   const {entry,bench,analyses}=unit;
+   const lead=[];
+   if(index===0)lead.push(header);
+   else lead.push(tex`\regola`);
+   if(day||entry.name!==title)lead.push(tex`{\color{ink}\large\bfseries ${flowingText(entry.name)}\par}\vspace{1.4mm}`);
+   lead.push(setup(unit));
+   const compact=benchFits(bench)&&analyses.every(beside);
+   const blocks=analyses.map(analysis);
+   if(compact){
+    sections.push(tex`\esperienza{${block(lead.join('\n'))}}{${blocks.join('\n')}}`);
    }else{
-    sections.push(scheme,tex`\vspace{4mm}`,section('Componenti e sorgenti'),
-     table(['Componente','Valore'],components.map(([label,value,unit])=>[label,quantity(value,unit)])));
+    if(benchFits(bench)&&analyses.length&&beside(analyses[0]))lead.push(blocks.shift());
+    sections.push(block(lead.join('\n')));
+    if(!benchFits(bench))sections.push(benchTable(bench,true));
+    sections.push(...blocks);
    }
-   if(bench.length)sections.push(section('Misure al banco'),
-    table(['Grandezza','Valore'],bench.map(([label,value,unit])=>[label,quantity(value,unit)])));
-   analyses.forEach((analysis,index)=>{
-    const continuation=index>0||components.length>11||bench.length>7;
-    if(continuation)sections.push(tex`\clearpage`,line(displayedTitle,dateLabel),tex`\divider`);
-    sections.push(section(analysis.title));
-    if(analysis.conditions)sections.push(tex`{\small\color{muted}${flowingText(analysis.conditions)}\par}\vspace{2mm}`);
-    if(analysis.estimates.length)sections.push(table(['Stima','Valore'],analysis.estimates));
-    if(analysis.note)sections.push(tex`{\small\color{muted}${flowingText(analysis.note)}\par}\vspace{2mm}`);
-    const height=continuation?144:108;
-    const {head,rows}=analysis.table;
-    if(analysis.image&&rows.length<=14){
-     sections.push(tex`\graficoetabella{${analysis.image}}{${height}mm}{${table(head,rows,{numeric:true,compact:true})}}`);
-    }else{
-     if(analysis.image)sections.push(image(analysis.image,tex`\linewidth`,height),tex`\vspace{3mm}`);
-     sections.push(section('Misure'),table(head,rows,{numeric:true}));
-    }
-   });
-  });
+  }
   sections.push(tex`\end{document}`);
   return sections.join('\n');
  }

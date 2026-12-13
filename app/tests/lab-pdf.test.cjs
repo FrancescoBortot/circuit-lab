@@ -24,7 +24,9 @@ test('the LaTeX report renders the current session without interpreting student 
   assert.match(report,/Prima prova \\& \\textbackslash\{\}input\\\{altro\\\}/);
   assert.match(report,/schema-0\.png[\s\S]*analisi-0-0\.png[\s\S]*schema-1\.png/);
   assert.match(report,/200 &  \\\\/);
-  assert.match(report,/\\graficoetabella\{analisi-0-0\.png\}\{108mm\}/);
+  assert.match(report,/\\figura\{\\linewidth\}\{48mm\}\{schema-0\.png\}/);
+  assert.match(report,/\\figura\{\\linewidth\}\{55mm\}\{analisi-0-0\.png\}/);
+  assert.match(report,/\\rowcolor\{intestazione\}/);
   assert.doesNotMatch(report,/\\input\{/);
   assert.equal(LabPdf.fileName({day:2},'2026-12-12'),'Circuit-Lab-giornata-2-2026-12-12.pdf');
 });
@@ -50,8 +52,8 @@ test('long report titles and imported labels can wrap without changing their tex
   });
   const wrapping=[...identifier].join(String.raw`\allowbreak{}`);
   assert.ok(report.includes(String.raw`\bfseries `+wrapping+String.raw`\par}`));
-  assert.ok(report.includes(String.raw`\sezione{`+wrapping+'}'));
-  assert.ok(report.includes(String.raw`\color{muted}`+wrapping));
+  assert.ok(report.includes(String.raw`\color{ink}\bfseries `+wrapping));
+  assert.ok(report.includes(String.raw`\color{muted} `+wrapping));
   assert.ok(!report.includes(identifier));
 });
 
@@ -61,7 +63,8 @@ test('reopening the PDF dialog before its previous close event preserves the new
   }
   const form=new Control(),dialog=new Control(),cancel=new Control(),submit=new Control(),status=new Control();
   const title={value:'',focus(){}},date={value:'',valueAsDate:new Date(),focus(){}};
-  form.elements={namedItem:name=>({title,date})[name]};
+  const plotStyle={value:'laboratory'};
+  form.elements={namedItem:name=>({title,date,plotStyle})[name]};
   form.querySelector=()=>submit;
   const controls={'form':form,'[data-logbook-status]':status,'[data-logbook-cancel]':cancel};
   dialog.querySelector=selector=>controls[selector];
@@ -81,8 +84,8 @@ test('reopening the PDF dialog before its previous close event preserves the new
   const browser={
     GuidedLab:{document:()=>({experiment:'rc'})},
     LabModel:{CATALOG:[{id:'rc',name:'Circuito RC',day:1}]},
-    LabPdfData:{prepare(_doc,choice,_metadata,_progress,signal){
-      jobs.push({choice,signal});
+    LabPdfData:{prepare(_doc,choice,metadata,_progress,signal){
+      jobs.push({choice,metadata,signal});
       return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
     }}
   };
@@ -94,9 +97,11 @@ test('reopening the PDF dialog before its previous close event preserves the new
   cancel.dispatchEvent(new Event('click'));
   browser.LabPdfUi.open('day',trigger);
   closeEvents.shift()();
+  plotStyle.value='vtc';
   start();
   assert.equal(title.value,'Giornata 1');
   assert.deepEqual(jobs.map(job=>({...job.choice})),[{experiment:'rc'},{day:1}]);
+  assert.deepEqual(jobs.map(job=>job.metadata.plotStyle),['laboratory','vtc']);
   assert.equal(jobs[0].signal.aborted,true);
   assert.equal(jobs[1].signal.aborted,false);
   assert.equal(submit.disabled,true);
@@ -104,4 +109,34 @@ test('reopening the PDF dialog before its previous close event preserves the new
   await Promise.resolve();
   assert.equal(jobs[1].signal.aborted,true);
   assert.equal(submit.disabled,false);
+});
+
+test('one significant digit of sigma determines the decimal place of each associated reading',()=>{
+  const result=window.ComparisonTable.reportData({xUnit:'Hz',yUnit:'dB',xScale:1,yScale:1,
+    rows:[
+      {x:100,observed:2.361,sigma:.0999,phase:-15.254,phaseSigma:.264},
+      {x:200,observed:7.318,phase:-1e-5,phaseSigma:.059},
+      {x:300,observed:5.233,sigma:.024,phase:-19.94}
+    ]},{
+      style:'academic',digits:1,uLabel:'σ',roundPhase:true,phaseULabel:'σ fase',phase:true,phaseModel:false
+    });
+  assert.deepEqual(Array.from(result.head).slice(2),['σ (dB)','Fase (°)','σ fase (°)']);
+  assert.deepEqual(Array.from(result.rows[0]),['100','2,4','0,1','−15,3','0,3']);
+  assert.deepEqual(Array.from(result.rows[1]),['200','7,318','','0,00','0,06']);
+  assert.deepEqual(Array.from(result.rows[2]),['300','5,23','0,02','-19,94','']);
+  const {value,uncertainty}=window.ComparisonTable.formatMeasurement(147,19,1);
+  assert.equal(value,'150');
+  assert.equal(uncertainty,'2e+1');
+});
+
+test('measurements that span pages have repeated column headers and retain the last row',()=>{
+  const rows=Array.from({length:100},(_,i)=>[String(i+1),'0,5']);
+  const source=window.LabPdf.compose({title:'Circuito RC',date:'2026-12-13',experiences:[{
+    entry:{name:'Circuito RC'},schema:'schema-0.png',components:[],bench:[],analyses:[{
+      title:'Misure RC',estimates:[],image:'analisi-0.png',table:{head:['t (ms)','Uscita (V)'],rows}
+    }]
+  }]});
+  assert.match(source,/\\figura\{\.78\\linewidth\}\{82mm\}\{analisi-0\.png\}/);
+  assert.match(source,/\\begin\{longtable\}[\s\S]*\\endfirsthead[\s\S]*\\endhead[\s\S]*100 & 0,5[\s\S]*\\end\{longtable\}/);
+  assert.equal(source.match(/\\textbf\{Uscita\}/g)?.length,2);
 });

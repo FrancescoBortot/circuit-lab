@@ -455,7 +455,7 @@
       const groups=split?['A','B'].map(axis=>({axis,traces:series.filter(s=>this.axisFor(s)===axis)})).filter(g=>g.traces.length):[{axis:'A',traces:series}];
       const rect=exportView??(this.svg.parentElement.classList?.contains('plot-bode-stack')?this.svg:this.svg.parentElement).getBoundingClientRect(),w=Math.max(250,rect.width),h=Math.max(140,rect.height);
       const widescreen=Boolean(exportView&&w>=1400),style=exportView?.profile;
-      const left=style?(widescreen?122:102):widescreen?102:split?68:60;
+      const left=style?(exportView.compactReport?120:widescreen?122:102):widescreen?102:split?68:60;
       const right=groups.some(g=>g.axis==='B')?left:style?36:widescreen?44:24;
       const top=style?(split?33:15):widescreen?32:21;
       const bottom=style?(exportView.hideX?14:widescreen?64:57):widescreen?56:35;
@@ -463,7 +463,7 @@
       const rootStyle=style==='root';
       const readableLength=(value,space,size)=>String(value??'').length*size*.66>space?
         ` textLength="${Math.max(1,space)}" lengthAdjust="spacingAndGlyphs"`:'';
-      const axisFont=style?(widescreen?23:18):11;
+      const axisFont=style?(exportView.compactReport?25:widescreen?23:18):11;
       const view=exportView?.view??this.view,bands=exportView?.bands;
       const previewBudget=this.config.densePreview&&(!exportView||exportView.preview)?Math.max(320,Math.round(pw*1.35)):Infinity;
       let shown=0;
@@ -512,7 +512,8 @@
           const gap=(max-min)*.1;min-=gap;max+=gap;
         }
         const y=scope?v=>top+(.5-(domainY(v)-origin)/step/verticalDivisions)*ph:v=>top+(max-domainY(v))/(max-min)*ph;
-        const yScale=logY||this.config.plainY||['dB','°'].includes(this.config.yUnit)?{factor:1,unit:this.config.yUnit}:RCModel.scale(Math.max(Math.abs(min),Math.abs(max)),this.config.yUnit);
+        const yScale=exportView?.yDisplay??(logY||this.config.plainY||['dB','°'].includes(this.config.yUnit)?
+          {factor:1,unit:this.config.yUnit}:RCModel.scale(Math.max(Math.abs(min),Math.abs(max)),this.config.yUnit));
         if(bands)bands.forEach((fill,i)=>{
           const level=2-i;
           html+=`<rect data-residual-band="${level}" x="${left}" y="${y(level)}" width="${pw}" height="${y(-level)-y(level)}" fill="${fill}"/>`;
@@ -521,7 +522,7 @@
         if(activeRef&&(axis===refAxis||groups.length===1))traceY.set('__ref__',y);
         const atRight=axis==='B',edge=atRight?w-right:left,labelX=edge+(atRight?9:-9),anchor=atRight?'start':'end';
         const decades=logY&&!scope?Array.from({length:Math.max(0,Math.floor(max)-Math.ceil(min)+1)},(_,i)=>10**(Math.ceil(min)+i)):[];
-        const yticks=scope?Array.from({length:verticalDivisions+1},(_,i)=>origin+(i-verticalDivisions/2)*step):logY?(decades.length>=2?decades:ticks(min,max,4).map(v=>10**v)):ticks(min,max,4);
+        const yticks=scope?Array.from({length:verticalDivisions+1},(_,i)=>origin+(i-verticalDivisions/2)*step):logY?(decades.length>=2?decades:ticks(min,max,4).map(v=>10**v)):ticks(min,max,exportView?.compactReport&&this.config.residual?2:4);
         for(const [i,v] of yticks.entries()){
           const py=scope?top+(verticalDivisions-i)/verticalDivisions*ph:y(v);
           const zero=!logY&&(scope?Math.abs(v)<step*1e-10:v===0);
@@ -560,7 +561,7 @@
         xticks=last-first>=1?Array.from({length:last-first+1},(_,i)=>10**(first+i)):
           ticks(this.fromDomain(view[0]),this.fromDomain(view[1]),5);
       }else xticks=ticks(...view,Math.max(3,Math.floor(pw/(widescreen?170:100))));
-      const timeScale=RCModel.scale(view[1]-view[0],this.config.xUnit);
+      const timeScale=exportView?.xDisplay??RCModel.scale(view[1]-view[0],this.config.xUnit);
       const tickEvery=scope?pw<420?5:pw<700?2:1:1;
       for(const [i,v] of xticks.entries()){
         if(rootStyle){

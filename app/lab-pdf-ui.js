@@ -7,6 +7,7 @@
  const form=dialog.querySelector('form'),submit=form.querySelector('[type=submit]');
  const status=dialog.querySelector('[data-logbook-status]');
  const title=form.elements.namedItem('title'),date=form.elements.namedItem('date');
+ const plotStyle=form.elements.namedItem('plotStyle');
  let context,job;
  function update(message='',error=false){
   status.hidden=!message;status.textContent=message;status.toggleAttribute('data-error',error);
@@ -72,7 +73,7 @@
   const controller=job=new AbortController(),signal=controller.signal;
   submit.disabled=true;
   try{
-   const input=await window.LabPdfData.prepare(doc,choice,{title:name,date:dateValue},experience=>{
+   const input=await window.LabPdfData.prepare(doc,choice,{title:name,date:dateValue,plotStyle:plotStyle.value},experience=>{
     signal.throwIfAborted();update('Preparo '+experience+'…');
    },signal);
    signal.throwIfAborted();

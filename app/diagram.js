@@ -3,6 +3,7 @@
 (() => {
   'use strict';
   const M=window.LabModel;
+  const opampPorts={minus:[-60,-22],plus:[-60,22],out:[60,0]};
   const bounded=(n,min,max,fallback)=>Number.isFinite(n)?Math.max(min,Math.min(max,n)):fallback;
   class LabDiagram {
     constructor(svg,callbacks){
@@ -26,16 +27,16 @@
     definitions(p){
       const fmt=(v,u)=>M.format(v,u),source=(id,x,y,w)=>({id,x,y,kind:'source',name:id==='V1'?'V₁':'V₂',value:['charge','cycle','dc'].includes(w.kind)?fmt(w.level,'V'):w.kind==='discharge'||w.kind==='ground'?'0 V':fmt(w.vpp,'V')+'pp'});
       if(p.type==='rc'){
-        const c={V1:source('V1',100,166,p.wave1),R:{x:405,y:88,kind:'resistor',name:'R',value:fmt(p.R,'Ω')},C:{x:680,y:185,rotation:90,kind:'capacitor',name:'C',value:fmt(p.C,'F')}};
+        const c={V1:source('V1',100,166,p.wave1),R:{x:354,y:88,kind:'resistor',name:'R',value:fmt(p.R,'Ω')},C:{x:595,y:177,rotation:90,kind:'capacitor',name:'C',value:fmt(p.C,'F')}};
         const ins=M.instrument(p);
         if(ins.rg>0)c.Rg={x:230,y:88,kind:'resistor',name:'Rɢ',value:fmt(ins.rg,'Ω')};
-        if(Number.isFinite(ins.scopeR))for(const [id,x]of[['CH1',320],['CH2',820]])c[id]={x,y:210,kind:'probe',name:id,value:fmt(ins.scopeR,'Ω')+' ∥ '+fmt(ins.scopeC,'F')};
+        if(Number.isFinite(ins.scopeR))for(const [id,x]of[['CH1',292],['CH2',720]])c[id]={x,y:210,kind:'probe',name:id,value:fmt(ins.scopeR,'Ω')+' ∥ '+fmt(ins.scopeC,'F')};
         return c;
       }
-      const c={V1:source('V1',105,p.type==='difference'?110:173,p.wave1),R1:{x:p.type==='derivative'?315:350,y:p.type==='difference'?58:85,kind:'resistor',name:'R₁',value:fmt(p.R1,'Ω')},Rf:{x:640,y:p.type==='difference'?58:85,kind:'resistor',name:'Rf',value:fmt(p.Rf,'Ω')},U1:{x:640,y:170,kind:'opamp',name:'U₁',value:p.opamp==='ideal'?'Ideale':p.opamp==='physical'?fmt(window.LabModel.physical(p).positive,'V')+' / '+fmt(window.LabModel.physical(p).negative,'V'):'Banda · ±'+fmt(p.rail,'V')}};
-      if(p.type==='derivative')c.C1={x:440,y:85,kind:'capacitor',name:'C₁',value:fmt(p.C1,'F')};
+      const c={V1:source('V1',105,p.type==='difference'?110:173,p.wave1),R1:{x:p.type==='derivative'?293:318,y:p.type==='difference'?58:85,kind:'resistor',name:'R₁',value:fmt(p.R1,'Ω')},Rf:{x:605,y:p.type==='difference'?58:85,kind:'resistor',name:'Rf',value:fmt(p.Rf,'Ω')},U1:{x:605,y:170,kind:'opamp',name:'U₁',value:p.opamp==='ideal'?'Ideale':p.opamp==='physical'?fmt(window.LabModel.physical(p).positive,'V')+' / '+fmt(window.LabModel.physical(p).negative,'V'):'Banda · ±'+fmt(p.rail,'V')}};
+      if(p.type==='derivative')c.C1={x:416,y:85,kind:'capacitor',name:'C₁',value:fmt(p.C1,'F')};
       if(p.type==='difference'){
-        c.V2=source('V2',105,265,p.wave2);c.R3={x:350,y:222,kind:'resistor',name:'R₃',value:fmt(p.R3,'Ω')};c.R4={x:530,y:280,rotation:90,kind:'resistor',name:'R₄',value:fmt(p.R4,'Ω')};
+        c.V2=source('V2',105,265,p.wave2);c.R3={x:318,y:192,kind:'resistor',name:'R₃',value:fmt(p.R3,'Ω')};c.R4={x:479,y:277,rotation:90,kind:'resistor',name:'R₄',value:fmt(p.R4,'Ω')};
         if(p.drive==='v1')c.V2.value='0 V';
         if(p.drive==='v2'){c.V1.value='0 V';c.V2.value=source('V2',0,0,p.wave1).value;}
         if(p.drive==='common')c.V2.value=c.V1.value;
@@ -50,7 +51,7 @@
       this.draw();
     }
     port(id,x,y){const c=this.components[id],a=c.rotation*Math.PI/180;return{x:c.x+x*Math.cos(a)-y*Math.sin(a),y:c.y+x*Math.sin(a)+y*Math.cos(a)};}
-    terminal(id,side){const c=this.components[id];return c.kind==='source'?this.port(id,0,side==='a'?-24:24):c.kind==='probe'?this.port(id,0,side==='a'?-20:20):this.port(id,side==='a'?-(c.kind==='capacitor'?25:45):(c.kind==='capacitor'?25:45),0);}
+    terminal(id,side){const c=this.components[id];if(c.kind==='opamp')return opampPorts[side]?this.port(id,...opampPorts[side]):null;return c.kind==='source'?this.port(id,0,side==='a'?-24:24):c.kind==='probe'?this.port(id,0,side==='a'?-20:20):this.port(id,side==='a'?-(c.kind==='capacitor'?25:45):(c.kind==='capacitor'?25:45),0);}
     draw(){
       const focus=this.svg.contains(document.activeElement)?document.activeElement.dataset.component:null;
       const p=this.p,c=this.components,paths=[],dots=[],labels=[];
@@ -60,18 +61,30 @@
       const tag=(q,text,color=false)=>labels.push(`<text x="${q.x}" y="${q.y}" class="node-label ${color?'output-label':''}">${text}</text>`);
       if(p.type==='rc'){
         const source=this.terminal('V1','a'),ra=this.terminal('R','a'),rb=this.terminal('R','b'),ca=this.terminal('C','a'),cb=this.terminal('C','b');
-        const vin={x:c.Rg?this.terminal('Rg','b').x+44:ra.x-65,y:88},out={x:ca.x,y:88};
+        const vin={x:c.Rg?(this.terminal('Rg','b').x+ra.x)/2:ra.x-65,y:88},out={x:ca.x,y:88};
         if(c.Rg){wire(source,this.terminal('Rg','a'));wire(this.terminal('Rg','b'),vin);}else wire(source,vin);
         wire(vin,ra);wire(rb,out);wire(out,ca,true);dot(vin);dot(out);tag({x:vin.x-9,y:vin.y-15},'V₁');
-        wire(out,{x:out.x+100,y:out.y});tag({x:out.x+110,y:out.y+4},'OUT',true);
-        const bottom={x:ca.x,y:270};wire(cb,bottom,true);wire(this.terminal('V1','b'),{x:c.V1.x,y:270},true);wire({x:c.V1.x,y:270},bottom);ground(bottom,270);
-        for(const[id,node]of[['CH1',vin],['CH2',out]])if(c[id]){wire(node,this.terminal(id,'a'));ground(this.terminal(id,'b'),270);}
+        const outputTap=c.CH2?{x:c.CH2.x,y:out.y}:out;
+        if(c.CH2){
+          wire(out,outputTap);dot(outputTap);
+          wire(outputTap,this.terminal('CH2','a'),true);
+        }
+        wire(outputTap,{x:outputTap.x+52,y:outputTap.y});
+        tag({x:outputTap.x+62,y:outputTap.y+4},'OUT',true);
+        const bottom={x:ca.x,y:270};
+        wire(cb,bottom,true);wire(this.terminal('V1','b'),{x:c.V1.x,y:270},true);
+        wire({x:c.V1.x,y:270},bottom);ground(bottom,270);
+        if(c.CH1)wire(vin,this.terminal('CH1','a'),true);
+        for(const id of ['CH1','CH2'])if(c[id]){
+          const ret=this.terminal(id,'b');
+          ground(ret,Math.max(ret.y+21,245));
+        }
       }else{
-        const minus=this.port('U1',-50,-22),plus=this.port('U1',-50,22),ampout=this.port('U1',50,0),out={x:ampout.x+80,y:ampout.y};
+        const minus=this.terminal('U1','minus'),plus=this.terminal('U1','plus'),ampout=this.terminal('U1','out'),out={x:ampout.x+58,y:ampout.y};
         const sum={x:minus.x-55,y:c.Rf.y};
         wire(this.terminal('V1','a'),{x:210,y:c.R1.y});tag({x:200,y:c.R1.y-15},'V₁');wire({x:210,y:c.R1.y},this.terminal('R1','a'));
         if(c.C1){wire(this.terminal('R1','b'),this.terminal('C1','a'));wire(this.terminal('C1','b'),sum);}else wire(this.terminal('R1','b'),sum);
-        wire(sum,minus,true);wire(sum,this.terminal('Rf','a'));wire(this.terminal('Rf','b'),{x:out.x,y:c.Rf.y});wire({x:out.x,y:c.Rf.y},out,true);wire(ampout,out);wire(out,{x:out.x+50,y:out.y});dot(sum);dot(out);tag({x:out.x+60,y:out.y+4},'OUT',true);
+        wire(sum,minus,true);wire(sum,this.terminal('Rf','a'));wire(this.terminal('Rf','b'),{x:out.x,y:c.Rf.y});wire({x:out.x,y:c.Rf.y},out,true);wire(ampout,out);wire(out,{x:out.x+38,y:out.y});dot(sum);dot(out);tag({x:out.x+48,y:out.y+4},'OUT',true);
         ground(this.terminal('V1','b'),p.type==='difference'?175:270);
         if(c.V2){const junction={x:c.R4.x,y:c.R3.y};wire(this.terminal('V2','a'),{x:210,y:c.R3.y});wire({x:210,y:c.R3.y},this.terminal('R3','a'));tag({x:200,y:c.R3.y-15},'V₂');wire(this.terminal('R3','b'),junction);wire(junction,plus);wire(junction,this.terminal('R4','a'),true);ground(this.terminal('R4','b'),330);ground(this.terminal('V2','b'),320);dot(junction);}
         else ground(plus,270);

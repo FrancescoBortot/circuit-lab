@@ -715,7 +715,7 @@
     syncMeasurementHighlight();
     if(wasHidden)requestAnimationFrame(()=>realDiagram.fit());
   }
-  const activeDiagram=()=>!$('realSchematic').hidden?realDiagram:diagram;
+  const activeDiagram=()=>$('realSchematic').hasAttribute('hidden')?diagram:realDiagram;
   function measurementDrawing(){
     const d=activeDiagram();
     if(d===realDiagram){
@@ -726,7 +726,6 @@
       const [part,terminal]=ref.split(':');
       const id=window.StudentTools.schematicId(params().type,part);
       if(!d.components[id])return null;
-      if(id==='U1'&&terminal==='out')return d.port(id,50,0);
       return d.terminal(id,terminal==='p'?'a':terminal==='n'?'b':terminal);
     };
     return {svg:d.svg,root:d.svg.querySelector('#diagramScene'),pin};

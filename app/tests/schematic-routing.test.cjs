@@ -73,3 +73,55 @@ test('the compact CR–RC drawings preserve all electrical nodes and mark the bu
   assert.equal(sheet.components.find(c=>c.id==='Rsh2').y,sheet.components.find(c=>c.id==='Ubuf').y);
  }
 });
+
+test('reworked laboratory drawings preserve every visible node in the corresponding circuit',()=>{
+ const {layout}=require('../guided-schematic'),Bench=require('../bench-model');
+ const cases=[
+  ['preamp',{}],['cmos-nor',{}],['cmos-nand',{}],['precision-rectifier',{}],['bridge-rectifier',{}],
+  ['bridge-rectifier',{bridgeLED:true}],['half-adder',{}],['half-adder',{adderLEDs:false}],
+  ['nmos-nand',{}],['half-wave-rc',{externalLoad:true}],['mos-amplifier',{RL:4700}]
+ ];
+ for(const [type,variant] of cases){
+  const p={...L.defaults(type),...variant},network=L.network(p),before=JSON.stringify(network);
+  const nominal=Bench.remove(network),original=M.topology(nominal).nodes;
+  const sheet=layout(network,type,p),drawn=M.topology(sheet).nodes;
+  assert.equal(JSON.stringify(network),before,type);
+  assert.deepEqual(M.validate(sheet),[],type);
+  const pins=sheet.components.filter(c=>!c.schematicDecoration).flatMap(c=>M.PINS[c.type].map(pin=>c.id+':'+pin));
+  for(const a of pins){
+   assert.equal(drawn[a]<0,original[a]<0,type+' ground '+a);
+   for(const b of pins)assert.equal(drawn[a]===drawn[b],original[a]===original[b],type+' '+a+' '+b);
+  }
+  for(const role of ['input','output'])assert.ok(pins.some(pin=>
+   drawn[pin]===drawn[sheet.probes[role]]&&original[pin]===original[nominal.probes[role]]),type+' '+role);
+ }
+});
+
+test('the bridge return, rectifier feedback and logic paths stay clear of unrelated symbols',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+ const {layout}=require('../guided-schematic'),{pathSegments,segmentHits}=require('../schematic-labels');
+ const window={FreeModel:M,LabModel:L};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../free-canvas.js'),'utf8'),{window});
+ const fixtures=[
+  ['bridge-rectifier','V1','D1'],['precision-rectifier','D1','U2'],
+  ['nmos-nand','V2'],['half-adder','VDD']
+ ];
+ for(const [type,...parts] of fixtures){
+  const params=L.defaults(type),canvas=new window.FreeCanvas({},null);
+  const sheet=canvas.doc=layout(L.network(params),type,params);
+  for(const id of parts){
+   const {x,y}=sheet.components.find(c=>c.id===id);
+   const body={x:x-15,y:y-14,width:30,height:28};
+   for(const w of sheet.wires.filter(w=>![w.a,w.b].some(pin=>pin.startsWith(id+':')))){
+    const segments=pathSegments(canvas.route(w));
+    assert.ok(segments.every(s=>!segmentHits(body,s,0)),type+' '+id+' '+w.a+' '+w.b);
+   }
+  }
+  for(const w of sheet.wires){
+   const [first,...rest]=pathSegments(canvas.route(w)),last=rest.at(-1)||first;
+   const a=canvas.port(w.a),b=canvas.port(w.b);
+   assert.ok(Math.hypot(first.x1-a.x,first.y1-a.y)<1e-6);
+   assert.ok(Math.hypot(last.x2-b.x,last.y2-b.y)<1e-6);
+  }
+ }
+});

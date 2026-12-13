@@ -13,6 +13,15 @@ const assert=require('node:assert/strict');
  assert.equal(document.querySelector('[data-cmp-raw]').value,'t,V\n0,0\n0.001,1');
  assert.equal(document.querySelector('[data-cmp-import]').disabled,false);
  click('[data-cmp-close]');console.log('PASS comparison context guard and draft recovery');
+ assert.equal(env.GuidedLab.measurementDrawing().svg.id,'schematic');
+ assert.ok(env.GuidedLab.measurementDrawing().pin('V1:p'));
+ click('[data-experiment="inverting"]');await flush();
+ const idealDrawing=env.GuidedLab.measurementDrawing();
+ assert.equal(idealDrawing.svg.id,'schematic');
+ const terminal=idealDrawing.pin('U1:out');
+ assert.ok(Array.from(idealDrawing.root.querySelectorAll('.circuit-wires path')).some(w=>
+   w.getAttribute('d').startsWith('M'+terminal.x+','+terminal.y)));
+ click('[data-experiment="rc"]');await flush();
  const text=env.GuidedLab.snapshot();storage.set('cl-flow-revisions',JSON.stringify(Array.from({length:24},(_,i)=>({name:'V'+i,date:'2026-11-03',text}))));
  env.LabWorkflow.revisions();let versions=[...document.querySelectorAll('dialog[open]')].find(d=>d.textContent.includes('Versioni nominate'));
  [...versions.querySelectorAll('button')].find(b=>b.textContent==='Riapri').click();await flush();assert.equal(versions.open,false);assert.equal(JSON.parse(storage.get('cl-flow-revisions')).length,24);assert.ok(JSON.parse(storage.get('cl-flow-recovery')).text);

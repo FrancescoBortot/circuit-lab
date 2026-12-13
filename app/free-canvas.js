@@ -34,8 +34,11 @@
     render(doc,selection,mode,pending,labels=false){this.doc=doc;this.selection=selection;this.mode=mode;this.pending=pending;this.labels=labels;this.draw();}
     route(w){
       const a=this.port(w.a),b=this.port(w.b),s={x:a.x+a.dx*20,y:a.y+a.dy*20},t={x:b.x+b.dx*20,y:b.y+b.dy*20},points=[a,s],offset=Number.isFinite(w.offset)?w.offset:0;
-      if(this.doc.sheetSchematic&&(Math.abs(a.x-b.x)<1e-6||Math.abs(a.y-b.y)<1e-6))return `M${a.x},${a.y}L${b.x},${b.y}`;
-      if((!w.route||w.route==='auto')&&!offset&&((a.dx&&b.dx&&a.y===b.y)||(a.dy&&b.dy&&a.x===b.x)))return`M${a.x},${a.y}L${b.x},${b.y}`;
+      const alignedX=Math.abs(a.x-b.x)<1e-6,alignedY=Math.abs(a.y-b.y)<1e-6;
+      if((!w.route||w.route==='auto')&&!offset&&
+        ((this.doc.sheetSchematic||a.dx&&b.dx)&&alignedY||(this.doc.sheetSchematic||a.dy&&b.dy)&&alignedX)){
+        return `M${a.x},${a.y}L${b.x},${b.y}`;
+      }
       if(w.route==='horizontal')points.push({x:(s.x+t.x)/2+offset,y:s.y},{x:(s.x+t.x)/2+offset,y:t.y});
       else if(w.route==='vertical')points.push({x:s.x,y:(s.y+t.y)/2+offset},{x:t.x,y:(s.y+t.y)/2+offset});
       else if(a.dx&&b.dx){const x=(a.dx===b.dx?(a.dx>0?Math.max(s.x,t.x)+50:Math.min(s.x,t.x)-50):(s.x+t.x)/2)+offset;points.push({x,y:s.y},{x,y:t.y});}
@@ -146,7 +149,7 @@
           else if(!c.deviceLabel&&!this.doc.sheetSchematic)value='Iₛ '+fmt(c.is,'A');
         }
       }
-      const vertical=['R','C','L'].includes(c.type)&&c.rotation%180===90,source=['V','I'].includes(c.type),x=source?-35:vertical?30:0,anchor=source?'end':vertical?'start':'middle',nameY=c.type==='U'?64:source?-4:vertical?-6:c.type==='G'?42:c.type==='J'?-18:c.schematicLabelBelow?33:-52,valueY=c.type==='U'?85:source?17:vertical?17:c.schematicLabelBelow?54:-30;
+      const vertical=['R','C','L'].includes(c.type)&&c.rotation%180===90,source=['V','I'].includes(c.type),x=source?(c.schematicLabelRight?35:-35):vertical?30:0,anchor=source&&!c.schematicLabelRight?'end':source||vertical?'start':'middle',nameY=c.type==='U'?64:source?-4:vertical?-6:c.type==='G'?42:c.type==='J'?-18:c.schematicLabelBelow?33:-52,valueY=c.type==='U'?85:source?17:vertical?17:c.schematicLabelBelow?54:-30;
       const hit=c.type==='U'?[-49,-47,105,95]:['Q','M'].includes(c.type)?[-40,-45,80,90]:source?[-28,-28,56,56]:c.type==='G'?[-21,-20,42,43]:c.type==='J'?[-12,-12,24,24]:vertical?[-25,-31,50,62]:[-31,-25,62,50];
       const description=[...new Set([value,modelValue])].filter(Boolean).join(' · ');
       return`<g data-part="${c.id}" class="free-part ${c.benchRole?'bench-part':''} ${(this.selection?.kind==='component'&&this.selection.id===c.id)||(this.selection?.kind==='group'&&this.selection.ids.includes(c.id))?'selected':''}" role="button" tabindex="0" aria-label="Seleziona ${esc(c.id)}, ${M.NAMES[c.type]}" transform="translate(${c.x} ${c.y})"><title>${esc(c.id)} · ${M.NAMES[c.type]}${c.benchRole?' · '+esc(c.benchRole):''}${description?' · '+esc(description):''}</title><rect class="part-hit" x="${hit[0]}" y="${hit[1]}" width="${hit[2]}" height="${hit[3]}" rx="8"/><g class="part-ink" transform="rotate(${c.rotation})${c.schematicFlipX?' scale(-1 1)':c.schematicFlipY?' scale(1 -1)':''}">${shape}</g><g data-label-block="${c.id}"><text class="part-name" x="${x}" y="${nameY}" text-anchor="${anchor}">${esc(c.id)}</text>${value?`<text class="part-value" x="${x}" y="${valueY}" text-anchor="${anchor}">${esc(value)}</text>`:''}</g></g>`;

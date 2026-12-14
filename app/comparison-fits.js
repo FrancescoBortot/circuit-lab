@@ -108,5 +108,16 @@
   const t=x-fit.from,[offset,a,b]=fit.coefficients,angle=2*Math.PI*fit.frequency*t;
   return offset+Math.exp(-t/fit.tau)*(a*Math.cos(angle)+b*Math.sin(angle));
  }
- return {transient,evaluate};
+ function savedOptions(run,scale){
+  const fields=run?.presentation?.fields;
+  if(!fields?.['data-cmp-fit'])return null;
+  const bound=(name,otherwise)=>{
+   const text=fields['data-cmp-fit-'+name]?.trim();
+   return text?RC.number(text,text.includes(',')?',':'.')*scale:otherwise;
+  };
+  const from=bound('min',-Infinity),to=bound('max',Infinity);
+  if(!(to>from))throw Error('Intervallo del fit non valido.');
+  return {kind:fields['data-cmp-fit-kind']||'exponential',from,to,independent:run.format.independent};
+ }
+ return {transient,evaluate,savedOptions};
 });

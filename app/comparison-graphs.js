@@ -46,5 +46,20 @@
    {key:'phaseModel',label:'Fase del modello',role:'model',color:'#244d88',sparse:true}
   ]}};
  }
- window.ComparisonGraphs={observations,overlay,phase};
+ function captureOverlay(group){
+  const data=[];
+  const series=group.series.map(({label,points,index})=>{
+   const key='trace'+index,sigmaKey=key+'Sigma';
+   for(const {x,y,sigma} of points)data.push({x,[key]:y,[sigmaKey]:sigma});
+   return {key,sigmaKey,label,role:'acquisition',color:index?'#a5521e':'#247297',points:true,
+    line:group.kind==='time',dash:index?'5 3':undefined,sparse:true};
+  });
+  data.sort((a,b)=>a.x-b.x);
+  const rawMin=data[0].x,rawMax=data.at(-1).x;
+  const min=group.logX?Math.log(rawMin):rawMin,max=group.logX?Math.log(rawMax):rawMax;
+  const pad=(max-min)*.045,from=group.logX?Math.exp:x=>x;
+  return {xUnit:group.logX?'Hz':'s',yUnit:group.yUnit,xLabel:group.xLabel,yLabel:group.yLabel,
+   logX:group.logX,noZero:group.logX,series,data,...(pad>0?{xRange:[from(min-pad),from(max+pad)]}:{})};
+ }
+ window.ComparisonGraphs={observations,overlay,phase,captureOverlay};
 })();

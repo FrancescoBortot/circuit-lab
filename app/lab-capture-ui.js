@@ -1,0 +1,571 @@
+/* Quick guided measurements stored alongside the existing experimental datasets. */
+(() => {
+ 'use strict';
+ const A=window.LabCaptureModel,D=window.ComparisonData,L=window.LabModel,lab=window.GuidedLab;
+ const launch=document.querySelector('[data-open-lab-capture]'),dialog=document.querySelector('[data-lab-capture]');
+ const $=name=>dialog.querySelector('[data-capture-'+name+']');
+ const experience=$('experience'),recipe=$('section'),table=$('table'),status=$('status'),pageSize=16;
+ let entry,section,state,dirty=false,page=0,timer,epoch,openingAnalysis,addingPhotos=false,hasSummary=false,ownsFullscreen=false;
+ const lastRecipe=new Map();
+ const option=(value,label)=>Object.assign(document.createElement('option'),{value,textContent:label});
+ const groups=new Map();
+ for(const item of L.CATALOG){
+  const label=item.group?'Attività integrative':'Giornata '+item.day;
+  if(!groups.has(label)){
+   const group=document.createElement('optgroup');group.label=label;groups.set(label,group);experience.append(group);
+  }
+  groups.get(label).append(option(item.id,item.name));
+ }
+ const say=(message,error=false)=>{status.textContent=message||'Salvataggio automatico';status.toggleAttribute('data-error',error);};
+ function input(value,label,row,col){
+  const el=Object.assign(document.createElement('input'),{
+   type:'text',inputMode:'decimal',autocomplete:'off',value:value||'',maxLength:48
+  });
+  el.setAttribute('aria-label',label);
+  el.dataset.row=row;el.dataset.col=col;return el;
+ }
+ function units(items,value,column){
+  const el=document.createElement('select');el.setAttribute('aria-label','Unità · '+items.label);
+  for(const unit of items.units)el.append(option(unit,unit));
+  el.value=items.units.includes(value)?value:items.initial;el.dataset.unit=column;
+  el.disabled=items.units.length===1;
+  return el;
+ }
+ function add(parent,tag,...children){
+  const el=document.createElement(tag);el.append(...children);parent.append(el);return el;
+ }
+ const currentRecord=()=>!section.fields&&lab.document().comparisonStudy?.records?.[A.recordId(entry.id,section)];
+ function updateAction(){
+  const doc=lab.document(),saved=doc.comparisonStudy;
+  const supporting=Boolean(saved?.capture?.[A.slot(entry.id,section)]?.rows.some(row=>row.some(Boolean)))||hasSummary;
+  $('analyse').hidden=!currentRecord()&&!supporting;
+  const other=doc.experiment!==entry.id;
+  $('analyse').textContent=other?'Apri esperienza e analisi':'Apri in Analisi dati';
+  $('clear').hidden=Boolean(section.fields)||!state.rows.some(row=>row.some(value=>value.trim()));
+ }
+ const extraTable=$('extra-table'),sigmaFormat=new Intl.NumberFormat('it-IT',{maximumSignificantDigits:3});
+ const visibleColumns=()=>{
+  const base=A.columns(section,state.mode);
+  return [...base.map((column,index)=>({...column,index})).filter(column=>!column.detail),...A.auxiliaryColumns(section,state.mode),
+   ...(state.showRanges&&!section.fields?A.rangeColumns(section,state.mode).map((column,index)=>({...column,index:index+base.length})):[])];
+ };
+ const extraColumns=()=>A.columns(section,state.mode).map((column,index)=>({...column,index})).filter(column=>
+  column.detail==='sigma'?state.uncertainty!=='off':column.detail&&state.includePhase);
+ const unitY=()=>section.kind==='bode'&&state.mode!=='gain'?'dB':state.units[section.pair?2:1];
+ function updateSigmaPreview(){
+  if(section.fields){
+   for(const output of table.querySelectorAll('[data-sigma-scalar]')){
+    const index=Number(output.dataset.sigmaScalar);
+    const sigma=A.scalarSigma(section.fields[index],state,index);
+    output.textContent=sigma===null?'':sigmaFormat.format(sigma);
+   }
+   return;
+  }
+  for(const output of extraTable.querySelectorAll('[data-sigma-row]')){
+   const row=state.rows[Number(output.dataset.sigmaRow)]||[];
+   let sigma=null;
+   const y=section.pair||section.kind==='bode'&&state.mode!=='gain'?2:1;
+   try{if(row[y]?.trim())sigma=A.automaticSigma(section,state,row,{absolute:section.kind==='charge'&&Boolean(row[2]?.trim())});}
+   catch{output.textContent='Scala da controllare';continue;}
+   output.textContent=sigma===null?'—':sigmaFormat.format(sigma);
+  }
+ }
+ function renderExtras(size=0){
+  const advanced=$('advanced'),common=$('common-scales');
+  const meter=A.meterTargets(section).length>0;
+  const scope=section.fields?meter||section.fields.some(field=>field.scope):A.canEstimate(section,state.mode);
+  advanced.hidden=Boolean(section.fields)&&!scope;
+  common.hidden=Boolean(section.fields);common.replaceChildren();
+  if(!section.fields)for(const [index,column] of A.rangeColumns(section,state.mode).entries()){
+   const control=input(state.defaultRanges[index],column.label,-1,-1);
+   delete control.dataset.row;delete control.dataset.col;
+   control.dataset.defaultRange=index;control.inputMode='text';
+   control.placeholder=column.label==='Tempo/div'?'Es. 500 µs/div':column.label.startsWith('V/div')?'Es. 200 mV/div':'Facoltativo';
+   add(common,'label',column.label,control);
+  }
+  $('detail-label').textContent=section.kind==='bode'?'Incertezza e fase':'Incertezza';
+  $('phase-row').hidden=section.kind!=='bode';$('phase').checked=state.includePhase;
+  const auto=$('uncertainty').querySelector('[value=auto]');
+  auto.disabled=!scope;auto.hidden=!scope;$('uncertainty').value=state.uncertainty;
+  $('uncertainty').querySelector('[value=manual]').hidden=Boolean(section.fields);
+  const method=$('method');
+  method.hidden=state.uncertainty!=='auto';
+  method.textContent=(D.currentKinds.includes(section.kind)?'σ da specifiche del multimetro per modello, funzione e portata.':
+   'σ da V/div o t/div per l’oscilloscopio. Per il multimetro si usa la specifica della portata effettiva.')+
+   (section.kind==='bode'||section.pair||section.kind==='charge'?' Per rapporti o differenze si assumono letture indipendenti.':'');
+  if(section.fields){$('extra-scroll').hidden=true;return;}
+  const columns=extraColumns();
+  $('extra-scroll').hidden=!columns.length;
+  extraTable.replaceChildren();
+  if(!columns.length)return;
+  const top=add(add(extraTable,'thead'),'tr');
+  add(top,'th','Riga').scope='col';
+  columns.forEach(column=>{
+   const unit=column.detail==='sigma'?unitY():'°';
+   add(top,'th',column.label+' ('+unit+')').scope='col';
+  });
+  const body=add(extraTable,'tbody');
+  for(let row=page*pageSize;row<Math.min(size,(page+1)*pageSize);row++){
+   const tr=add(body,'tr');add(tr,'th',String(row+1)).scope='row';
+   for(const column of columns){
+    const td=add(tr,'td');
+    if(column.detail==='sigma'&&state.uncertainty==='auto')td.dataset.sigmaRow=row;
+    else td.append(input(state.rows[row]?.[column.index],column.label+' · riga '+(row+1),row,column.index));
+   }
+  }
+  updateSigmaPreview();
+ }
+ function renderMeters(){
+  const targets=A.meterTargets(section),list=$('meter-list');list.replaceChildren();
+  $('meters').hidden=!targets.length;
+  if(!targets.length)return;
+  $('meter-add').disabled=(state.meters?.length||0)>=8;
+  for(const [index,profile] of (state.meters||[]).entries()){
+   const card=add(list,'fieldset');add(card,'legend','Portata '+(index+1));
+   const inputs=add(card,'div');inputs.className='capture-scale-fields';
+   ['Modello','Funzione','Portata','Risoluzione','Accuratezza (% lettura)','Digit','Lettura'].forEach((label,column)=>{
+    let control;
+    if(column===1||column===6){
+     control=document.createElement('select');
+     const choices=column===1?Object.entries(A.meterFunctions).map(([id,[label]])=>[id,label]):targets;
+     control.append(option('',column===1?'Scegli funzione':'Tutte con questa portata'),...choices.map(([id,text])=>option(id,text)));
+     control.value=profile[column];
+    }else{
+     control=document.createElement('input');control.maxLength=48;control.value=profile[column];
+     control.placeholder=({2:'Es. 6 V',3:'Es. 1 mV',4:'Es. 0,1',5:'Es. 3'})[column]||'';
+    }
+    control.addEventListener(column===1||column===6?'change':'input',()=>{
+     profile[column]=control.value;updateSigmaPreview();change();
+    });
+    add(inputs,'label',label,control);
+   });
+   const remove=add(card,'button','Rimuovi portata');remove.type='button';remove.className='button';
+   remove.addEventListener('click',()=>{state.meters.splice(index,1);renderMeters();updateSigmaPreview();change();});
+  }
+ }
+ function render(){
+  const columns=visibleColumns();
+  table.replaceChildren();
+  const head=add(table,'thead'),top=add(head,'tr');
+  const body=add(table,'tbody');
+  $('mode-row').hidden=section.kind!=='bode';
+  $('range-row').hidden=Boolean(section.fields);
+  $('mode').value=state.mode;$('conditions').value=state.conditions;$('ranges').checked=state.showRanges;
+  const setup=$('setup');setup.replaceChildren();
+  (section.inputs||[]).forEach((label,index)=>{
+   if(section.kind==='bode'&&state.mode==='gain')return;
+   const control=input(state.inputs[index],label,-1,-1);
+   delete control.dataset.row;delete control.dataset.col;control.dataset.setupIndex=index;add(setup,'label',label,control);
+  });
+  renderReuse();
+  $('note').textContent=section.hint||(section.fields?'Inserisci le letture disponibili. Le altre celle possono restare vuote.':
+   'Scrivi o incolla le misure da Excel. Usa Invio per passare alla riga successiva.');
+  $('pager').hidden=Boolean(section.fields);
+  table.setAttribute('aria-label',section.name);
+  $('conditions').placeholder=section.kind==='mosOutput'?'Es. VGS = 2,3 V':
+   section.kind==='mosTransfer'?'Es. VDS = 5 V':'Es. sonda ×10';
+  if(section.fields){
+   renderExtras();
+   const sigma=state.uncertainty==='auto';
+   const labels=section.logicInputs?['Stati A B','A impostato (V)','B impostato (V)','Y misurata','Unità Y','Portata Y']:
+    ['Grandezza','Valore','Unità','Scala'];
+   for(const title of [...labels,...(sigma?['σ']:[])])add(top,'th',title).scope='col';
+   section.fields.forEach((field,row)=>{
+    const tr=add(body,'tr');add(tr,'th',section.logicInputs?['00','01','10','11'][row]:field.label).scope='row';
+    if(section.logicInputs)for(const [i,name] of ['A','B'].entries())
+     add(tr,'td',input(state.rows[row]?.[i+1],name+' impostato (V) · '+['00','01','10','11'][row],row,i+1));
+    add(tr,'td',input(state.rows[row]?.[0],field.label,row,0));
+    add(tr,'td',units(field,state.units[row],row));
+    const scale=input(state.scales[row],'Scala · '+field.label,row,-1);
+    scale.placeholder=field.scope==='interval'?'t/div':field.scope?'V/div':'Portata';
+    scale.inputMode='text';add(tr,'td',scale);
+    if(sigma)add(tr,'td').dataset.sigmaScalar=row;
+   });
+  }else{
+   add(top,'th','#').scope='col';
+   columns.forEach(column=>{
+    const label=add(top,'th',column.label);label.scope='col';
+    if(column.units)add(label,'div',units(column,state.units[column.index],column.index)).className='capture-unit';
+    else if(column.axis){
+     const yIndex=section.pair?2:1;
+     add(label,'small',state.units[yIndex]).className='capture-unit';
+    }
+   });
+   const size=Math.max(6,Math.min(5000,state.rows.length+1)),last=Math.max(0,Math.ceil(size/pageSize)-1);
+   page=Math.min(page,last);
+   for(let row=page*pageSize;row<Math.min(size,(page+1)*pageSize);row++){
+    const tr=add(body,'tr');add(tr,'th',String(row+1)).scope='row';
+    columns.forEach(column=>{
+     const el=input(state.rows[row]?.[column.index],column.label+' · riga '+(row+1),row,column.index);
+     if(column.range){el.inputMode='text';el.placeholder='Scala comune';}
+     if(section.kind==='bode'&&state.mode==='amplitudes'&&column.index===1&&state.inputs[0]?.trim())el.placeholder='Da sopra';
+     add(tr,'td',el);
+    });
+   }
+   $('page').textContent=last?'Pagina '+(page+1)+' di '+(last+1):'';
+   $('page').parentElement.hidden=!last;
+   $('prev').disabled=page===0;$('next').disabled=page===last;
+   $('rows').disabled=size>=5000;
+   renderExtras(size);
+  }
+  renderMeters();updateSigmaPreview();renderEstimates();updateAction();
+ }
+ function load(){
+  const saved=lab.document().comparisonStudy?.capture?.[A.slot(entry.id,section)];
+  const basis=A.defaults(section,saved?.mode);
+  basis.inputs=A.suggestedInputs(lab.document(),entry.id,section);
+  const definitions=A.columns(section,basis.mode);
+  const detail=saved?A.detailsFor(section,saved):null;
+  state=saved?{...basis,...saved,uncertainty:detail.uncertainty,includePhase:detail.includePhase,
+   units:basis.units.map((unit,i)=>definitions[i]?.units?.includes(saved.units[i])?saved.units[i]:unit)}:basis;
+  $('options').open=false;
+  $('meters').open=false;
+  if(!saved&&section.id==='livelli'&&L.semiconductor.extra.isLogic(entry.type)){
+   const previous=lab.document().extraStudy?.records?.[entry.type]?.voltages;
+   if(previous)state.rows=previous.map(value=>[value==null?'':String(value)]);
+  }
+  page=0;dirty=false;render();
+  say(saved?'Misure salvate':'');
+ }
+ function selectEntry(id){
+  entry=L.CATALOG.find(item=>item.id===id);
+  const saved=lab.document().comparisonStudy?.capture||{};
+  recipe.replaceChildren(...A.sections(id).filter(section=>!section.legacy||saved[A.slot(id,section)])
+   .map(section=>option(section.id,section.name)));
+  renderPhotos();
+  section=A.sections(id).find(item=>item.id===lastRecipe.get(id))||A.sections(id)[0];recipe.value=section.id;experience.value=id;load();
+ }
+ function renderEstimates(){
+  const doc=lab.document(),rows=A.results(doc,entry.id),tables=A.reportTables(doc,entry.id),list=$('estimate-list');
+  hasSummary=tables.length>0;
+  $('estimates').hidden=!rows.length&&!tables.length;list.replaceChildren();
+  $('summary-tables').replaceChildren(...tables.map(window.ComparisonTable.captureTable));
+  for(const [label,value,unit] of rows){
+   add(list,'dt',label);add(list,'dd',L.format(value,unit,5));
+  }
+ }
+ function renderReuse(){
+  const panel=$('reuse');panel.replaceChildren();panel.hidden=true;
+  const from=entry.id==='bandwidth'?'inverting':entry.id==='mos-amplifier'?'mos-iv':null;
+  if(!from||section.id!=='banco')return;
+  const prior=lab.document().comparisonStudy?.capture?.[from+':banco'];
+  if(!prior)return;
+  const indexes=(from==='inverting'?[2,3]:[2,3,4]).filter(i=>prior.rows[i]?.[0]?.trim());
+  if(!indexes.length)return;
+  panel.hidden=false;
+  if(from==='mos-iv'){
+   add(panel,'span','Q della giornata 5 · '+indexes.map(i=>
+    section.fields[i].label+' '+prior.rows[i][0]+' '+prior.units[i]).join(' · '));
+   return;
+  }
+  const missing=indexes.filter(i=>!state.rows[i]?.[0]?.trim());
+  if(!missing.length){panel.hidden=true;return;}
+  const button=add(panel,'button','Riprendi R₁ e Rf dalla giornata 1');button.type='button';button.className='button';
+  button.addEventListener('click',()=>{
+   for(const i of missing){
+    state.rows[i]=prior.rows[i].slice();state.units[i]=prior.units[i];state.scales[i]=prior.scales[i]||'';
+   }
+   state.rows=Array.from(state.rows,row=>row||[]);state.scales=Array.from(state.scales,value=>value||'');
+   render();change();
+  });
+ }
+ function renderPhotos(){
+  const photos=lab.document().comparisonStudy?.photos?.[entry.id]||[];
+  $('photo-input').disabled=addingPhotos||photos.length>=4;
+  $('photo-list').replaceChildren();
+  for(const [index,photo] of photos.entries()){
+   const item=add($('photo-list'),'li');
+   const preview=new Image();preview.src='data:image/jpeg;base64,'+photo.data;preview.alt='';
+   item.append(preview);
+   const label=A.sections(entry.id).find(proof=>proof.id===photo.section)?.name;
+   add(item,'span',[photo.name,label].filter(Boolean).join(' · '));
+   const remove=add(item,'button','Rimuovi');remove.type='button';remove.className='button';remove.disabled=addingPhotos;
+   remove.addEventListener('click',()=>{
+    if(!window.confirm('Rimuovere la foto dal quaderno?'))return;
+    try{writePhotos(photos.filter((_,i)=>i!==index));say('Foto rimossa.');}catch(error){say(error.message,true);}
+   });
+  }
+ }
+ function writePhotos(photos){
+  if(lab.projectEpoch()!==epoch)throw Error('Il progetto è cambiato. Riapri la raccolta.');
+  const study=lab.document().comparisonStudy||{version:1,records:{}};
+  study.photos={...study.photos,[entry.id]:photos};
+  lab.updateStudies({comparisonStudy:study});renderPhotos();
+ }
+ async function reducedPhoto(file,sectionId){
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>25e6)
+   throw Error('Scegli una foto JPEG, PNG o WebP fino a 25 MB.');
+  const image=await createImageBitmap(file);
+  try{
+   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:false});
+   for(const limit of [1600,1300,1000,800,600]){
+    const scale=Math.min(1,limit/Math.max(image.width,image.height));
+    canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+    const data=canvas.toDataURL('image/jpeg',.84).split(',')[1];
+    if(data.length<=190000)return {name:file.name.slice(0,96),section:sectionId,width:canvas.width,height:canvas.height,data};
+   }
+   throw Error('La foto è troppo grande. Prova con un ritaglio.');
+  }finally{image.close();}
+ }
+ $('photo-input').addEventListener('change',async event=>{
+  const files=Array.from(event.target.files),id=entry.id,sectionId=section.id,sourceEpoch=epoch;
+  event.target.value='';
+  if(!files.length)return;
+  const previous=lab.document().comparisonStudy?.photos?.[id]||[];
+  if(previous.length+files.length>4){say('Puoi allegare fino a 4 immagini per esperienza.',true);return;}
+  addingPhotos=true;renderPhotos();
+  try{
+   const photos=[];
+   for(const file of files)photos.push(await reducedPhoto(file,sectionId));
+   if(!dialog.open||entry.id!==id||epoch!==sourceEpoch||lab.projectEpoch()!==sourceEpoch)
+    throw Error('Riprova ad allegare le foto nella stessa esperienza.');
+   writePhotos([...previous,...photos]);say(lab.storageState().ok?'Foto salvate.':'Foto nella sessione attuale. Scarica il progetto JSON per conservarle.');
+  }catch(error){say(error.message,true);}
+  finally{addingPhotos=false;renderPhotos();}
+ });
+ function save(){
+  clearTimeout(timer);
+  if(!dirty)return true;
+  if(lab.projectEpoch()!==epoch){say('Il progetto è cambiato. Riapri la raccolta per ripartire dal progetto attivo.',true);return false;}
+  const doc=lab.document(),study=structuredClone(doc.comparisonStudy||{version:1,records:{}});
+  while(state.rows.length&&!state.rows.at(-1).some(value=>value.trim()))state.rows.pop();
+  study.capture={...study.capture,[A.slot(entry.id,section)]:state};
+  let message='Misure salvate',draft=false,extraStudy;
+  if(section.fields){
+   const bad=state.rows.some(row=>row[0]?.trim()&&(()=>{try{A.number(row[0]);return false;}catch{return true;}})());
+   if(bad){message='Bozza salvata. Correggi i valori non numerici per includerli nelle esportazioni.';draft=true;}
+   if(section.id==='livelli'&&L.semiconductor.extra.isLogic(entry.type)&&!bad){
+    const voltages=A.truthVoltages({...doc,comparisonStudy:study},entry.id);
+    const context=doc.experiment===entry.id?doc:L.selectExperience(doc,entry.id);
+    extraStudy=structuredClone(doc.extraStudy||{version:1,records:{}});
+    extraStudy.records[entry.type]={voltages,vdd:context.circuits[entry.type].VDD};
+   }
+  }else{
+   try{
+    const candidate=A.toDataset(section,state),id=A.recordId(entry.id,section),prior=study.records[id];
+    if(candidate){
+     const context=doc.experiment===entry.id?doc:L.selectExperience(doc,entry.id);
+     const unchanged=candidate.raw===prior?.raw&&JSON.stringify(candidate.format)===JSON.stringify(prior?.format);
+     const axes={'data-cmp-graph-x':section.x,'data-cmp-graph-y':section.kind==='bode'?'Guadagno':section.y};
+     const presentation=unchanged&&prior?.presentation?prior.presentation:{fields:axes};
+     const note=candidate.format.captureUncertainty;
+     const setup=(section.inputs||[]).flatMap((label,i)=>state.inputs[i]?.trim()?[label+' = '+state.inputs[i].trim()]:[]);
+     const conditions=[...setup,state.conditions.trim(),note].filter(Boolean).join(' · ').slice(0,500);
+     const saved={...candidate,name:section.name,conditions,presentation,
+      modelStamp:unchanged?prior.modelStamp:window.StudyContext.stamp(context)};
+     delete saved.labels;
+     if(D.storesRawOnly(id,saved.format,saved.raw))delete saved.points;
+     study.records[id]=saved;study.active={...study.active,[A.base(entry.id,section)]:id};
+     const withSigma=candidate.points.filter(point=>point.sigma!==undefined).length;
+     message=candidate.points.length===1?'1 punto salvato':candidate.points.length+' punti salvati';
+     if(state.uncertainty==='auto'&&withSigma<candidate.points.length)
+      message+=' σ disponibile per '+withSigma+' punti. Verifica le scale o le specifiche strumentali.';
+    }else{
+     if(prior){
+      delete study.records[id];
+      const base=A.base(entry.id,section);
+      if(study.active?.[base]===id)delete study.active[base];
+     }
+     message=state.rows.length?'Letture salvate. Completa una riga per mostrarla nel grafico.':'';
+    }
+   }catch(error){draft=true;message='Bozza salvata. '+error.message;}
+  }
+  try{
+   lab.updateStudies({comparisonStudy:study,...(extraStudy?{extraStudy}:{})});dirty=false;renderEstimates();updateAction();
+   if(!lab.storageState().ok){say('Misure nella sessione attuale. Scarica il progetto JSON per conservarle.',true);}
+   else say(message,draft);
+   return true;
+  }catch(error){say(error.message,true);return false;}
+ }
+ function change(){
+  dirty=true;updateAction();say('Salvataggio…');
+  clearTimeout(timer);timer=setTimeout(save,650);
+ }
+ function write(row,column,value){
+  while(state.rows.length<=row)state.rows.push([]);
+  const data=state.rows[row];
+  while(data.length<=column)data.push('');
+  data[column]=value;
+ }
+ function focus(row,column){
+  dialog.querySelector('[data-row="'+row+'"][data-col="'+column+'"]')?.focus();
+ }
+ function switchMode(){
+  const mode=$('mode').value;
+  if(mode===state.mode)return;
+  if(state.rows.some(row=>row.some(value=>value.trim()))){
+   $('mode').value=state.mode;
+   say('Per cambiare tra ampiezze e guadagno, svuota prima le celle della griglia.',true);
+   return;
+  }
+  state={...state,mode,units:A.defaults(section,mode).units,defaultRanges:[]};
+  if(state.uncertainty==='auto'&&!A.canEstimate(section,mode))state.uncertainty='off';
+  render();change();
+ }
+ launch.addEventListener('click',()=>{
+  if(dialog.open||!lab.snapshot())return;
+  epoch=lab.projectEpoch();openingAnalysis=false;selectEntry(lab.document().experiment);dialog.showModal();
+ });
+ experience.addEventListener('change',()=>{
+  const id=experience.value;
+  if(save())selectEntry(id);else experience.value=entry.id;
+ });
+ recipe.addEventListener('change',()=>{
+  if(!save()){recipe.value=section.id;return;}
+  section=A.sections(entry.id).find(item=>item.id===recipe.value);lastRecipe.set(entry.id,section.id);load();
+ });
+ $('mode').addEventListener('change',switchMode);
+ $('ranges').addEventListener('change',()=>{state.showRanges=$('ranges').checked;render();change();});
+ $('conditions').addEventListener('input',event=>{state.conditions=event.target.value;change();});
+ $('uncertainty').addEventListener('change',()=>{
+  state.uncertainty=$('uncertainty').value;render();change();
+ });
+ $('phase').addEventListener('change',()=>{state.includePhase=$('phase').checked;render();change();});
+ dialog.addEventListener('input',event=>{
+  const el=event.target;
+  if(el.dataset.defaultRange!==undefined){
+   const index=Number(el.dataset.defaultRange);
+   while(state.defaultRanges.length<=index)state.defaultRanges.push('');
+   state.defaultRanges[index]=el.value;updateSigmaPreview();change();return;
+  }
+  const row=Number(el.dataset.row),column=Number(el.dataset.col);
+  if(!Number.isInteger(row))return;
+  if(column===-1){
+   while(state.scales.length<=row)state.scales.push('');
+   state.scales[row]=el.value;
+  }else write(row,column,el.value);
+  updateSigmaPreview();change();
+ });
+ table.addEventListener('change',event=>{
+  const column=Number(event.target.dataset.unit);
+  if(!Number.isInteger(column))return;
+  const before=state.units[column],after=event.target.value;
+  // A populated cell describes a measured quantity. A scale change converts its display.
+  const factors={...D.X,...D.Y,kΩ:1e3,MΩ:1e6,F:1,'µF':1e-6,nF:1e-9,pF:1e-12};
+  if(section.kind==='bode'&&state.mode==='gain'&&column===1&&state.rows.some(row=>row[1]?.trim())){
+   event.target.value=before;say('Scegli l’unità del guadagno prima di compilare la colonna.',true);return;
+  }
+  if(factors[before]&&factors[after]){
+   const indexes=section.fields?[0]:[column,...A.columns(section,state.mode).flatMap((c,j)=>
+    c.axis==='y'&&column===(section.pair?2:1)?[j]:[])];
+   const rows=section.fields?[state.rows[column]]:state.rows;
+   try{
+    const edit=rows.flatMap(row=>indexes.filter(i=>row?.[i]?.trim()).map(i=>{
+     const value=A.number(row[i])*factors[before]/factors[after];
+     if(!Number.isFinite(value))throw Error('Valore fuori scala.');
+     return {row,i,value:String(Number(value.toPrecision(14)))};
+    }));
+    edit.forEach(({row,i,value})=>{row[i]=value;});
+   }catch(error){event.target.value=before;say('Correggi i valori prima di cambiare unità.',true);return;}
+  }
+  state.units[column]=after;render();table.querySelector('[data-unit="'+column+'"]')?.focus();change();
+ });
+ dialog.addEventListener('paste',event=>{
+  const el=event.target,row=Number(el.dataset.row),col=Number(el.dataset.col);
+  const text=event.clipboardData?.getData('text/plain');
+  if(!(col>=0)||!text||!/\t|\r|\n/.test(text))return;
+  event.preventDefault();
+  try{
+   const source=el.closest('[data-capture-extra-table]')?extraColumns().filter(c=>c.detail!=='sigma'||state.uncertainty!=='auto'):visibleColumns();
+   const indexes=section.logicInputs?[1,2,0].slice([1,2,0].indexOf(col)):
+    section.fields?[0]:source.slice(source.findIndex(c=>c.index===col)).map(c=>c.index);
+   const mapped=col===0&&!section.fields?A.clipboardLogbook(section,state.mode,text):null;
+   const rows=mapped?.rows||A.clipboard(text,indexes.length);
+   if(row+rows.length>(section.fields?section.fields.length:5000))throw Error('Il blocco contiene troppe righe per questa sezione.');
+   if(rows.some(cells=>cells.some(value=>value.length>48)))throw Error('Ogni cella ammette fino a 48 caratteri.');
+   if(mapped?.ranges)state.showRanges=true;
+   const details=A.columns(section,state.mode);
+   rows.forEach((cells,i)=>cells.forEach((value,j)=>{
+    if(mapped&&details[j]?.detail)return;
+    write(row+i,mapped?j:indexes[j],value);
+   }));
+   render();focus(row,col);change();
+  }catch(error){say(error.message,true);}
+ });
+ function appendRow(){
+  if(state.rows.length>=5000)return;
+  const count=Math.max(6,state.rows.length+1);
+  while(state.rows.length<count)state.rows.push([]);
+  page=Math.floor(count/pageSize);render();focus(count,0);
+ }
+ $('rows').addEventListener('click',appendRow);
+ dialog.addEventListener('keydown',event=>{
+  if(event.key!=='Enter'||event.target.dataset.col===undefined||section.fields)return;
+  event.preventDefault();
+  const row=Number(event.target.dataset.row)+1,col=Number(event.target.dataset.col);
+  if(row>=5000)return;
+  while(state.rows.length<row)state.rows.push([]);
+  page=Math.floor(row/pageSize);render();focus(row,col);
+ });
+ $('prev').addEventListener('click',()=>{page--;render();});
+ $('next').addEventListener('click',()=>{page++;render();});
+ $('meter-add').addEventListener('click',()=>{
+  state.meters=[...(state.meters||[]),['','','','','','','']];renderMeters();change();
+  $('meter-list').lastElementChild?.querySelector('input')?.focus();
+ });
+ $('clear').addEventListener('click',()=>{
+  if(!window.confirm('Svuotare le letture di questa serie?'))return;
+  state.rows=[];dirty=true;save();render();
+ });
+ $('setup').addEventListener('input',event=>{
+  const index=Number(event.target.dataset.setupIndex);
+  if(!Number.isInteger(index))return;
+  while(state.inputs.length<=index)state.inputs.push('');
+  state.inputs[index]=event.target.value;
+  if(section.kind==='bode'&&state.mode==='amplitudes'){
+   for(const cell of table.querySelectorAll('input[data-col="1"]'))cell.placeholder=state.inputs[0].trim()?'Da sopra':'';
+   updateSigmaPreview();
+  }
+  change();
+ });
+ const close=()=>{if(save()){leaveFullscreen();dialog.close();}};
+ const fullButton=$('fullscreen');
+ const full=()=>dialog.classList.contains('capture-fullscreen');
+ function setFullscreen(active){
+  dialog.classList.toggle('capture-fullscreen',active);
+  fullButton.textContent=active?'Esci da schermo intero':'Schermo intero';
+  fullButton.setAttribute('aria-pressed',String(active));
+ }
+ function leaveFullscreen(){
+  setFullscreen(false);
+  if(ownsFullscreen&&document.fullscreenElement===document.documentElement)document.exitFullscreen?.()?.catch(()=>{});
+  ownsFullscreen=false;
+ }
+ fullButton.addEventListener('click',async()=>{
+  if(full()){leaveFullscreen();return;}
+  setFullscreen(true);
+  if(document.fullscreenElement||!document.documentElement.requestFullscreen)return;
+  try{
+   await document.documentElement.requestFullscreen();
+   ownsFullscreen=document.fullscreenElement===document.documentElement;
+   if(!dialog.open||!full())leaveFullscreen();
+  }catch{ /* The dialog still fills the viewport where native fullscreen is unavailable. */ }
+ });
+ document.addEventListener('fullscreenchange',()=>{
+  if(ownsFullscreen&&document.fullscreenElement!==document.documentElement)leaveFullscreen();
+ });
+ $('close').addEventListener('click',close);
+ dialog.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||!full())return;
+  event.preventDefault();event.stopPropagation();leaveFullscreen();fullButton.focus();
+ });
+ dialog.addEventListener('cancel',event=>{
+  event.preventDefault();
+  if(full()){leaveFullscreen();fullButton.focus();}
+  else close();
+ });
+ dialog.addEventListener('close',()=>{
+  if(dialog.open)return;
+  leaveFullscreen();clearTimeout(timer);
+  if(!openingAnalysis)launch.focus({preventScroll:true});
+ });
+ $('analyse').addEventListener('click',()=>{
+  if(!save())return;
+  if(lab.document().experiment!==entry.id&&!lab.selectExperience(entry.id)){
+   say('Controlla i parametri del circuito attivo prima di cambiare esperienza.',true);return;
+  }
+  const record=currentRecord()?A.recordId(entry.id,section):undefined;
+  openingAnalysis=true;leaveFullscreen();dialog.close();window.MeasurementComparison.open({record,review:true});
+ });
+})();

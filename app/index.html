@@ -13,12 +13,12 @@
   <link rel="stylesheet" href="rc-workbench.css?v=20261211-lab-tools">
   <script defer src="measurements.js"></script>
   <script defer src="rc-analysis.js?v=20261029-days34"></script><script defer src="ac-analysis.js?v=20261029-days34"></script>
-  <script defer src="opamp-analysis.js?v=20261029-days34"></script><script defer src="metrology.js?v=20261029-days34"></script><script defer src="breadboard-layout.js?v=20261212-physical-links"></script><script defer src="assembly-guide.js?v=20261211-board"></script><script defer src="comparison-data.js"></script><script defer src="notebook-model.js"></script><script defer src="local-projects.js?v=20261211-lab-tools"></script><script defer src="semiconductors.js?v=20261029-days34"></script><script defer src="free-model.js?v=20261029-days34"></script><script defer src="bench-model.js?v=20261029-days34"></script><script defer src="rc-model.js?v=20261029-days34"></script><script defer src="extra-experiments.js"></script><script defer src="semiconductor-lab.js"></script><script defer src="radiation-model.js?v=20261029-days34"></script><script defer src="guided-trials.js?v=20261029-days34"></script><script defer src="model-info.js"></script><script defer src="lab-model.js?v=20261029-days34"></script><script defer src="lab-quality.js"></script><script defer src="latex-export.js?v=20261029-days34"></script>
+  <script defer src="opamp-analysis.js?v=20261029-days34"></script><script defer src="metrology.js?v=20261029-days34"></script><script defer src="breadboard-layout.js?v=20261212-physical-links"></script><script defer src="assembly-guide.js?v=20261211-board"></script><script defer src="comparison-data.js"></script><script defer src="comparison-fits.js"></script><script defer src="lab-capture-model.js"></script><script defer src="notebook-model.js"></script><script defer src="local-projects.js?v=20261211-lab-tools"></script><script defer src="semiconductors.js?v=20261029-days34"></script><script defer src="free-model.js?v=20261029-days34"></script><script defer src="bench-model.js?v=20261029-days34"></script><script defer src="rc-model.js?v=20261029-days34"></script><script defer src="extra-experiments.js"></script><script defer src="semiconductor-lab.js"></script><script defer src="radiation-model.js?v=20261029-days34"></script><script defer src="guided-trials.js?v=20261029-days34"></script><script defer src="model-info.js"></script><script defer src="lab-model.js?v=20261029-days34"></script><script defer src="lab-quality.js"></script><script defer src="latex-export.js?v=20261029-days34"></script>
   <script defer src="solver-source.js?v=20261212-physical-links"></script><script defer src="solver-tasks.js?v=20261029-days34"></script>
   <script defer src="mos-pinout.js?v=20261210-pinout"></script><script defer src="opamp-pinout.js"></script><script defer src="schematic-labels.js"></script><script defer src="canvas-interaction.js?v=20261211-lab-tools"></script><script defer src="diagram.js?v=20261029-days34"></script><script defer src="plot.js?v=20261211-lab-tools"></script><script defer src="free-canvas.js?v=20261211-lab-tools"></script><script defer src="reading-playback.js"></script><script defer src="guided-schematic.js"></script><script defer src="guided-measure-points.js"></script><script defer src="schematic-probe.js"></script><script defer src="lab-app.js?v=20261211-lab-tools"></script>
   <script defer src="circuit-operations.js?v=20261029-days34"></script><script defer src="analysis-views.js?v=20261211-lab-tools"></script><script defer src="free-editor.js?v=20261211-lab-tools"></script>
   <script defer src="study-context.js?v=20261029-days34"></script>
-  <script defer src="experiment-comparison.js"></script><script defer src="spice-netlist.js?v=20261029-days34"></script><script defer src="spice-import.js?v=20261029-days34"></script><script defer src="lab-files.js?v=20261029-days34"></script><script defer src="comparison-fits.js"></script><script defer src="xlsx-workbook.js"></script><script defer src="lab-xlsx.js"></script><script defer src="lab-xlsx-ui.js"></script><script defer src="parameter-study.js?v=20261211-lab-tools"></script>
+  <script defer src="experiment-comparison.js"></script><script defer src="spice-netlist.js?v=20261029-days34"></script><script defer src="spice-import.js?v=20261029-days34"></script><script defer src="lab-files.js?v=20261029-days34"></script><script defer src="xlsx-workbook.js"></script><script defer src="lab-xlsx.js"></script><script defer src="lab-xlsx-ui.js"></script><script defer src="parameter-study.js?v=20261211-lab-tools"></script>
   <script defer src="project-panel.js?v=20261029-days34"></script>
   <script defer src="fit-range.js"></script><script defer src="rc-workbench.js?v=20261029-days34"></script><script defer src="ac-workbench.js?v=20261029-days34"></script><script defer src="opamp-workbench.js?v=20261029-days34"></script>
 <link rel="stylesheet" href="opamp-workbench.css?v=20261029-days34">
@@ -117,7 +117,13 @@
   <main class="workbench" data-workbench-view="both">
     <header class="student-context guided-workspace-heading">
       <div class="guided-workspace-name"><h1 id="circuitTitle">Circuito RC</h1><span id="guidedWorkspaceDetail"></span></div>
-      <button type="button" class="button primary compare-launch" data-open-comparison aria-haspopup="dialog">Confronta misure raccolte in laboratorio</button>
+      <div class="guided-measure-actions">
+        <button type="button" class="button primary capture-launch" data-open-lab-capture aria-haspopup="dialog">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M9 9v11m6-11v11"/></svg>
+          Registra misure
+        </button>
+        <button type="button" class="button compare-launch" data-open-comparison aria-haspopup="dialog">Confronta misure raccolte in laboratorio</button>
+      </div>
       <button type="button" class="button workspace-pane-restore" id="showGuidedSchematic" aria-controls="guidedSchematicPane" hidden>Mostra schema</button>
       <button type="button" class="button workspace-pane-restore" id="showGuidedPlot" aria-controls="guidedPlotPane" hidden>Mostra grafico</button>
       <button type="button" class="button guided-settings-shortcut" id="guidedShowSettings" aria-controls="inspector" aria-expanded="true">Parametri</button>
@@ -331,6 +337,87 @@
   <button id="helpDone" class="button primary">Ho capito</button>
 </dialog>
 <noscript>Abilita JavaScript per modificare e simulare i circuiti. Non servono account o installazioni.</noscript>
+<dialog class="workbench-dialog lab-capture-dialog" data-lab-capture aria-labelledby="labCaptureTitle">
+  <header class="dialog-heading">
+    <h2 id="labCaptureTitle">Registra misure</h2>
+    <div class="capture-window-actions">
+      <button type="button" class="button" data-capture-fullscreen aria-pressed="false">Schermo intero</button>
+      <button type="button" data-capture-close aria-label="Chiudi raccolta misure">×</button>
+    </div>
+  </header>
+  <div class="capture-context">
+    <label>Esperienza<select data-capture-experience autofocus></select></label>
+    <label>Prova<select data-capture-section></select></label>
+  </div>
+  <div class="capture-body">
+    <div class="capture-table-title"><p data-capture-note></p></div>
+    <div class="capture-scale-fields" data-capture-setup></div>
+    <div class="capture-scale-fields" data-capture-reuse hidden></div>
+    <div class="capture-scale-fields" data-capture-common-scales hidden></div>
+    <div class="capture-table-scroll"><table data-capture-table></table></div>
+    <div class="capture-pager" data-capture-pager hidden>
+      <button type="button" class="button" data-capture-rows>Aggiungi riga</button>
+      <div class="capture-pages">
+        <button type="button" class="button" data-capture-prev aria-label="Pagina precedente">←</button>
+        <span data-capture-page aria-live="polite"></span>
+        <button type="button" class="button" data-capture-next aria-label="Pagina successiva">→</button>
+      </div>
+    </div>
+  </div>
+  <div class="capture-secondary">
+    <details class="capture-advanced" data-capture-options>
+      <summary>Opzioni della prova</summary>
+      <div class="capture-detail-controls">
+        <label data-capture-mode-row hidden>Modulo Bode<select data-capture-mode>
+          <option value="amplitudes">Da Vpp IN e Vpp OUT</option>
+          <option value="gain">Guadagno già calcolato</option>
+        </select></label>
+        <label class="capture-conditions">Condizioni di misura
+          <input data-capture-conditions maxlength="500" placeholder="Es. sonda ×10">
+        </label>
+        <label data-capture-range-row><input type="checkbox" data-capture-ranges> Scale per riga</label>
+      </div>
+      <div data-capture-advanced hidden>
+        <h3 data-capture-detail-label>Incertezza e fase</h3>
+        <div class="capture-detail-controls">
+          <label>Incertezza della misura <select data-capture-uncertainty>
+            <option value="off">Ometti</option>
+            <option value="auto">Calcola dalla scala</option>
+            <option value="manual">Inserisci σ misurata</option>
+          </select></label>
+          <label data-capture-phase-row hidden><input type="checkbox" data-capture-phase> Inserisci fase misurata</label>
+        </div>
+        <p class="capture-method" data-capture-method hidden></p>
+        <div class="capture-table-scroll capture-detail-table" data-capture-extra-scroll hidden>
+          <table data-capture-extra-table aria-label="Incertezze e fase per riga"></table>
+        </div>
+        <details class="capture-meters" data-capture-meters hidden>
+          <summary>Specifiche del multimetro</summary>
+          <p class="capture-method">Usa la specifica della portata effettiva. Seleziona «Calcola dalla scala» per ottenere σ.</p>
+          <div data-capture-meter-list></div>
+          <button type="button" class="button" data-capture-meter-add>Aggiungi portata</button>
+        </details>
+      </div>
+      <button type="button" class="button capture-clear" data-capture-clear hidden>Svuota serie</button>
+    </details>
+    <details class="capture-advanced" data-capture-estimates hidden>
+      <summary>Stime dalle misure</summary>
+      <dl data-capture-estimate-list></dl>
+      <div class="capture-tables" data-capture-summary-tables></div>
+    </details>
+    <details class="capture-advanced" data-capture-photos>
+      <summary>Foto e schermate</summary>
+      <label class="capture-photo-upload">Allega foto o schermata
+        <input type="file" data-capture-photo-input accept="image/jpeg,image/png,image/webp" multiple>
+      </label>
+      <ul class="capture-photo-list" data-capture-photo-list></ul>
+    </details>
+  </div>
+  <footer class="capture-footer">
+    <p data-capture-status role="status">Salvataggio automatico</p>
+    <button type="button" class="button primary" data-capture-analyse hidden>Apri in Analisi dati</button>
+  </footer>
+</dialog>
 <dialog class="workbench-dialog logbook-pdf-dialog" data-logbook-dialog aria-labelledby="logbookPdfTitle">
   <form>
     <div class="dialog-heading">
@@ -352,6 +439,7 @@
   </form>
 </dialog>
 <script defer src="comparison-workbench.js?v=20261211-lab-tools"></script>
+<script defer src="lab-capture-ui.js"></script>
 <script defer src="common-source-design.js"></script>
 <script defer src="student-dock.js"></script>
 <script defer src="student-tools.js"></script>

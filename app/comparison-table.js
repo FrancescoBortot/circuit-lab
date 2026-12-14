@@ -301,5 +301,35 @@
   }
   return table;
  }
- window.ComparisonTable={install,formatMeasurement,build,latex,printTable,thresholdNote,reportData};
+ function captureCells(row,sigma){
+  const cells=row.map(value=>typeof value==='number'?formatMeasurement(value,null,1).value:value??'');
+  for(let i=0;i<(sigma?.length||0);i+=2){
+   const [valueIndex,sigmaIndex]=sigma.slice(i,i+2);
+   if(Number.isFinite(row[valueIndex])&&row[sigmaIndex]>0){
+    const formatted=formatMeasurement(row[valueIndex],row[sigmaIndex],1);
+    cells[valueIndex]=formatted.value;cells[sigmaIndex]=formatted.uncertainty;
+   }
+  }
+  return cells;
+ }
+ function captureTable({title,head,rows,sigma,note}){
+  const section=document.createElement('section'),table=document.createElement('table');
+  const caption=document.createElement('caption');caption.textContent=title;
+  const line=(tag,cells)=>{
+   const tr=document.createElement('tr');
+   for(const value of cells){
+    const cell=document.createElement(tag);cell.textContent=value;
+    if(tag==='th')cell.scope='col';
+    tr.append(cell);
+   }
+   return tr;
+  };
+  const thead=document.createElement('thead'),body=document.createElement('tbody');
+  thead.append(line('th',head));
+  for(const row of rows)body.append(line('td',captureCells(row,sigma)));
+  table.append(caption,thead,body);section.append(table);
+  if(note){const text=document.createElement('p');text.textContent=note;section.append(text);}
+  return section;
+ }
+ window.ComparisonTable={install,formatMeasurement,build,latex,printTable,thresholdNote,reportData,captureCells,captureTable};
 })();

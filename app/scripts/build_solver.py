@@ -2,7 +2,7 @@
 from pathlib import Path
 import json
 ROOT = Path(__file__).resolve().parents[1]
-FILES = ['measurements.js', 'notebook-model.js', 'breadboard-layout.js', 'assembly-guide.js', 'rc-analysis.js', 'comparison-fits.js', 'comparison-data.js', 'ac-analysis.js', 'opamp-analysis.js', 'metrology.js', 'local-projects.js', 'semiconductors.js', 'free-model.js', 'bench-model.js', 'parameter-study.js', 'rc-model.js', 'radiation-model.js', 'extra-experiments.js', 'semiconductor-lab.js', 'guided-trials.js', 'lab-model.js', 'analysis-extensions.js', 'model-info.js', 'lab-quality.js', 'study-context.js', 'experiment-comparison.js',
+FILES = ['measurements.js', 'notebook-model.js', 'breadboard-layout.js', 'assembly-guide.js', 'rc-analysis.js', 'comparison-fits.js', 'comparison-data.js', 'ac-analysis.js', 'opamp-analysis.js', 'metrology.js', 'lab-capture-model.js', 'local-projects.js', 'semiconductors.js', 'free-model.js', 'bench-model.js', 'parameter-study.js', 'rc-model.js', 'radiation-model.js', 'extra-experiments.js', 'semiconductor-lab.js', 'guided-trials.js', 'lab-model.js', 'analysis-extensions.js', 'model-info.js', 'lab-quality.js', 'study-context.js', 'experiment-comparison.js',
          'latex-export.js', 'lab-files.js', 'xlsx-workbook.js', 'lab-xlsx.js']
 DISPATCH = '''
 self.onmessage = event => {

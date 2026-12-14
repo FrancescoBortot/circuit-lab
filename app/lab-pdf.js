@@ -10,7 +10,8 @@
   '²':tex`\textsuperscript{2}`,'⁻':tex`\textsuperscript{-}`,'ᴮ':tex`\textsuperscript{B}`,
   'ᴬ':tex`\textsuperscript{A}`,'ₒ':tex`\ensuremath{_{\mathrm{o}}}`,'′':tex`\ensuremath{\prime}`,
   '₀':tex`\ensuremath{_0}`,'₁':tex`\ensuremath{_1}`,'₂':tex`\ensuremath{_2}`,
-  'ₛ':tex`\ensuremath{_{\mathrm{s}}}`};
+  'ₛ':tex`\ensuremath{_{\mathrm{s}}}`,'ᴅ':tex`\ensuremath{_{\mathrm{D}}}`,
+  'ɢ':tex`\ensuremath{_{\mathrm{G}}}`,'꜀':tex`\ensuremath{_{\mathrm{C}}}`};
  const clean=value=>String(value??'').normalize('NFC').replace(/\s+/gu,' ').trim();
  const glyph=ch=>glyphs[ch]||(/^[\u00c0-\u00ff«»]$/u.test(ch)&&!['µ','×'].includes(ch)?ch:window.LatexExport.escape(ch));
  const escape=value=>Array.from(clean(value),glyph).join('');
@@ -93,8 +94,15 @@ ${body}
    tex`\endhead`,...striped,tex`\end{longtable}}`].join('\n');
   return [font+tex`\noindent\begin{tabular}{${columns}}`,header,...striped,tex`\end{tabular}\par}`].join('\n');
  }
- const benchTable=(bench,spanning=false)=>table(['Misure al banco','Valore'],
-  bench.map(([label,value,unit])=>[label,quantity(value,unit)]),{widths:[.70,.30],spanning});
+ function benchTable(bench,spanning=false){
+  const scale=bench.some(row=>row[3]);
+  const rows=bench.map(([label,value,unit,range,sigma])=>{
+   const reading=sigma>0?window.ComparisonTable.formatMeasurement(value,sigma,1):null;
+   return [label,quantity(reading?reading.value+' ± '+reading.uncertainty:value,unit),...(scale?[range||'']:[])];
+  });
+  return table(['Misure al banco','Valore',...(scale?['Scala']:[])],rows,
+   {widths:scale?[.50,.25,.25]:[.70,.30],spanning});
+ }
  const benchFits=bench=>bench.length<=8;
  function setup({schema,components,bench}){
   const parts=components.map(([name,value,unit])=>[name.split(' · ')[0],quantity(value,unit)]);
@@ -130,21 +138,40 @@ ${body}
 \parbox[t]{.24\linewidth}{\raggedleft\small\color{muted} ${escape(dateLabel)}}\regola`;
   const sections=[preamble];
   for(const [index,unit] of experiences.entries()){
-   const {entry,bench,analyses}=unit;
+   const {entry,bench,analyses,summaries=[],overlays=[],readings=[],photos=[]}=unit;
    const lead=[];
    if(index===0)lead.push(header);
    else lead.push(tex`\regola`);
    if(day||entry.name!==title)lead.push(tex`{\color{ink}\large\bfseries ${flowingText(entry.name)}\par}\vspace{1.4mm}`);
    lead.push(setup(unit));
-   const compact=benchFits(bench)&&analyses.every(beside);
+   const compact=benchFits(bench)&&analyses.every(beside)&&!summaries.length&&!overlays.length;
    const blocks=analyses.map(analysis);
    if(compact){
     sections.push(tex`\esperienza{${block(lead.join('\n'))}}{${blocks.join('\n')}}`);
    }else{
-    if(benchFits(bench)&&analyses.length&&beside(analyses[0]))lead.push(blocks.shift());
+    if(benchFits(bench)&&!summaries.length&&!overlays.length&&analyses.length&&beside(analyses[0]))lead.push(blocks.shift());
     sections.push(block(lead.join('\n')));
     if(!benchFits(bench))sections.push(benchTable(bench,true));
+    for(const summary of summaries){
+     const body=table(summary.head,summary.rows.map(row=>window.ComparisonTable.captureCells(row,summary.sigma)),
+      {spanning:summary.rows.length>12});
+     const heading=tex`\etichetta{${flowingText(summary.title)}}`;
+     const note=summary.note?tex`{\small\color{muted} ${flowingText(summary.note)}\par}`:'';
+     if(summary.rows.length>12)sections.push(heading,body,note);else sections.push(block([heading,body,note].join('\n')));
+    }
+    for(const overlay of overlays)
+     sections.push(block(tex`\etichetta{${flowingText(overlay.title)}}`+'\n'+image(overlay.file,tex`.82\linewidth`,64)));
     sections.push(...blocks);
+   }
+   for(const reading of readings){
+    sections.push(tex`\etichetta{${flowingText(reading.title)}}`);
+    sections.push(table(reading.head,reading.rows.map(cells=>cells.map(value=>
+     typeof value==='number'?quantity(value):String(value??''))),{spanning:true}));
+   }
+   for(const [index,photo] of photos.entries()){
+    const heading=index===0?tex`\etichetta{Foto e schermate}`+'\n':'';
+    sections.push(block(heading+image(photo.file,tex`\linewidth`,80)+'\n'+
+     tex`\centering\small\color{muted} ${flowingText(photo.title)}\par`));
    }
   }
   sections.push(tex`\end{document}`);

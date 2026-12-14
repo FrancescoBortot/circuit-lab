@@ -2,6 +2,7 @@
 (() => {
  'use strict';
  const D=window.ComparisonData,Workbook=window.LabXlsx,L=window.LabModel,Graphs=window.ComparisonGraphs;
+ const Capture=window.LabCaptureModel;
  const labels={
   time:['t','Uscita'],bode:['f','G'],charge:['Carica','Picco − baseline'],
   vtc:['Ingresso','Uscita'],diodeIV:['Tensione','Corrente'],mosOutput:['V DS','Drain'],
@@ -110,6 +111,21 @@
    host.remove();
   }
  }
+ async function capturePicture(group,plotStyle){
+  const host=document.createElement('div'),svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  host.className='logbook-plot-staging';host.setAttribute('aria-hidden','true');
+  host.append(svg);document.body.append(host);
+  const plot=new window.LabPlot(svg,()=>{});
+  try{
+   const config=Graphs.captureOverlay(group);
+   plot.set(config);
+   const design=new Map(config.series.map(series=>['trace:'+series.key,{shape:series.dash?'square':'circle',
+    ...(series.dash?{dash:'dash'}:{})}]));
+   return await bytes(window.PlotExport.build([{svg,plot,series:config.series,
+    xDisplay:group.logX?undefined:{unit:group.xUnit,factor:group.xFactor}}],
+   '',{style:plotStyle,compactReport:true,legendPosition:'bottom',preview:true,design}));
+  }finally{plot.destroy();host.remove();}
+ }
  async function prepare(doc,choice,metadata,onProgress=()=>{},signal){
   const plotStyle=metadata.plotStyle==='vtc'?'vtc':'laboratory';
   const files={},experiences=[];
@@ -124,6 +140,12 @@
     files[schema]=await bytes(window.GuidedLab.schematicForExport(context));
     const parts=componentsFor(context,entry,configured);
     const bench=Workbook.benchRows(context,entry),analyses=[];
+    const readings=Capture.partialTables(context,entry.id),summaries=Capture.reportTables(context,entry.id);
+    const groups=Capture.traceGroups(context,entry.id),grouped=new Set(groups.flatMap(group=>group.records||[])),overlays=[];
+    const photos=Capture.photos(context,entry.id).map((photo,j)=>{
+     const file='foto-'+index+'-'+j+'.jpg';files[file]=photo.bytes;
+     return {file,title:photo.title||photo.name};
+    });
     for(const [runIndex,run] of Workbook.runs(context,entry.id).entries()){
      signal?.throwIfAborted();
      const {points,format}=D.parse(run.raw,run.format),kind=format.kind;
@@ -144,7 +166,7 @@
      catch{fitUnavailable=true;}
      signal?.throwIfAborted();
      const imageName='analisi-'+index+'-'+runIndex+'.png';
-     const png=await picture(data,run,fit,format,plotStyle);
+     const png=grouped.has(run)&&!fit&&!data.curve.length?null:await picture(data,run,fit,format,plotStyle);
      if(png)files[imageName]=png;
      const fitScale=D.X[format.xUnit];
      const fitRange=fit?'Fit '+(fit.weighted?'pesato':'non pesato')+' · '+fit.count+' punti · '+
@@ -157,10 +179,21 @@
      const note=[fitRange,fitUnavailable?'Fit non disponibile per l’intervallo selezionato.':'',
       provenanceChanged?'Configurazione del circuito modificata dopo l’acquisizione.':'',
       !png&&kind==='diodeIV'?'La scala logaritmica richiede correnti positive.':''].filter(Boolean).join(' ');
+     if(format.captureRanges||format.captureAmplitudes){
+      const meta=format.captureRanges,raw=D.csvRows(run.raw,';').rows.slice(1);
+      const head=['Punto',...(format.captureAmplitudes||[]).map((unit,i)=>(i?'Vpp OUT':'Vpp IN')+' ('+unit+')'),...(meta?.labels||[])];
+      readings.push({title,head,rows:raw.map((row,i)=>[i+1,...(format.captureAmplitudes?row.slice(5,7):[]),
+       ...(meta?row.slice(meta.start,meta.start+meta.labels.length):[])])});
+     }
      analyses.push({title,conditions:run.conditions,estimates:estimatesFor(fit,kind),image:png?imageName:null,
       note,table:tableFor(data,format,fit)});
     }
-    experiences.push({entry,schema,components:parts,bench,analyses});
+    for(const [j,group] of groups.entries()){
+     signal?.throwIfAborted();
+     const file='tracce-'+index+'-'+j+'.png';
+     files[file]=await capturePicture(group,plotStyle);overlays.push({title:group.title,file});
+    }
+    experiences.push({entry,schema,components:parts,bench,analyses,summaries,overlays,readings,photos});
    }
    signal?.throwIfAborted();
    return {source:window.LabPdf.compose({...metadata,day:choice.day,experiences}),files};

@@ -18,6 +18,17 @@
  const xUnits=kind=>Object.hasOwn(unitsByAxis,kind)?unitsByAxis[kind]:[];
  const yUnits=kind=>kind==='vtc'?['Vpp','mVpp','V','mV','µV']:kind==='bode'?['V/V','dB','Ω']:currentKinds.includes(kind)?['A','mA','µA']:['V','mV','µV'];
  function parse(raw,format={}){if(typeof raw!=='string'||new TextEncoder().encode(raw).length>limits.maxBytes)throw Error('CSV ammesso fino a 750 kB.');const f={kind:'time',header:true,xColumn:0,yColumn:1,sigmaColumn:null,phaseColumn:null,phaseSigmaColumn:null,baselineColumn:null,xUnit:'ms',yUnit:'V',decimal:'.',delimiter:'auto',side:'right',independent:false,...format};
+ if(f.capture!==undefined&&f.capture!==true||
+    f.captureObservationsOnly!==undefined&&(f.captureObservationsOnly!==true||f.kind!=='time')||
+    f.captureAmplitudes!==undefined&&(f.kind!=='bode'||!Array.isArray(f.captureAmplitudes)||f.captureAmplitudes.length!==2||
+     f.captureAmplitudes.some(unit=>!['Vpp','mVpp'].includes(unit)))||
+    f.captureRanges!==undefined&&(!f.captureRanges||!Number.isInteger(f.captureRanges.start)||f.captureRanges.start<2||
+     f.captureRanges.start>12||!Array.isArray(f.captureRanges.labels)||f.captureRanges.labels.length>5||
+     f.captureRanges.labels.some(label=>typeof label!=='string'||label.length>40))||
+    f.captureDrive!==undefined&&(f.kind!=='vtc'||!['v1','v2','common'].includes(f.captureDrive))||
+    f.captureBench!==undefined&&(f.kind!=='time'||!['direct','probe'].includes(f.captureBench))||
+    f.captureBias!==undefined&&(!Number.isFinite(f.captureBias)||f.captureBias<0||f.captureBias>20||!['mosOutput','mosTransfer'].includes(f.kind)))
+  throw Error('Condizioni della misura non valide.');
  if(f.target!==undefined&&(f.kind!=='time'||!Object.hasOwn(channels,f.target)))throw Error('Nodo di confronto non valido.');
  const difference=f.subtractColumn!==undefined;
  if(difference&&(f.kind!=='time'||f.target||!Number.isInteger(f.subtractColumn)||f.subtractColumn<0||f.subtractColumn>40||[f.xColumn,f.yColumn,f.sigmaColumn].includes(f.subtractColumn)))throw Error('Seleziona due colonne diverse per CH1 e CH2, distinte da tempo e incertezza.');
@@ -35,10 +46,44 @@
    if(!Number.isFinite(ch1)||Math.abs(ch1)>1e15)throw Error('CH1 non valido alla riga '+(i+1));
    Object.assign(point,{ch1,ch2:y,y:y-ch1});
  }
- if(f.baselineColumn!==null){try{point.baseline=number(f.baselineColumn)*Y[f.yUnit];}catch(error){throw Error('Baseline mancante o non valida alla riga '+(i+1));}if(!Number.isFinite(point.baseline)||Math.abs(point.baseline)>1e15)throw Error('Baseline mancante o non valida alla riga '+(i+1));}if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>1e15||Math.abs(y)>1e15||Math.abs(point.y)>1e15||f.kind==='bode'&&(x<=0||f.yUnit!=='dB'&&y<0))throw Error('Valore non valido alla riga '+(i+1));for(const[key,col,scale]of [['sigma',f.sigmaColumn,Y[f.yUnit]],['phase',f.phaseColumn,1],['phaseSigma',f.phaseSigmaColumn,1]])if(col!==null&&String(row[col]??'').trim()){const n=number(col)*scale;if(!Number.isFinite(n)||(key==='sigma'||key==='phaseSigma')&&n<0)throw Error('Incertezza o fase non valida alla riga '+(i+1));point[key]=n;}return point;});
- if(points.length<2||points.length>limits.maxPoints||f.kind!=='charge'&&points.some((p,i)=>i&&p.x<points[i-1].x))throw Error('Servono 2–20 000 punti in ordine crescente. Le righe non vengono riordinate automaticamente.');return{raw,format:f,points,labels:f.header?table.rows[0]:[],name:'Dati personali'};
+ if(f.baselineColumn!==null&&(!f.capture||String(row[f.baselineColumn]??'').trim())){try{point.baseline=number(f.baselineColumn)*Y[f.yUnit];}catch(error){throw Error('Baseline mancante o non valida alla riga '+(i+1));}if(!Number.isFinite(point.baseline)||Math.abs(point.baseline)>1e15)throw Error('Baseline mancante o non valida alla riga '+(i+1));}if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>1e15||Math.abs(y)>1e15||Math.abs(point.y)>1e15||f.kind==='bode'&&(x<=0||f.yUnit!=='dB'&&y<0))throw Error('Valore non valido alla riga '+(i+1));for(const[key,col,scale]of [['sigma',f.sigmaColumn,Y[f.yUnit]],['phase',f.phaseColumn,1],['phaseSigma',f.phaseSigmaColumn,1]])if(col!==null&&String(row[col]??'').trim()){const n=number(col)*scale;if(!Number.isFinite(n)||(key==='sigma'||key==='phaseSigma')&&n<0)throw Error('Incertezza o fase non valida alla riga '+(i+1));point[key]=n;}return point;});
+ if(points.length<(f.capture?1:2)||points.length>limits.maxPoints||f.kind!=='charge'&&points.some((p,i)=>i&&p.x<points[i-1].x))throw Error('Servono '+(f.capture?'1':'2')+'–20 000 punti in ordine crescente.');return{raw,format:f,points,labels:f.header?table.rows[0]:[],name:'Dati personali'};
  }
- function validateStudy(s){if(s===undefined)return;if(!s||s.version!==1||!s.records||typeof s.records!=='object'||Array.isArray(s.records)||Object.keys(s.records).length>60)throw Error('Confronti sperimentali non validi.');
+ function validateCapture(capture){
+  const strings=(values,limit,length)=>Array.isArray(values)&&values.length<=limit&&
+   values.every(value=>typeof value==='string'&&value.length<=length);
+  if(!capture||typeof capture!=='object'||Array.isArray(capture)||Object.keys(capture).length>250)
+   throw Error('Raccolta delle misure non valida.');
+  for(const [key,state] of Object.entries(capture)){
+   if(!/^[a-z0-9-]+:[a-z0-9-]+$/.test(key)||key.length>80||!state||!['amplitudes','gain'].includes(state.mode)||
+     typeof state.conditions!=='string'||state.conditions.length>500||
+     state.showRanges!==undefined&&typeof state.showRanges!=='boolean'||
+     state.includePhase!==undefined&&typeof state.includePhase!=='boolean'||
+     state.uncertainty!==undefined&&!['off','auto','manual'].includes(state.uncertainty)||
+     state.inputs!==undefined&&!strings(state.inputs,3,48)||
+     state.meters!==undefined&&(!Array.isArray(state.meters)||state.meters.length>8||
+      !state.meters.every(meter=>strings(meter,7,48)&&meter.length===7&&
+       ['','voltage','current','resistance','capacitance'].includes(meter[1])&&/^(?:[xy]|\d{0,2})$/.test(meter[6])))||
+     state.defaultRanges!==undefined&&!strings(state.defaultRanges,3,48)||
+     !strings(state.units,32,12)||!strings(state.scales,32,48)||
+     !Array.isArray(state.rows)||state.rows.length>5000||!state.rows.every(row=>strings(row,12,48)))
+    throw Error('Sezione della raccolta non valida.');
+  }
+ }
+ function validateStudy(s){if(s===undefined)return;if(!s||s.version!==1||!s.records||typeof s.records!=='object'||Array.isArray(s.records)||Object.keys(s.records).length>220)throw Error('Confronti sperimentali non validi.');
+ if(s.capture!==undefined)validateCapture(s.capture);
+ if(s.photos!==undefined){
+  if(!s.photos||typeof s.photos!=='object'||Array.isArray(s.photos)||Object.keys(s.photos).length>40)
+   throw Error('Foto del quaderno non valide.');
+  for(const [id,photos] of Object.entries(s.photos)){
+   if(!/^[a-z0-9-]{1,60}$/.test(id)||!Array.isArray(photos)||photos.length>4||
+    photos.some(p=>!p||!/^[-a-z0-9]{1,40}$/.test(p.section)||typeof p.name!=='string'||p.name.length>96||
+     !Number.isInteger(p.width)||!Number.isInteger(p.height)||p.width<1||p.height<1||p.width>1600||p.height>1600||
+     typeof p.data!=='string'||p.data.length>190000||!p.data.startsWith('/9j/')||
+     p.data.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(p.data)))
+    throw Error('Foto del quaderno non valide.');
+  }
+ }
  if(s.active!==undefined&&(!s.active||typeof s.active!=='object'||Array.isArray(s.active)||
   Object.entries(s.active).some(([base,id])=>typeof id!=='string'||recordBase(id)!==base||!Object.hasOwn(s.records,id))))
   throw Error('Selezione dei confronti non valida.');

@@ -68,8 +68,9 @@
     return xml(`<worksheet xmlns="${main}" xmlns:r="${rel}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="1" zoomScale="90" workbookViewId="0">${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="14"/><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows}</sheetData>`+
       (sheet.filter?`<autoFilter ref="${sheet.filter}"/>`:'')+
       (merges.length?`<mergeCells count="${merges.length}">${merges.map(ref=>`<mergeCell ref="${ref}"/>`).join('')}</mergeCells>`:'')+
-      '<printOptions horizontalCentered="1"/><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="1"/>'+
-      ((sheet.charts.length||sheet.image)?'<drawing r:id="rId1"/>':'')+'</worksheet>');
+      '<printOptions horizontalCentered="1"/><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>'+
+      `<pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="${sheet.multiPage?0:1}"/>`+
+      ((sheet.charts.length||images(sheet).length)?'<drawing r:id="rId1"/>':'')+'</worksheet>');
   }
   const palette=['315D83','565C63'];
   function chartFile(sheet,chart){
@@ -88,17 +89,17 @@
       return `<c:ser><c:idx val="${i}"/><c:order val="${i}"/><c:tx><c:v>${escape(s.label)}</c:v></c:tx><c:spPr><a:ln w="25400">${line}</a:ln></c:spPr>${marker}${error}<c:xVal>${ref(s.xColumn??0,s.range)}</c:xVal><c:yVal>${ref(s.column,s.range)}</c:yVal><c:smooth val="0"/></c:ser>`;
     }).join('');
     const axis=(id,other,side,label,log)=>`<c:valAx><c:axId val="${id}"/><c:scaling>${log?'<c:logBase val="10"/>':''}<c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="${side}"/>${side==='l'?'<c:majorGridlines/>':''}${title(label)}<c:numFmt formatCode="General" sourceLinked="0"/><c:tickLblPos val="low"/><c:crossAx val="${other}"/><c:crosses val="min"/><c:crossBetween val="midCat"/></c:valAx>`;
-    return xml(`<c:chartSpace xmlns:c="${drawing}/chart" xmlns:a="${drawing}/main"><c:lang val="it-IT"/><c:chart>${title(chart.title)}<c:plotArea><c:layout/><c:scatterChart><c:scatterStyle val="lineMarker"/><c:varyColors val="0"/>${series}<c:axId val="501"/><c:axId val="502"/></c:scatterChart>${axis(501,502,'b',chart.x,chart.logX)}${axis(502,501,'l',chart.y,chart.logY)}</c:plotArea>${chart.series.length>1?'<c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend>':''}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>`);
+    return xml(`<c:chartSpace xmlns:c="${drawing}/chart" xmlns:a="${drawing}/main"><c:lang val="it-IT"/><c:chart>${title(chart.title)}<c:plotArea><c:layout/><c:scatterChart><c:scatterStyle val="lineMarker"/><c:varyColors val="0"/>${series}<c:axId val="501"/><c:axId val="502"/></c:scatterChart>${axis(501,502,'b',chart.x,chart.logX)}${axis(502,501,'l',chart.y,chart.logY)}</c:plotArea>${chart.legend||chart.series.length>1?'<c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend>':''}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>`);
   }
+  const images=sheet=>[sheet.image,...(sheet.photos||[])].filter(Boolean);
   function drawingFile(sheet){
     const point=(tag,c,r)=>`<xdr:${tag}><xdr:col>${c}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${r}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:${tag}>`;
     const charts=sheet.charts.map((chart,i)=>{
       const {x,y,endX,endY}=chart.box,n=i+1;
       return `<xdr:twoCellAnchor editAs="oneCell">${point('from',x,y)}${point('to',endX,endY)}<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${n}" name="${escape(chart.title)}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="${drawing}/chart"><c:chart r:id="rId${n}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`;
     }).join('');
-    const image=sheet.image;
-    const picture=image?`<xdr:oneCellAnchor>${point('from',6,5)}<xdr:ext cx="${image.width*9525}" cy="${image.height*9525}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${sheet.charts.length+1}" name="Schema elettrico"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${sheet.charts.length+1}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`:'';
-    return xml(`<xdr:wsDr xmlns:xdr="${drawing}/spreadsheetDrawing" xmlns:a="${drawing}/main" xmlns:c="${drawing}/chart" xmlns:r="${rel}">${charts}${picture}</xdr:wsDr>`);
+    const pictures=images(sheet).map((image,i)=>`<xdr:oneCellAnchor>${point('from',image.x??6,image.y??5)}<xdr:ext cx="${image.width*9525}" cy="${image.height*9525}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${sheet.charts.length+i+1}" name="${escape(image.name||'Schema elettrico')}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${sheet.charts.length+i+1}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`).join('');
+    return xml(`<xdr:wsDr xmlns:xdr="${drawing}/spreadsheetDrawing" xmlns:a="${drawing}/main" xmlns:c="${drawing}/chart" xmlns:r="${rel}">${charts}${pictures}</xdr:wsDr>`);
   }
   function build(sheets){
     const files={},overrides=[];
@@ -114,7 +115,7 @@
     for(const [i,sheet] of sheets.entries()){
       const n=i+1;
       part(`xl/worksheets/sheet${n}.xml`,'spreadsheetml.worksheet',worksheet(sheet));
-      if(!sheet.charts.length&&!sheet.image)continue;
+      if(!sheet.charts.length&&!images(sheet).length)continue;
       files[`xl/worksheets/_rels/sheet${n}.xml.rels`]=relationships([['drawing',`../drawings/drawing${n}.xml`]]);
       part(`xl/drawings/drawing${n}.xml`,'drawing',drawingFile(sheet));
       const chartLinks=sheet.charts.map(chart=>{
@@ -122,14 +123,14 @@
         part('xl/charts/'+file,'drawingml.chart',chartFile(sheet,chart));
         return ['chart','../charts/'+file];
       });
-      if(sheet.image){
-        const imageFile=`schema${n}.png`;
-        files['xl/media/'+imageFile]=sheet.image.bytes;
+      for(const [index,image] of images(sheet).entries()){
+        const imageFile=image.extension?`foto${n}-${index}.${image.extension}`:`schema${n}.png`;
+        files['xl/media/'+imageFile]=image.bytes;
         chartLinks.push(['image','../media/'+imageFile]);
       }
       files[`xl/drawings/_rels/drawing${n}.xml.rels`]=relationships(chartLinks);
     }
-    files['[Content_Types].xml']=xml('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>'+overrides.join('')+'</Types>');
+    files['[Content_Types].xml']=xml('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/>'+overrides.join('')+'</Types>');
     return F.zipWorkbook(files);
   }
   return {build,col};

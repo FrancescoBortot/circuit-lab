@@ -6,7 +6,22 @@
   const value=residual/sigma;return Number.isFinite(value)?value:null;
  };
  function interpolate(points,x,side){if(!points.length||x<points[0].x||x>points.at(-1).x)return null;let lo=0,hi=points.length;while(lo<hi){const m=(lo+hi)>>1;if(points[m].x<=x)lo=m+1;else hi=m;}let i=Math.max(0,lo-1);if(points[i].x===x){if(side==='left')while(i>0&&points[i-1].x===x)i--;return points[i].out;}const a=points[i],b=points[i+1];return b?a.out+(b.out-a.out)*(x-a.x)/(b.x-a.x):null;}
- function compare(doc,dataset){const d=D.parse(dataset.raw,dataset.format),kind=d.format.kind,currentCurve=D.currentKinds.includes(kind),free=doc.mode==='free',params=free?null:doc.circuits[L.CATALOG.find(c=>c.id===doc.experiment).type],model=free?F.clone(doc):L.circuit(doc),stamp=C.stamp(doc),warnings=[];let curve=[],theory,phase=()=>null,dcUnit='V',unit=currentCurve?'A':kind==='vtc'?'Vpp':kind==='bode'?d.format.yUnit:'V',target=d.format.target,paired=d.format.subtractColumn!==undefined;
+ function compare(doc,dataset){const d=D.parse(dataset.raw,dataset.format),kind=d.format.kind,currentCurve=D.currentKinds.includes(kind),free=doc.mode==='free',params=free?null:F.clone(doc.circuits[L.CATALOG.find(c=>c.id===doc.experiment).type]),model=free?F.clone(doc):L.circuit(doc),stamp=C.stamp(doc),warnings=[];let curve=[],theory,phase=()=>null,dcUnit='V',unit=currentCurve?'A':kind==='vtc'?'Vpp':kind==='bode'?d.format.yUnit:'V',target=d.format.target,paired=d.format.subtractColumn!==undefined;
+ const {captureDrive,captureBench,captureBias}=d.format;
+ if(d.format.captureObservationsOnly)throw Error('Acquisizione dei due ingressi. I dati sono disponibili nel grafico delle misure.');
+ if(params?.type==='difference'&&captureDrive)params.bodeInput=captureDrive;
+ if(params?.type==='rc'&&captureBench){
+  const probe=captureBench==='probe';
+  Object.assign(params,{instrument:captureBench,rg:50,scopeR:probe?1e7:1e6,scopeC:probe?12e-12:120e-12});
+  if(params.bench){
+   params.bench.mode='real';
+   for(const channel of params.bench.channels)Object.assign(channel,{enabled:true,kind:probe?'probe10':'direct',coupling:'dc'});
+  }
+ }
+ if(params?.type==='mos-iv'&&captureBias!==undefined){
+  if(kind==='mosOutput')params.wave1.level=captureBias*(params.gateMeter?1+params.gateR/1e7:1);
+  if(kind==='mosTransfer')params.drainBias=captureBias;
+ }
  if(target&&params?.type!=='precision-rectifier'||paired&&params?.type!=='bridge-rectifier')throw Error('Canale di confronto non disponibile per questo circuito.');
  if(target)warnings.push('Confronto sul nodo '+D.channelLabel(d.format)+' rispetto a GND.');
  if(paired)warnings.push('Vᴮ − Vᴬ = CH2 − CH1 sulla stessa riga. Le tensioni originali di A e B sono conservate. L’eventuale u fornita deve riferirsi alla differenza e includere le correlazioni.');

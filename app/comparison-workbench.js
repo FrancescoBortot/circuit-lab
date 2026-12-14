@@ -8,9 +8,14 @@
  const panels=new Map();
  let idSequence=0;
  const projectIdentity=doc=>doc.mode==='free'?'free:'+window.circuitEditor.projectEpoch:'guided:'+doc.session?.id+':'+doc.experiment;
- function open(){
+ function open({record,review=false}={}){
  const origin=projectIdentity(current()),existing=panels.get(origin);
- if(existing?.open){window.StudentDock?.activate(existing);return;}
+ if(existing?.open){
+  window.StudentDock?.activate(existing);
+  if(record)existing.selectSavedRecord(record);
+  if(review)existing.showCaptureReview();
+  return;
+ }
  const text=owner().snapshot();if(!text)return;
  const initial=JSON.parse(text),params=initial.mode==='free'?null:initial.circuits[L.CATALOG.find(c=>c.id===initial.experiment).type];
  const dialog=document.createElement('dialog'),suffix=panels.size?'-'+(++idSequence):'';
@@ -21,8 +26,46 @@
  dialog.innerHTML=`<div class="dialog-heading"><h2 id="comparisonTitle">Confronta misure raccolte in laboratorio</h2><button type="button" data-cmp-fullscreen aria-pressed="false">Schermo intero</button><button data-cmp-close aria-label="Chiudi confronto dati">×</button></div><div class="comparison-fields"><label>Tipo di confronto<select data-cmp-kind>${(L.semiconductor.is(params)?L.analyses(params).filter(([key])=>key!=='xy'):[['time','Transitorio · OUT rispetto a GND'],['bode','Bode · guadagno e fase'],['charge','Carica · picco rispetto alla baseline'],['vtc','VTC · ampiezze Vpp'],...(initial.mode==='free'?[['dc','Scansione DC']]:[])]).map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></label>${precision?'<label>Nodo misurato<select data-cmp-node><option value="">OUT · U1</option><option value="v2">V₂</option><option value="aux">Vₒ′ · U2</option></select></label>':''}${bridge?'<label>Dati del ponte<select data-cmp-bridge><option value="difference">Una colonna Vᴮ − Vᴬ</option><option value="pair">Due canali · CH1 su A, CH2 su B</option></select></label>':''}<label>Nome dei dati<input data-cmp-name maxlength="120" value="I miei dati"></label><label>Condizioni della misura<input data-cmp-conditions maxlength="500" placeholder="Segnale, frequenza, sonde, accoppiamento…"></label><label>Apri CSV<input type="file" data-cmp-file accept=".csv,.txt,.tsv,text/plain,text/csv"></label></div><textarea data-cmp-raw aria-label="Dati sperimentali CSV" placeholder="tempo_ms;tensione_V;u_V&#10;0;0;0.01&#10;1;3.16;0.01"></textarea><p data-cmp-instrument hidden role="status"></p><div class="comparison-fields"><label><input data-cmp-header type="checkbox" checked> Prima riga con intestazioni</label><label>Separatore<select data-cmp-delimiter><option value="auto">Automatico</option><option value=";">Punto e virgola</option><option value=",">Virgola</option><option value="tab">Tab</option></select></label><label>Decimali<select data-cmp-decimal><option value=".">Punto</option><option value=",">Virgola</option></select></label><label>Colonna asse X<input data-cmp-x type="number" min="1" max="41" value="1"></label><label><span data-cmp-y-label>Colonna misura</span><input data-cmp-y type="number" min="1" max="41" value="2"></label><label><span data-cmp-sigma-label>Colonna u standard (opzionale)</span><input data-cmp-sigma type="number" min="1" max="41"></label>${bridge?'<label data-cmp-pair hidden>Colonna CH1 · A<input data-cmp-subtract type="number" min="1" max="41" value="2"></label><label data-cmp-pair hidden>Unità CH1<select data-cmp-subtract-unit><option>V</option><option>mV</option><option>µV</option></select></label>':''}<label data-phase-field>Colonna fase (gradi, opzionale)<input data-cmp-phase type="number" min="1" max="41"></label><label data-phase-field>Colonna u fase (gradi, opzionale)<input data-cmp-phase-sigma type="number" min="1" max="40"></label><label>Unità X<select data-cmp-xunit></select></label><label><span data-cmp-yunit-label>Unità misura</span><select data-cmp-yunit></select></label><label>Ai fronti esatti<select data-cmp-side><option value="right">Valore subito dopo il fronte</option><option value="left">Valore subito prima del fronte</option></select></label></div><label><input type="checkbox" data-cmp-independent> Dichiaro indipendenti le incertezze standard inserite (contributi comuni non inclusi).</label><div data-cmp-baseline-fields hidden><div class="comparison-baseline-controls"><label>Tensione di uscita nel CSV<select data-cmp-reference><option value="relative">Picco già riferito alla baseline · ΔV</option><option value="absolute">Massimo assoluto Vmax + colonna baseline</option></select></label><label>Colonna baseline (stessa unità di Vmax)<input data-cmp-baseline type="number" min="1" max="41" step="1" disabled></label></div><p class="field-hint">Confrontiamo ΔV = Vmax − Vbase. Il CSV originale resta conservato. L’eventuale colonna u deve contenere l’incertezza di ΔV, includendo la baseline e le sue correlazioni.</p></div><p class="comparison-kind-note"></p><div class="flow-actions"><button data-cmp-import>Controlla e salva i miei dati</button><button data-cmp-run>Confronta col modello attuale</button><button data-cmp-csv disabled>CSV confronto</button><button data-cmp-report disabled>Relazione HTML</button><button data-cmp-png disabled>Grafici PNG</button><button data-cmp-svg disabled>Grafici SVG</button><button type="button" data-cmp-source disabled>Codice grafico</button><button type="button" data-cmp-a4 disabled>Relazione A4</button><button data-cmp-original disabled>CSV originale</button></div><p data-cmp-status role="status"></p><div data-cmp-summary></div><div class="comparison-plot"><svg data-cmp-plot="main" id="comparisonPlot" aria-label="Dati misurati e modello teorico"></svg></div><div class="comparison-plot"><svg data-cmp-plot="residual" id="comparisonResidualPlot" aria-label="Residui misura meno modello"></svg></div><div class="comparison-plot" data-cmp-phase-panel hidden><svg data-cmp-plot="phase" id="comparisonPhasePlot" aria-label="Fase misurata e fase del modello"></svg></div><div class="comparison-plot" data-cmp-phase-panel data-comparison-residual hidden><svg data-cmp-plot="phaseResidual" id="comparisonPhaseResidualPlot" aria-label="Scarti della fase"></svg></div><div class="comparison-table"></div>`;
  const contextLabel=document.createElement('p');contextLabel.className='comparison-context';contextLabel.textContent='Circuito: '+(initial.mode==='free'?initial.name:window.LabModel.CATALOG.find(c=>c.id===initial.experiment).name)+' · Le misure sono confrontate con i parametri attuali di questo circuito.';dialog.querySelector('.dialog-heading').after(contextLabel);const help=document.createElement('details');help.className='comparison-extra comparison-help';help.innerHTML='<summary>Quale confronto usare?</summary><p><strong>Questo pannello:</strong> confronta le tue misure con il modello del circuito attuale. Puoi adattare le misure con modelli lineari, esponenziali RC e oscillatori smorzati RLC a seconda dell’analisi. I dati restano nel progetto JSON.</p><p><strong>Confronto tra simulazioni:</strong> sovrappone curve calcolate in condizioni diverse; non importa misure.</p><p><strong>Fit RC:</strong> stima τ o la frequenza di taglio dalle misure RC, con residui e incertezze. Lo studio RC include anche il bilancio d’incertezza e i riferimenti teorici.</p><button data-open-rc>Apri lo studio specifico RC</button>';help.querySelector('button').addEventListener('click',()=>dialog.close());dialog.querySelector('.dialog-heading').after(help);for(const el of dialog.querySelectorAll('[id]'))el.id+=suffix;document.body.append(dialog);const $=s=>dialog.querySelector(s),tasks=new window.CircuitTasks();let dataset=null,result=null,resultDoc=null,revision=0,fileTicket=0,originalRaw=null,displayedRaw=null,wasInstrument=false;
  const shelf=document.createElement('div');shelf.className='comparison-shelf';
- shelf.innerHTML='<label>Confronti salvati<select data-cmp-collection></select></label><button type="button" data-cmp-new>Nuovo confronto</button><button type="button" data-cmp-duplicate>Duplica confronto</button>';
+ shelf.innerHTML='<label>Da Registra misure<select data-cmp-capture></select></label><label>Confronti salvati<select data-cmp-collection></select></label><button type="button" data-cmp-new>Incolla o apri CSV</button><button type="button" data-cmp-duplicate>Duplica confronto</button>';
  contextLabel.after(shelf);
+ const captureReview=document.createElement('details');captureReview.className='capture-tables comparison-capture-review';
+ const reviewHeading=document.createElement('summary');reviewHeading.textContent='Riepiloghi e tracce della raccolta';
+ const reviewContent=document.createElement('div');captureReview.append(reviewHeading,reviewContent);shelf.after(captureReview);
+ const reviewPlots=[];captureReview.hidden=true;
+ function clearReview(){
+  for(const plot of reviewPlots.splice(0))plot.destroy();
+  reviewContent.replaceChildren();
+ }
+ function refreshReview(){
+  clearReview();
+  const doc=current();
+  if(!sameContext()||doc.mode==='free'){captureReview.hidden=true;return;}
+  const tables=window.LabCaptureModel.reportTables(doc,doc.experiment);
+  const groups=window.LabCaptureModel.traceGroups(doc,doc.experiment);
+  captureReview.hidden=!tables.length&&!groups.length;
+  for(const table of tables)reviewContent.append(window.ComparisonTable.captureTable(table));
+  if(captureReview.open)for(const [index,group] of groups.entries()){
+   const section=document.createElement('section'),title=document.createElement('h3');
+   title.textContent=group.title;section.append(title);reviewContent.append(section);
+   const config=window.ComparisonGraphs.captureOverlay(group),legend=document.createElement('ul');
+   legend.className='capture-trace-legend';legend.setAttribute('aria-label','Tracce disponibili');
+   for(const trace of config.series){
+    const item=document.createElement('li'),stroke=document.createElement('span');
+    stroke.style.setProperty('--trace-color',trace.color);stroke.classList.toggle('dashed',Boolean(trace.dash));
+    item.append(stroke,trace.label);legend.append(item);
+   }
+   section.append(legend);
+   const host=document.createElement('div');host.className='comparison-plot';section.append(host);
+   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+   svg.id='comparison-capture-plot'+suffix+'-'+index;svg.setAttribute('aria-label',group.title);host.append(svg);
+   const chart=new window.LabPlot(svg,()=>{});reviewPlots.push(chart);
+   chart.set(config);chart.controls.querySelector('[data-ref-trace]')?.remove();
+  }
+ }
+ captureReview.addEventListener('toggle',refreshReview);
+ dialog.showCaptureReview=()=>{captureReview.open=true;refreshReview();
+  const pending=shelf.querySelector('[data-cmp-partial]');if(captureReview.hidden&&pending&&!pending.hidden)pending.open=true;
+ };
  let recordId=null,presentationTimer;
  const newId=base=>base+':run-'+(crypto.randomUUID?.()||Date.now().toString(36));
  const baseKey=()=>key(current(),$('[data-cmp-kind]').value,target());
@@ -30,9 +73,41 @@
   const select=$('[data-cmp-collection]'),entries=D.collections(current().comparisonStudy,baseKey());
   const empty=document.createElement('option');empty.textContent='Nuovo confronto';empty.value='';
   select.replaceChildren(empty,...entries.map(([value,entry])=>{
-   const option=document.createElement('option');option.value=value;option.textContent=entry.name;return option;
+   const option=document.createElement('option');option.value=value;option.textContent=entry.name+(value.includes(':run-logbook-')?' · raccolta':'');return option;
   }));
   select.value=recordId||'';$('[data-cmp-duplicate]').disabled=!dataset;
+  const capture=$('[data-cmp-capture]'),doc=current();
+  const id=doc.mode==='free'?null:doc.experiment;
+  const recorded=Object.entries(doc.comparisonStudy?.records||{}).filter(([key])=>id&&
+   key.startsWith(id+':')&&window.LabCaptureModel.isCapture(key));
+  const choice=(value,label)=>Object.assign(document.createElement('option'),{value,textContent:label});
+  capture.replaceChildren(choice('',recorded.length?'Scegli una prova':'Nessuna serie disponibile'),
+   ...recorded.map(([value,entry])=>choice(value,entry.name)));
+  capture.disabled=!recorded.length;
+  capture.closest('label').hidden=doc.mode==='free';
+  capture.value=recorded.some(([value])=>value===recordId)?recordId:'';
+  const partial=doc.mode==='free'?[]:window.LabCaptureModel.partialTables(doc,id);
+  const pending=shelf.querySelector('[data-cmp-partial]')||document.createElement('details');
+  pending.dataset.cmpPartial='';pending.hidden=!partial.length;
+  pending.replaceChildren();
+  if(partial.length){
+   const heading=document.createElement('summary');heading.textContent='Letture parziali';pending.append(heading);
+   for(const {title,head,rows} of partial){
+    const section=document.createElement('div'),label=document.createElement('strong');
+    label.textContent=title;section.append(label);
+    const table=document.createElement('table'),thead=document.createElement('thead'),body=document.createElement('tbody');
+    const header=document.createElement('tr');thead.append(header);
+    for(const text of head){const th=document.createElement('th');th.scope='col';th.textContent=text;header.append(th);}
+    for(const row of rows){
+     const line=document.createElement('tr');
+     for(const value of row){const cell=document.createElement('td');cell.textContent=value??'';line.append(cell);}
+     body.append(line);
+    }
+    table.append(thead,body);
+    section.append(table);pending.append(section);
+   }
+  }
+  if(!pending.isConnected)shelf.append(pending);
  }
  function modelSnapshot(doc){
   return JSON.stringify(doc.mode==='free'?{components:doc.components,wires:doc.wires,probes:doc.probes,settings:doc.settings}:
@@ -135,7 +210,9 @@
   if(!presentationDefaults||!dataset||!recordId||!sameContext())return;
   const presentation=readPresentation();
   if(JSON.stringify(presentation)===JSON.stringify(dataset.presentation||presentationDefaults))return;
-  const doc=current(),study=M.clone(doc.comparisonStudy),next={...study.records[recordId],presentation};
+  const doc=current(),study=M.clone(doc.comparisonStudy),saved=study?.records[recordId];
+  if(!saved||saved.raw!==dataset.raw||JSON.stringify(saved.format)!==JSON.stringify(dataset.format))return;
+  const next={...saved,presentation};
   study.records[recordId]=next;D.validateStudy(study);commit(doc,study);dataset=next;
  }
  function schedulePresentation(){
@@ -198,7 +275,7 @@
  }
  function status(message,error=false){
   const available=Boolean(dataset)&&sameContext();
-  $('[data-cmp-run]').disabled=!available;$('[data-cmp-import]').disabled=Boolean(dataset)||!sameContext();
+  $('[data-cmp-run]').disabled=!available||Boolean(dataset?.format.captureObservationsOnly);$('[data-cmp-import]').disabled=Boolean(dataset)||!sameContext();
   $('[data-cmp-import]').hidden=Boolean(dataset);
   $('[data-cmp-run]').textContent=result?'Ricalcola confronto':'Confronta col modello attuale';
   $('[data-cmp-status]').textContent=message;$('[data-cmp-status]').classList.toggle('field-error',error);
@@ -402,7 +479,21 @@
   }catch(error){status(error.message,true);return;}
   wizard?.show(dataset?2:0);if(dataset){drawPlots();$('[data-cmp-run]').click();}
  }
+ dialog.selectSavedRecord=id=>{
+  if(!dataset&&rawValue().trim()){
+   shelfOptions();status('La bozza è ancora aperta. Salvala prima di aprire la serie raccolta.');return;
+  }
+  const saved=current().comparisonStudy?.records[id];
+  if(!saved)return;
+  savePresentation();
+  $('[data-cmp-kind]').value=saved.format.kind;
+  if(precision)$('[data-cmp-node]').value=saved.format.target||'';
+  selectCollection(id);
+ };
  $('[data-cmp-collection]').addEventListener('change',()=>selectCollection($('[data-cmp-collection]').value));
+ $('[data-cmp-capture]').addEventListener('change',event=>{
+  if(event.target.value)dialog.selectSavedRecord(event.target.value);
+ });
  $('[data-cmp-new]').addEventListener('click',()=>selectCollection(''));
  $('[data-cmp-duplicate]').addEventListener('click',()=>{
   try{
@@ -431,20 +522,29 @@
   const active=sameContext();
   if(!active){
    fileTicket++;clearResult();status('Pannello di un’altra esperienza: torna al circuito indicato o chiudi e riaprilo. Bozza conservata.',true);
-  }else if(result&&C.stamp(current())!==result.modelStamp){
-   clearResult();status('Il circuito è cambiato: dati conservati, confronto da ricalcolare.');drawPlots();
-  }else if(!contextActive)status('Circuito del pannello attivo.');
+  }else{
+   const saved=dataset&&window.LabCaptureModel?.isCapture(recordId)&&current().comparisonStudy?.records[recordId];
+   if(saved&&(saved.raw!==dataset.raw||JSON.stringify(saved.format)!==JSON.stringify(dataset.format))){
+    loadKind({record:recordId});drawPlots();status('Misure aggiornate dalla raccolta.');
+   }else if(result&&C.stamp(current())!==result.modelStamp){
+    clearResult();status('Il circuito è cambiato: dati conservati, confronto da ricalcolare.');drawPlots();
+   }else if(!contextActive)status('Circuito del pannello attivo.');
+  }
   contextActive=active;
   wizard?.refreshGraph();wizard?.refreshTable();
  }
- for(const event of ['guided-lab-state','circuit-lab-document','circuit-lab-mode'])document.addEventListener(event,changed);dialog.addEventListener('close',()=>{leaveFullscreen();panels.delete(origin);document.removeEventListener('fullscreenchange',fullscreenChanged);try{savePresentation();}catch(error){window.circuitEditor.note(error.message,true);}fileTicket++;revision++;tasks.cancel();transientJob=null;fitTasks.cancel();plot.destroy();residual.destroy();phasePlot.destroy();phaseResidual.destroy();for(const event of ['guided-lab-state','circuit-lab-document','circuit-lab-mode'])document.removeEventListener(event,changed);dialog.remove();});
+ for(const event of ['guided-lab-state','circuit-lab-document','circuit-lab-mode'])document.addEventListener(event,changed);dialog.addEventListener('close',()=>{leaveFullscreen();panels.delete(origin);document.removeEventListener('fullscreenchange',fullscreenChanged);try{savePresentation();}catch(error){window.circuitEditor.note(error.message,true);}fileTicket++;revision++;tasks.cancel();transientJob=null;fitTasks.cancel();clearReview();plot.destroy();residual.destroy();phasePlot.destroy();phaseResidual.destroy();for(const event of ['guided-lab-state','circuit-lab-document','circuit-lab-mode'])document.removeEventListener(event,changed);dialog.remove();});
  if(precision){
    const select=$('[data-cmp-node]'),byProbe={'R2:a':'v2','U2:out':'aux'};
    const records=initial.comparisonStudy?.records||{};
    for(const option of select.options)if(records[key(initial,'time',option.value)])option.textContent+=' · dati salvati';
    select.value=byProbe[params.bench?.channels?.[1]?.target]||(records[key(initial,'time','')]?'':Object.keys(D.channels).find(channel=>records[key(initial,'time',channel)])||'');
  }
- const analysis=initial.mode==='free'?initial.settings.analysis:initial.analysis;$('[data-cmp-kind]').value=D.xUnits(analysis).length?analysis:'time';loadKind();detectInstrument();if(dataset){status('Dati salvati per questa analisi.');drawPlots();}wizard=window.ComparisonWizard?.install(dialog,{saved:Boolean(dataset),tableSpec,hasPlot:()=>plot.data.length>0,previewGraph:()=>{
+ const selected=initial.comparisonStudy?.records[record];
+ const analysis=selected?.format.kind||(initial.mode==='free'?initial.settings.analysis:initial.analysis);
+ $('[data-cmp-kind]').value=D.xUnits(analysis).length?analysis:'time';
+ if(selected&&precision)$('[data-cmp-node]').value=selected.format.target||'';
+ loadKind(selected?{record}:undefined);detectInstrument();if(dataset){status('Dati salvati per questa analisi.');drawPlots();}wizard=window.ComparisonWizard?.install(dialog,{saved:Boolean(dataset),tableSpec,hasPlot:()=>plot.data.length>0,previewGraph:()=>{
   const spec=graphExport();
   if(!spec)throw Error('Grafico da aggiornare. Torna al confronto e ricalcola.');
   const content=exportChoices.querySelector('[data-plot-content]');
@@ -454,6 +554,7 @@
   return exporter.build(spec.plots,spec.title,{...exporter.settings(exportChoices,spec),preview:true});
  },validate:()=>D.parse(rawValue(),options()),dirty:()=>{clearResult();dataset=null;$('[data-cmp-original]').disabled=true;status('Colonne o unità modificate: salva i dati prima del confronto.');}});(window.StudentDock?.open(dialog)||dialog.showModal());
  presentationDefaults=readPresentation();restorePresentation(dataset?.presentation);
+ if(review)dialog.showCaptureReview();else refreshReview();
  if(dataset)$("[data-cmp-run]").click();
 }
  document.addEventListener('click',e=>{if(e.target.closest('[data-open-comparison]'))open();});window.MeasurementComparison={open};

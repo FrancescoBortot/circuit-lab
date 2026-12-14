@@ -65,6 +65,7 @@
  captureReview.addEventListener('toggle',refreshReview);
  dialog.showCaptureReview=()=>{captureReview.open=true;refreshReview();
   const pending=shelf.querySelector('[data-cmp-partial]');if(captureReview.hidden&&pending&&!pending.hidden)pending.open=true;
+  const body=captureReview.closest('.comparison-stage-body');if(body)body.scrollTop=0;
  };
  let recordId=null,presentationTimer;
  const newId=base=>base+':run-'+(crypto.randomUUID?.()||Date.now().toString(36));

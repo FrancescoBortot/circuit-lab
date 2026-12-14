@@ -5,6 +5,10 @@ const assert=require('node:assert/strict');
 (async()=>{
  await waitFor(()=>env.GuidedLab.plotSnapshot());
  env.MeasurementComparison.open();fill('[data-cmp-raw]','t,V\n0,0\n0.001,1');
+ const comparisonScroll=document.querySelector('.comparison-stage-body');
+ for(const selector of ['.comparison-context','.comparison-shelf','.comparison-capture-review','[data-import-step="0"]'])
+  assert.ok(comparisonScroll.contains(document.querySelector(selector)),selector+' scrolls with the comparison content');
+ assert.equal(comparisonScroll.contains(document.querySelector('.comparison-dialog .dialog-heading')),false);
  click('[data-experiment="inverting"]');await flush();
  assert.equal(document.querySelector('[data-cmp-import]').disabled,true);
  assert.match(document.querySelector('[data-cmp-status]').textContent,/altra esperienza/);

@@ -83,7 +83,9 @@
   details.innerHTML='<summary>Tabella del confronto</summary>';details.append($('.comparison-table'));results.append(details,fileDetails);
   const controls=document.createElement('footer'),back=document.createElement('button'),next=document.createElement('button');
   controls.className='comparison-navigation';back.textContent='← Indietro';next.textContent='Continua →';controls.append(back,next);
-  const container=document.createElement('div');container.className='comparison-stage-body';container.append(...steps);
+  const container=document.createElement('div');container.className='comparison-stage-body';
+  const context=['.comparison-context','.comparison-shelf','.comparison-capture-review'].map($).filter(Boolean);
+  container.append(...context,...steps);
   $('.dialog-heading').after(nav);dialog.append(container,status,controls);status.setAttribute('role','status');
   function renderPreview(){
    const raw=$('[data-cmp-raw]').value;if(new TextEncoder().encode(raw).length>window.ComparisonData.limits.maxBytes)throw Error('Dati ammessi fino a 750 kB.');

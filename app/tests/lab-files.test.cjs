@@ -17,7 +17,7 @@ test('report and archive include notebook, comparison, assembly and semiconducto
  const html=F.report(doc,{date:'2026-11-22'});
  assert.match(html,/Esperienza guidata · giornate 5–6/);
  assert.match(html,/Tabella di verità DC/);
- assert.match(html,/Quaderno dell’esperienza/);
+ assert.match(html,/Note dell’esperienza/);
  assert.match(html,/Misura puntali: 4,98 V/);
  assert.match(html,/Misure sperimentali · Misure banco CMOS/);
  assert.match(html,/<th>Ascissa \(ms\)<\/th><th>Misura \(mV\)<\/th><th>u standard \(mV\)<\/th>/);

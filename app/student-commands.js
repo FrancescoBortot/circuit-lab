@@ -19,7 +19,7 @@
   const button=(name,target,terms)=>{if(target&&!target.disabled)add(name,()=>target.click(),terms);};
   add('Confronta misure raccolte in laboratorio',()=>window.MeasurementComparison.open(),'csv importa dati modello residui fit tabella');
   if(window.MeasurementGuideUI.available())add('Dove mettere i puntali',()=>window.MeasurementGuideUI.open(),'sonde collegamenti misura');
-  add('Quaderno dell’esperienza',()=>window.StudentNotebook.open(),'note appunti');
+  add('Note dell’esperienza',()=>window.StudentNotebook.open(),'quaderno appunti osservazioni');
   add('Parametri del circuito',()=>document.querySelector('[data-studio-settings]').click(),'componenti resistenza condensatore valori');
   add('Generatore e sonde',()=>document.querySelector('.student-more-tools [data-open-bench]').click(),'banco montaggio strumenti');
   add('Confronto A/B tra simulazioni',()=>window.LabWorkflow.comparison(),'curve affiancate sovrapposte riferimento');

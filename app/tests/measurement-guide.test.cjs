@@ -129,3 +129,26 @@ test('probe previews use the selected circuit variant without changing saved set
  assert.equal(doc.circuits[p.type],p);
  assert.equal(p.outputBuffer,true);
 });
+
+test('shared readings bind only the physical component used in the active montage',()=>{
+ const links=(id,params,preset)=>Guide.captureLinks(id,params,preset,L.semiconductor.DIODE_RANGES);
+ const component=(items,parameter)=>items.find(link=>link.parameter===parameter);
+ const rc=L.defaults('rc'),r=component(links('rc',rc),'R');
+ assert.equal(r.section.id,'banco');
+ assert.equal(r.row,0);
+ const mos=L.defaults('mos-iv');
+ assert.equal(component(links('mos-iv',mos),'gateR').row,0);
+ const pz=L.defaults('pz-shaper');
+ assert.equal(component(links('pz-shaper',pz,'fast'),'Rsh1').section.id,'rapido');
+ assert.equal(component(links('pz-shaper',pz,'compensated'),'Rsh1').section.id,'banco');
+ const final=L.defaults('noninverting');
+ assert.equal(component(links('noninverting',{...final,biasEnabled:true}),'Rgain').section.id,'banco');
+ assert.equal(component(links('noninverting',{...final,biasEnabled:false}),'Rgain').section.id,'senza-bias');
+ const diode=L.defaults('diode-iv');
+ assert.equal(component(links('diode-iv',diode,'forward-1u'),'R1').row,3);
+ assert.equal(component(links('diode-iv',diode,'forward-1m'),'R1').row,0);
+ assert.equal(component(links('diode-iv',diode,'forward'),'R1'),undefined);
+ const sweep=Guide.forCircuit(diode).find(step=>step.id==='diode-v');
+ assert.equal(Guide.captureTarget(links('diode-iv',diode,'forward'),sweep).section.id,'iv');
+ assert.equal(Guide.captureTarget(links('diode-iv',diode,'forward'),sweep).row,undefined);
+});

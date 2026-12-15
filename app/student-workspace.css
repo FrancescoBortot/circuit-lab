@@ -204,10 +204,10 @@ body[data-student-contrast=high]{--muted:#263c59;--line:#6c7f99;--soft:#fff;back
 .schematic-help-tip{background:#f0f4fc;border-radius:8px;padding:12px;font-size:12px}
 @media(max-width:600px){.schematic-help-grid{grid-template-columns:1fr}}
 
-.student-workbench .guided-workspace-heading{align-items:center;gap:6px 12px;padding:0 0 8px}
+.student-workbench .guided-workspace-heading{align-items:center;gap:8px 14px;padding:4px 0 12px}
 .guided-workspace-name{min-width:0}
-.guided-workspace-name h1{margin:0;font-size:18px;line-height:1.25}
-.guided-workspace-name span{display:block;margin-top:2px}
+.guided-workspace-name h1{margin:0;color:#163153;font-size:clamp(1.375rem,2vw,1.8rem);font-weight:750;line-height:1.15}
+.guided-workspace-name span{display:block;margin-top:5px;color:#4f6585;font-size:.875rem;font-weight:550;line-height:1.3}
 .guided-settings-shortcut{display:none}
 #appLayout.inspector-closed .workbench[data-workbench-view="plot"] .guided-settings-shortcut{display:inline-flex}
 .breadboard-guided-active #appLayout.inspector-closed .guided-settings-shortcut{display:none}
@@ -520,6 +520,8 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
 .measurement-guide-controls label{flex:0 1 290px;max-width:100%}
 .measurement-guide select{width:100%;min-width:0;text-overflow:ellipsis}
 .measurement-guide-entry{margin-top:7px}
+.measurement-guide-entry[hidden]{display:none}
+.measurement-guide .measure-capture-link{margin-top:8px;color:#28549a;background:transparent}
 .measurement-guide-entry input{width:10em;max-width:100%}
 .measurement-guide #meterStatus{color:#314d77}
 .measurement-probe-markers{pointer-events:none}
@@ -745,7 +747,11 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
 
 .comparison-shelf{display:flex;align-items:end;gap:6px;flex-wrap:wrap;margin:0 0 8px;flex:none}
 .comparison-shelf>label{display:grid;gap:3px;flex:1;min-width:145px;font-size:12px}
-.comparison-shelf :is(select,button){min-height:34px;max-width:100%;padding:5px 8px;border:1px solid #c9d6ec;border-radius:6px;background:#fff;color:#294469}
+.comparison-shelf :is(select,button,summary){min-height:34px;max-width:100%;padding:5px 8px;border:1px solid #c9d6ec;border-radius:6px;background:#fff;color:#294469}
+.comparison-record-actions{position:relative}
+.comparison-record-actions summary{cursor:pointer;line-height:22px}
+.comparison-record-actions:not([open]) > button{display:none}
+.comparison-record-actions button{position:absolute;inset-block-start:calc(100% + 4px);inset-inline-end:0;z-index:4;max-width:none;white-space:nowrap}
 .comparison-shelf [data-cmp-partial]{flex-basis:100%;font-size:.85rem;max-height:180px;overflow:auto}
 .comparison-shelf [data-cmp-partial] table{width:100%;border-collapse:collapse;margin:4px 0 9px}
 .comparison-shelf [data-cmp-partial] :is(th,td){text-align:left;padding:4px;border:1px solid #d5e0ef}

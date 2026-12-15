@@ -134,7 +134,7 @@
   const labels={prediction:'Previsione',observation:'Osservazione',explanation:'Spiegazione dello scarto',note:'Note del banco'},notes=Object.entries(labels).filter(([k])=>e[k]?.trim());
   const readings=Array.isArray(e.readings)?e.readings:[];
   if(!notes.length&&!readings.length)return'';
-  return'<h2>Quaderno dell’esperienza</h2>'+notes.map(([k,title])=>'<h3>'+esc(title)+'</h3><pre>'+esc(e[k])+'</pre>').join('')+(readings.length?'<h3>Letture annotate dal grafico</h3>'+tbl(['#','Analisi','Ascissa','Valori registrati','Data'],readings.map((r,i)=>[String(i+1),r.analysis,format(r.x,r.xUnit),(r.values||[]).map(v=>v.label+': '+format(v.value,v.unit)).join(' · '),r.date])):'');
+  return'<h2>Note dell’esperienza</h2>'+notes.map(([k,title])=>'<h3>'+esc(title)+'</h3><pre>'+esc(e[k])+'</pre>').join('')+(readings.length?'<h3>Letture annotate dal grafico</h3>'+tbl(['#','Analisi','Ascissa','Valori registrati','Data'],readings.map((r,i)=>[String(i+1),r.analysis,format(r.x,r.xUnit),(r.values||[]).map(v=>v.label+': '+format(v.value,v.unit)).join(' · '),r.date])):'');
  }
  function comparisonSection(doc,tbl,format){
   const prefix=(doc.mode==='free'?'free':doc.experiment)+':',entries=Object.entries(doc.comparisonStudy?.records||{}).filter(([k])=>k.startsWith(prefix));

@@ -6,7 +6,7 @@
  const $=name=>dialog.querySelector('[data-capture-'+name+']');
  const experience=$('experience'),recipe=$('section'),table=$('table'),status=$('status'),pageSize=16;
  let entry,section,state,dirty=false,page=0,timer,epoch,openingAnalysis,addingPhotos=false,hasSummary=false,ownsFullscreen=false;
- const lastRecipe=new Map();
+ const lastRecipe=new Map(),editedReadings=new Set();
  const option=(value,label)=>Object.assign(document.createElement('option'),{value,textContent:label});
  const groups=new Map();
  for(const item of L.CATALOG){
@@ -335,7 +335,7 @@
    const previous=lab.document().extraStudy?.records?.[entry.type]?.voltages;
    if(previous)state.rows=previous.map(value=>[value==null?'':String(value)]);
   }
-  page=0;dirty=false;render();
+  page=0;dirty=false;editedReadings.clear();render();
   say(saved?'Misure salvate':'');
  }
  function selectEntry(id){
@@ -487,7 +487,13 @@
    }catch(error){draft=true;message='Bozza salvata. '+error.message;}
   }
   try{
-   lab.updateStudies({comparisonStudy:study,...(extraStudy?{extraStudy}:{})});dirty=false;renderEstimates();updateAction();
+   const updates={comparisonStudy:study,...(extraStudy?{extraStudy}:{})};
+   const warnings=section.fields?lab.updateCapture(entry.id,section,state,updates,editedReadings):[];
+   if(!section.fields)lab.updateStudies(updates);
+   if(warnings.length){
+    message='Letture salvate. Valore fuori intervallo per il modello: '+warnings.join(', ')+'.';draft=true;
+   }
+   dirty=false;editedReadings.clear();renderEstimates();updateAction();
    if(!lab.storageState().ok){say('Misure nella sessione attuale. Scarica il progetto JSON per conservarle.',true);}
    else say(message,draft);
    return true;
@@ -502,6 +508,7 @@
   const data=state.rows[row];
   while(data.length<=column)data.push('');
   data[column]=value;
+  if(section.fields&&column===0)editedReadings.add(row);
  }
  function focus(row,column){
   dialog.querySelector('[data-row="'+row+'"][data-col="'+column+'"]')?.focus();
@@ -519,10 +526,18 @@
   if(state.uncertainty==='auto'&&!A.canEstimate(section,mode))state.uncertainty='off';
   render();change();
  }
- launch.addEventListener('click',()=>{
+ function openAt(id,sectionId,row,returnTo=launch){
   if(dialog.open||!lab.snapshot())return;
-  epoch=lab.projectEpoch();openingAnalysis=false;selectEntry(lab.document().experiment);dialog.showModal();
- });
+  epoch=lab.projectEpoch();openingAnalysis=false;selectEntry(id);
+  const target=A.sections(id).find(item=>item.id===sectionId&&!item.legacy);
+  if(target&&target!==section){section=target;recipe.value=target.id;load();}
+  opener=returnTo;
+  dialog.showModal();
+  if(Number.isInteger(row))focus(row,0);
+ }
+ let opener=launch;
+ launch.addEventListener('click',()=>openAt(lab.document().experiment));
+ window.LabCaptureUI={openAt};
  experience.addEventListener('change',()=>{
   const id=experience.value;
   if(save())selectEntry(id);else experience.value=entry.id;
@@ -703,7 +718,7 @@
  dialog.addEventListener('close',()=>{
   if(dialog.open)return;
   closeGuide();leaveFullscreen();clearTimeout(timer);
-  if(!openingAnalysis)launch.focus({preventScroll:true});
+  if(!openingAnalysis)(opener.isConnected&&!opener.closest('[hidden]')?opener:launch).focus({preventScroll:true});
  });
  $('analyse').addEventListener('click',()=>{
   if(!save())return;

@@ -43,7 +43,7 @@
   if(!d){
    d=document.createElement('dialog');d.id='studentMeasurements';d.className='workbench-dialog';
    d.setAttribute('aria-labelledby','studentMeasurementsTitle');
-   d.innerHTML='<div class="dialog-heading"><div><h2 id="studentMeasurementsTitle">Misure</h2><p data-measure-context></p></div><button type="button" class="icon-button" data-measure-close aria-label="Chiudi misure">×</button></div><div class="measure-menu" data-measure-list></div>';
+   d.innerHTML='<div class="dialog-heading"><div><h2 id="studentMeasurementsTitle">Analisi</h2><p data-measure-context></p></div><button type="button" class="icon-button" data-measure-close aria-label="Chiudi analisi">×</button></div><div class="measure-menu" data-measure-list></div>';
    document.body.append(d);
    d.addEventListener('click',e=>{
     if(e.target.closest('[data-measure-close]')){d.close();return;}
@@ -51,10 +51,8 @@
     if(!id)return;
     try{
      const doc=JSON.parse(text()),analysis=doc.mode==='free'?doc.settings.analysis:doc.analysis;
-     if(id==='tips'){d.close();window.MeasurementGuideUI.open();}
-     else if(id==='comparison')window.MeasurementComparison.open();
+     if(id==='comparison')window.MeasurementComparison.open();
      else if(id==='curves')comparison();
-     else if(id==='notebook')window.StudentNotebook.open();
      else if(id==='rc')window.rcWorkbench.open();
      else if(id==='ac')window.acWorkbench.open();
      else if(id==='opamp')window.opampWorkbench.open({plot:analysis==='bode'?'bandwidth':'vtc'});
@@ -69,11 +67,9 @@
    const doc=editor().active?window.FreeModel.clone(editor().doc):window.GuidedLab.document();
    const tools=W.measurements(doc);
    const groups=[
-    ['Puntali e dati',[
-     ...(window.MeasurementGuideUI?.available()?[{id:'tips',label:'Posizione dei puntali'}]:[]),
-     {id:'comparison',label:'Confronta misure raccolte in laboratorio'},
-     ...tools.filter(item=>item.id==='data'),
-     {id:'notebook',label:'Quaderno dell’esperienza'}
+    ['Dati sperimentali',[
+     ...(doc.mode==='free'?[{id:'comparison',label:'Confronta misure raccolte in laboratorio'}]:[]),
+     ...tools.filter(item=>item.id==='data')
     ]],
     ['Analisi e confronti',[
      ...tools.filter(item=>item.id!=='data'),

@@ -1,8 +1,8 @@
 /* The suggested probe connections refer to circuit terminals, never fixed breadboard coordinates. */
 (function(root,factory){
- if(typeof module==='object'&&module.exports)module.exports=factory(require('./breadboard-model'),require('./breadboard-render'));
- else root.MeasurementGuide=factory(root.BreadboardModel,root.BreadboardRender);
-})(globalThis,function(B,R){
+ if(typeof module==='object'&&module.exports)module.exports=factory(require('./breadboard-model'),require('./breadboard-render'),require('./lab-capture-model'));
+ else root.MeasurementGuide=factory(root.BreadboardModel,root.BreadboardRender,root.LabCaptureModel);
+})(globalThis,function(B,R,A){
  'use strict';
  const point=(ref,label,role)=>({ref,label,role});
  const voltage=(id,title,red,redLabel,black='V1:n',blackLabel='GND',detail='')=>({
@@ -442,6 +442,39 @@
     points:roles?step.points.filter(point=>roles.includes(point.role)):step.points}]:[];
   });
  }
+ function captureLinks(experiment,params,preset,diodeRanges=[]){
+  const fast=experiment==='pz-shaper'&&preset==='fast';
+  const diodeIndex=diodeRanges.findIndex(range=>range.key===preset);
+  const diodeField=diodeIndex<0?-1:diodeRanges.length-1-diodeIndex;
+  return A.sections(experiment).filter(section=>!section.legacy).flatMap(section=>
+   forCapture(experiment,section.id,params).map(step=>{
+    const row=step.field;
+    let parameter=step.parameter==='RG'?'gateR':step.parameter;
+    if(experiment==='diode-iv'&&section.id==='banco'&&row===diodeField){
+     parameter='R1';
+     step={...step,id:'value-R1',parameter,units:'Ω'};
+    }
+    if(section.id==='banco'&&step.units==='V'&&(step.points[0]?.ref==='VDD:p'||step.id==='q-supply')){
+     parameter='VDD';
+     if(!step.id)step={...step,id:'value-VDD',parameter};
+    }
+    if(experiment==='pz-shaper'&&['Rsh1','Rsh2'].includes(parameter)&&fast!==(section.id==='rapido'))parameter=undefined;
+    if(experiment==='noninverting'&&['Ri','Rgain'].includes(parameter)&&Boolean(params.biasEnabled)!==(section.id==='banco'))parameter=undefined;
+    return {section,step,row,parameter:section.fields&&Number.isInteger(row)&&Number.isFinite(params[parameter])?parameter:undefined};
+   }));
+ }
+ function captureTarget(links,step){
+  const samePoints=match=>match.step.points.length>0&&match.step.points.length===step.points.length&&
+   match.step.points.every((point,i)=>point.role===step.points[i].role&&point.ref===step.points[i].ref);
+  const matches=links.filter(link=>(link.step.id&&link.step.id===step.id)||samePoints(link));
+  const equivalent=matches.filter(link=>link.section.fields&&Number.isInteger(link.row)&&
+   (link.parameter&&step.parameter||step.units&&link.step.units===step.units&&samePoints(link)));
+  const exact=equivalent.filter(link=>link.parameter||!step.parameter&&link.step.id===step.id);
+  if(exact.length===1)return exact[0];
+  if(equivalent.length===1&&!step.parameter)return equivalent[0];
+  const first=(exact.length?exact:matches)[0];
+  return first?{section:first.section}:null;
+ }
  function captureContext(doc,type,step){
   if(!step.view)return doc;
   return {...doc,analysis:step.view.analysis??doc.analysis,
@@ -477,5 +510,5 @@
    return {...p,hole:target,point:geometry.point(target),sameStrip:!available};
   })};
  }
- return {forCircuit,forCapture,captureContext,boardPoints};
+ return {forCircuit,forCapture,captureLinks,captureTarget,captureContext,boardPoints};
 });

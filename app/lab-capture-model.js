@@ -489,6 +489,18 @@
   const si=value*(column===0?(factors[state.units[index]]||1):1);
   return Number.isFinite(si)?si:null;
  }
+ function sameReading(a,b){
+  return a===b||a!==null&&b!==null&&Math.abs(a-b)<=1e-12*Math.max(Math.abs(a),Math.abs(b));
+ }
+ function withReading(section,state,index,value,preferredUnit){
+  const next=structuredClone(state||defaults(section)),def=section.fields[index];
+  const savedUnit=state?.units[index];
+  const unit=def.units.includes(savedUnit)?savedUnit:def.units.includes(preferredUnit)?preferredUnit:def.initial;
+  while(next.rows.length<=index)next.rows.push([]);
+  next.units[index]=unit;
+  next.rows[index][0]=String(Number((value/(factors[unit]||1)).toPrecision(12)));
+  return next;
+ }
  function rcSummary(doc){
   const banks=doc.comparisonStudy?.capture||{},get=(section,i)=>numericReading(banks['rc:'+section],i);
   const resistance=get('banco',0),capacitance=get('banco',1),frequency=get('taglio',2);
@@ -806,6 +818,6 @@
   return rows;
  }
  return {sections,slot,base,recordId,isCapture,columns,rangeColumns,auxiliaryColumns,canEstimate,detailsFor,automaticSigma,
-  scalarSigma,defaults,toDataset,partialTables,photos,suggestedInputs,truthVoltages,bankRows,results,clipboardLogbook,clipboard,number,
+  scalarSigma,defaults,numericReading,sameReading,withReading,toDataset,partialTables,photos,suggestedInputs,truthVoltages,bankRows,results,clipboardLogbook,clipboard,number,
   reportTables,traceGroups,meterTargets,meterFunctions,instrumentNames,instrumentFor,meterScales,scaleUnit,scaleChanges,seriesReadingSigma,sameMeterScale,horizontalUnit,instrumentsFor};
 });

@@ -1,6 +1,6 @@
 (() => {
  'use strict';
- const lab=window.GuidedLab,board=window.BreadboardWorkbench,guide=window.MeasurementGuide;
+ const lab=window.GuidedLab,board=window.BreadboardWorkbench,guide=window.MeasurementGuide,A=window.LabCaptureModel;
  const $=s=>document.querySelector(s),button=$('#openMeasureGuide');
  const expanded=value=>{for(const entry of [button,$('[data-probe-guide-menu]')])entry?.setAttribute('aria-expanded',String(value));};
  const panel=document.createElement('section');
@@ -20,17 +20,18 @@
   <form class="measurement-guide-entry" hidden>
    <label>Lettura al banco <input id="meterReading" type="text" inputmode="decimal" aria-describedby="meterStatus"></label>
    <label>Unità <select id="meterUnit"></select></label>
-   <button type="submit">Annota nel quaderno</button>
+   <button type="submit">Aggiungi alle note</button>
    <button type="button" data-use-value hidden>Usa nel modello</button>
   </form>
+  <button type="button" class="measure-capture-link" data-measure-capture>Apri Registra misure</button>
   <p id="meterStatus" role="status"></p>`;
  const field=s=>panel.querySelector(s);
  const choice=field('[data-measure-choice]'),reading=field('#meterReading'),unit=field('#meterUnit');
  const schematicStage=$('#schematicStage'),boardWrap=$('.bb-board-wrap');
- const status=field('#meterStatus');
+ const status=field('#meterStatus'),captureButton=field('[data-measure-capture]'),saveButton=field('button[type=submit]');
  const boardWorkbench=$('.bb-workbench');
  const narrowViewport=window.matchMedia('(max-width:760px)');
- let active=false,scope='',currentId='',steps=[],location=null,frame=null;
+ let active=false,scope='',currentId='',steps=[],location=null,frame=null,target=null,readingScope='',editingReading=false;
  const unitOptions={V:[[1,'V'],[1e-3,'mV']],A:[[1e-3,'mA'],[1e-6,'µA'],[1,'A']],
   Ω:[[1,'Ω'],[1e3,'kΩ'],[1e6,'MΩ']],F:[[1e-9,'nF'],[1e-12,'pF'],[1e-6,'µF'],[1e-3,'mF']]};
  const colors=['#af2755','#245a96','#526071','#087d65'];
@@ -130,7 +131,13 @@
  function update(){
   const onBoard=board.isActive(),free=window.circuitEditor.active;
   const doc=lab.document(),params=lab.parameters(),key=doc.session?.id+':'+doc.experiment;
+  const links=free?[]:lab.captureLinks(doc.experiment,params);
   const next=free?[]:guide.forCircuit(params);
+  const ids=new Set(next.map(step=>step.id));
+  for(const {step,parameter} of links){
+   if(!parameter||!step.id||ids.has(step.id)||Object.entries(step.view?.parameters||{}).some(([key,value])=>params[key]!==value))continue;
+   ids.add(step.id);next.push(step);
+  }
   button.hidden=!next.length||onBoard&&boardWorkbench.classList.contains('physical-mode');
   const menuEntry=$('[data-probe-guide-menu]');if(menuEntry)menuEntry.hidden=button.hidden;
   if(scope!==key){if(scope)close();scope=key;currentId='';}
@@ -150,17 +157,30 @@
    choice.value=currentId;
   }
   const step=steps.find(s=>s.id===currentId);
-  if(unit.dataset.measure!==step.id||unit.dataset.base!==step.units){
-   reading.value='';status.textContent='';
+  target=guide.captureTarget(links,step);
+  const row=target?.row,section=target?.section;
+  const readingKey=[key,step.id,step.units,section?.id,row].join(':');
+  if(readingScope!==readingKey){
+   readingScope=readingKey;editingReading=false;reading.value='';status.textContent='';
    unit.dataset.measure=step.id;unit.dataset.base=step.units||'';
    unit.replaceChildren(...(unitOptions[step.units]||[]).map(([factor,label])=>{
     const option=document.createElement('option');option.value=String(factor);option.textContent=label;return option;
    }));
   }
+  if(Number.isInteger(row)&&!editingReading){
+   const saved=doc.comparisonStudy?.capture?.[A.slot(doc.experiment,section)];
+   const value=A.numericReading(saved,row);
+   if(value!==null&&unit.options.length){
+    const sameUnit=[...unit.options].find(option=>option.textContent===saved.units[row]);
+    if(sameUnit)unit.value=sameUnit.value;
+    reading.value=String(Number((value/Number(unit.value)).toPrecision(12)));
+   }else reading.value='';
+  }
+  saveButton.textContent=Number.isInteger(row)?'Registra lettura':'Aggiungi alle note';
   const nextButton=field('[data-next]');
   nextButton.hidden=steps.indexOf(step)===steps.length-1;
   field('form').hidden=!step.units;
-  field('[data-use-value]').hidden=!step.parameter;
+  field('[data-use-value]').hidden=!step.parameter||Boolean(target?.parameter);
   field('[data-meter-compare]').hidden=!['gate-before','gate-after'].includes(step.id);
   field('[data-measure-mode]').textContent=step.mode;
   field('[data-measure-detail]').textContent=step.detail||'Collega i puntali ai punti evidenziati.';
@@ -201,6 +221,9 @@
  });
  field('[data-close]').addEventListener('click',()=>close(true));
  field('[data-meter-compare]').addEventListener('click',()=>$('#compareLabTransients').click());
+ captureButton.addEventListener('click',()=>window.LabCaptureUI.openAt(lab.document().experiment,target?.section.id,target?.row,captureButton));
+ reading.addEventListener('input',()=>{editingReading=true;});
+ unit.addEventListener('change',()=>{editingReading=true;});
  function measuredValue(){
   const value=window.StudentTools.quantity(reading.value,Number(unit.value),unit.selectedOptions[0]?.textContent);
   if(!Number.isFinite(value)||(['Ω','F'].includes(unit.dataset.base)&&value<=0))throw Error('Inserisci una lettura valida.');
@@ -217,9 +240,18 @@
    if(location?.detail)positions.push(location.detail);
    const stamp=new Date().toLocaleString('it-IT');
    const note=stamp+' · '+step.title+' · '+window.LabModel.format(value,step.units,8)+' · '+positions.join(' / ')+(trial.label?' · '+trial.label:'');
-   lab.updateStudies({notebookStudy:N.notes(study,key,{note:[page.note,note].filter(Boolean).join('\n')})});
+   const update={notebookStudy:N.notes(study,key,{note:[page.note,note].filter(Boolean).join('\n')})};
+   if(Number.isInteger(target?.row)){
+    const {section,row}=target,saved=doc.comparisonStudy?.capture?.[A.slot(doc.experiment,section)];
+    const state=A.withReading(section,saved,row,value,unit.selectedOptions[0]?.textContent);
+    const warnings=lab.updateCapture(doc.experiment,section,state,update,new Set([row]));
+    status.textContent=warnings.length?'Lettura registrata. Valore fuori intervallo per il modello.':'Lettura salvata in Registra misure.';
+   }else{
+    lab.updateStudies(update);
+    status.textContent='Lettura e posizione salvate nelle Note dell’esperienza.';
+   }
+   editingReading=false;
    document.dispatchEvent(new CustomEvent('guided-bench-note',{detail:{key,id:study.id}}));
-   status.textContent='Lettura e posizione salvate nelle Note del quaderno.';
   }catch(error){status.textContent=error.message;}
  });
  field('[data-use-value]').addEventListener('click',()=>{

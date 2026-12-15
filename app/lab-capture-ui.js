@@ -196,8 +196,10 @@
  }
  function checkLabel(issue){
   if(issue.reason==='numero')return 'Controlla il formato del numero.';
+  if(issue.reason==='positivo')return 'Per il Bode serve un’ampiezza maggiore di zero.';
   if(issue.reason==='scala')return 'La lettura supera la scala indicata ('+issue.scale+').';
-  return 'Intervallo indicativo da '+limitFormat.format(issue.low)+' a '+limitFormat.format(issue.high)+' '+issue.unit+'.';
+  return (issue.magnitude?'Modulo indicativo da ':'Intervallo indicativo da ')+
+   limitFormat.format(issue.low)+' a '+limitFormat.format(issue.high)+' '+issue.unit+'.';
  }
  function showCheckMessage(target){
   const detail=target?.hasAttribute('data-review-reading')?target.title:singleWarning;

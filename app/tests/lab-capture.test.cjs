@@ -309,11 +309,14 @@ test('plausibility checks distinguish conversion errors from normal Shaper and r
  const shaper=section('shaper','banco'),state=A.defaults(shaper);
  state.rows=[['15'],['-15'],['148,11'],['10'],['66'],['2200'],['65'],[''],['0']];
  assert.deepEqual(A.checkReadings('shaper',shaper,state),{issues:[],checked:8});
- state.units[4]='nF';
  state.rows[1]=['15'];
+ assert.equal(A.checkReadings('shaper',shaper,state).issues.length,0);
+ state.units[4]='nF';
+ state.rows[1]=['150'];
  const before=JSON.stringify(state);
  let result=A.checkReadings('shaper',shaper,state);
  assert.deepEqual(result.issues.map(({row,reason})=>[row,reason]),[[1,'intervallo'],[4,'intervallo']]);
+ assert.equal(result.issues[0].magnitude,true);
  assert.ok(Math.abs(result.issues[1].high-22)<1e-12);
  assert.equal(JSON.stringify(state),before);
  state.rows[4]=['0,066'];
@@ -338,4 +341,23 @@ test('plausibility checks preserve signed waveforms, partial rows and intermedia
  const bank=section('rc','banco');
  const rc={...A.defaults(bank),rows:[['20']],scales:['6 kΩ'],instruments:['agilent']};
  assert.equal(A.checkReadings('rc',bank,rc).issues[0].reason,'scala');
+});
+
+
+test('checks follow the amplitude conventions of Bode and VTC regardless of display units',()=>{
+ const bode=section('rc','bode');
+ const amplitudes={...A.defaults(bode),rows:[['100','1','0'],['200','','0,1'],['300','1','0,2']],inputs:['0']};
+ assert.deepEqual(A.checkReadings('rc',bode,amplitudes).issues.map(({row,column,setup,reason})=>[row,column,setup,reason]),
+  [[0,2,undefined,'positivo'],[undefined,undefined,0,'positivo']]);
+ amplitudes.inputs=['1'];
+ amplitudes.rows.shift();
+ assert.equal(A.checkReadings('rc',bode,amplitudes).issues.length,0);
+ assert.equal(A.toDataset(bode,amplitudes).points.length,2);
+ const impedance={...A.defaults(bode,'gain'),units:['Hz','Ω'],rows:[['100','0'],['200','20'],['300','-20']]};
+ assert.deepEqual(A.checkReadings('rc',bode,impedance).issues.map(({row,column})=>[row,column]),[[2,1]]);
+ const vtc=section('bandwidth','vtc');
+ const transfer={...A.defaults(vtc),units:['Vpp','mV'],rows:[['0','0'],['1','-300'],['2','1000']]};
+ assert.deepEqual(A.checkReadings('bandwidth',vtc,transfer).issues.map(({row,column})=>[row,column]),[[1,1]]);
+ const logic=section('cmos-inverter','banco');
+ assert.deepEqual(A.checkReadings('cmos-inverter',logic,{...A.defaults(logic),rows:[['5'],['50']]}).issues.map(issue=>issue.row),[1]);
 });

@@ -14,7 +14,7 @@
  const t=(name,unit='µs')=>field(name,'s',unit),f=(name,unit='Hz')=>field(name,'Hz',unit);
  const i=(name,unit='µA')=>field(name,'A',unit);
  const expect=(definition,low,high)=>({...definition,limits:[low,high]});
- const supply=[expect(v('Alimentazione V+'),3,25),expect(v('Alimentazione V−'),-25,-3)];
+ const supply=[expect(v('Alimentazione V+'),3,25),{...expect(v('Alimentazione V−'),3,25),magnitude:true}];
  const amp=[...supply,r('R₁'),r('Rf')];
  const cableCap=expect(c('Capacità dei cavi','pF'),5e-12,1.5e-9);
  const pulseDuration=expect(t('Durata impulso'),.05e-6,500e-6);
@@ -417,14 +417,15 @@
  };
  const unitFamily=unit=>Object.keys(quantityUnits).find(key=>quantityUnits[key].includes(unit))||
   (['pC','nC'].includes(unit)?'C':unit);
+ const bodeAmplitude=[0,50,true],transimpedance=[0,500e6];
  const fastExperiments=new Set(['preamp','shaper','shaper-buffer','preamp-shaper','pz-shaper','noninverting','detector-chain']);
  const logicExperiments=new Set(['nmos-inverter','nmos-nor','nmos-nand','cmos-inverter','cmos-nor','cmos-nand','half-adder']);
  function checkReadings(experiment,section,state,recordedSupply){
   const issues=[];
   let checked=0;
   const logic=logicExperiments.has(experiment),supply=recordedSupply>=2&&recordedSupply<=12?recordedSupply:5;
-  const logicVoltage=[-.6,supply+Math.max(.8,.25*supply)];
-  function inspect(raw,unit,bounds,where,instrument,scale){
+  const logicVoltage=[-.6,supply+Math.max(.8,.25*supply)],logicAmplitude=[0,logicVoltage[1]-logicVoltage[0]];
+  function inspect(raw,unit,bounds,where,{instrument,scale,magnitude=false}={}){
    if(!raw?.trim()||!bounds)return;
    checked++;
    const value=optionalNumber(raw),factor=factors[unit]||1;
@@ -432,9 +433,14 @@
     issues.push({...where,reason:'numero'});
     return;
    }
-   const si=value*factor,[low,high]=bounds,tolerance=1e-12*Math.max(Math.abs(low),Math.abs(high));
-   if(si<low-tolerance||si>high+tolerance){
-    issues.push({...where,reason:'intervallo',low:low/factor,high:high/factor,unit});
+   const si=value*factor,reading=magnitude?Math.abs(si):si;
+   const [low,high,exclusiveLow]=bounds,tolerance=1e-12*Math.max(Math.abs(low),Math.abs(high));
+   if(exclusiveLow&&reading<=low){
+    issues.push({...where,reason:'positivo'});
+    return;
+   }
+   if(reading<low-tolerance||reading>high+tolerance){
+    issues.push({...where,reason:'intervallo',low:low/factor,high:high/factor,unit,magnitude});
     return;
    }
    if(instrument==='metrix'||instrument==='agilent'){
@@ -445,8 +451,9 @@
   if(section.fields){
    section.fields.forEach((definition,row)=>{
     const unit=state.units[row],family=unitFamily(unit);
-    inspect(state.rows[row]?.[0],unit,definition.limits||(logic&&family==='V'?logicVoltage:readingBounds[family]),
-     {row,column:0},instrumentFor(section,state,row),state.scales[row]);
+    const bounds=logic&&family==='V'?logicVoltage:logic&&family==='Vpp'?logicAmplitude:readingBounds[family];
+    inspect(state.rows[row]?.[0],unit,definition.limits||bounds,{row,column:0},
+     {instrument:instrumentFor(section,state,row),scale:state.scales[row],magnitude:definition.magnitude});
     if(section.logicInputs)for(const column of [1,2])
      inspect(state.rows[row]?.[column],'V',logicVoltage,{row,column});
    });
@@ -460,11 +467,14 @@
   const checks=columns(section,state.mode).flatMap((def,column)=>{
    if(def.detail==='sigma'&&state.uncertainty!=='manual'||(def.detail==='phase'||def.detail==='phaseSigma')&&!state.includePhase)return [];
    const unit=def.axis==='y'?yUnit:state.units[column]||def.initial;
-   const family=unitFamily(unit),bounds=readingBounds[family];
+   const family=unitFamily(unit);
+   const bounds=section.kind==='bode'&&state.mode==='gain'&&family==='Ω'?transimpedance:readingBounds[family];
    let expected=bounds;
-   if(def.detail==='sigma'||def.detail==='phaseSigma')expected=bounds?[0,Math.max(...bounds.map(Math.abs))]:null;
+   if(def.detail==='sigma'||def.detail==='phaseSigma')expected=bounds?[0,Math.max(Math.abs(bounds[0]),Math.abs(bounds[1]))]:null;
    else if(column===0&&domain)expected=domain;
    else if(column===1&&current)expected=current;
+   else if(section.kind==='bode'&&state.mode!=='gain'&&(column===1||column===2))expected=bodeAmplitude;
+   else if(section.kind==='vtc'&&column<2)expected=readingBounds.Vpp;
    else if(logic&&family==='V')expected=logicVoltage;
    const scaleIndex=ranges.findIndex(range=>range.reading===column);
    return [{column,unit,expected,scaleIndex,instrument:scaleIndex<0?null:instrumentFor(section,state,scaleIndex)}];
@@ -476,7 +486,7 @@
   });
   for(const [row,values] of state.rows.entries()){
    for(const {column,unit,expected,scaleIndex,instrument} of checks)
-    inspect(values[column],unit,expected,{row,column},instrument,scaleIndex<0?null:rangeValue(section,state,values,scaleIndex));
+    inspect(values[column],unit,expected,{row,column},{instrument,scale:scaleIndex<0?null:rangeValue(section,state,values,scaleIndex)});
    for(const {index,unit,bounds} of auxiliary)
     inspect(values[index],unit,bounds,{row,column:index});
   }
@@ -484,7 +494,8 @@
    D.currentKinds.includes(section.kind)?['V']:[];
   (section.inputs||[]).forEach((_,setup)=>{
    const unit=setupUnits[setup];
-   inspect(state.inputs[setup],unit,readingBounds[unitFamily(unit)],{setup});
+   const bounds=section.kind==='bode'?bodeAmplitude:readingBounds[unitFamily(unit)];
+   inspect(state.inputs[setup],unit,bounds,{setup});
   });
   return {issues,checked};
  }

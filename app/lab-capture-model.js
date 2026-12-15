@@ -83,7 +83,7 @@
   'half-wave-rc':[{...setup([...rectifier,filterCap,r('Carico RL')]),legacy:true},setupFilter(),
    outputRipple('no-load','Senza carico esterno',false),outputRipple('load','Con carico RL',true),outputRipple('fast','Con carico RL · 1 kHz',true),
    time('tempo','Traccia senza carico esterno'),time('carico','Traccia con carico RL'),time('tempo-fast','Traccia con carico RL · 1 kHz')],
-  'mos-iv':[setup([expect(r('Resistenza al gate','MΩ'),50e3,10e6),v('VGS al generatore'),v('VGS al dispositivo'),v('VDS a riposo'),i('ID a riposo')]),
+  'mos-iv':[setup([expect(r('Resistenza al gate','MΩ'),50e3,10e6),v('VGS del punto Q · lato generatore'),v('VGS con voltmetro al gate'),v('VDS del punto Q'),i('ID del punto Q'),i('ID con voltmetro al gate')]),
    series('out1','3.2 · Iᴅ – Vᴅₛ al punto Q','mosOutput','Vᴅₛ','Iᴅ','V','µA',{inputs:['VGS fisso (V)']}),
    series('transfer','3.3 · Iᴅ – Vɢₛ in saturazione','mosTransfer','Vɢₛ','Iᴅ','V','µA',{inputs:['VDS fisso (V)']}),
    ...[2,3].map(n=>series('out'+n,'Iᴅ – Vᴅₛ · polarizzazione '+n+' (facoltativa)','mosOutput','Vᴅₛ','Iᴅ','V','µA',{inputs:['VGS fisso (V)']}))],
@@ -152,7 +152,7 @@
   return (section.aux||[]).map((label,i)=>({label,index:first+i}));
  }
  function defaults(section,mode='amplitudes'){
-  return {mode,units:columns(section,mode).map(c=>c.initial||''),rows:[],scales:[],showRanges:false,
+  return {mode,...(cableIndex(section)>=0?{subtractCable:true}:{}),units:columns(section,mode).map(c=>c.initial||''),rows:[],scales:[],showRanges:false,
    defaultRanges:[],inputs:[],uncertainty:'off',includePhase:false,conditions:''};
  }
  function detailsFor(section,state){
@@ -273,6 +273,14 @@
   }
   return row;
  }
+ function chargeChecks(section,state){
+  return state.rows.flatMap((row,i)=>{
+   try{
+    const q=number(row[0]),calculated=number(prepareRow(section,state,['',...row.slice(1)])[0]);
+    return calculated>0&&Math.abs(q-calculated)>.02*calculated?[i]:[];
+   }catch{return [];}
+  });
+ }
  function hasPoint(section,state,row){
   const count=section.pair||section.kind==='bode'&&state.mode!=='gain'?3:2;
   try{
@@ -280,6 +288,11 @@
    return values.every(value=>Number.isFinite(value)&&Math.abs(value)<=1e15)&&
     (section.kind!=='bode'||values[0]>0&&(state.mode==='gain'?state.units[1]==='dB'||values[1]>=0:values[1]>0&&values[2]>0));
   }catch{return false;}
+ }
+ function pointCount(section,state){
+  return state.rows.filter(row=>{
+   try{return hasPoint(section,state,prepareRow(section,state,row));}catch{return false;}
+  }).length;
  }
  function toDataset(section,state){
   const rows=cleanRows(state.rows).flatMap(source=>{
@@ -392,7 +405,7 @@
    const resistance=value('preamp:banco',2,'kΩ'),voltage=value(id==='preamp'?'preamp:banco':'detector-chain:banco',id==='preamp'?6:4,'V');
    return [resistance,voltage];
   }
-  if(id==='mos-iv'&&section.id==='out1')return [value('mos-iv:banco',2,'V')];
+  if(id==='mos-iv'&&section.id==='out1')return [String(qGate(saved['mos-iv:banco'])??'')];
   return [];
  }
  function scalarSigma(field,state,index,changes){
@@ -420,6 +433,17 @@
  const bodeAmplitude=[0,50,true],transimpedance=[0,500e6];
  const fastExperiments=new Set(['preamp','shaper','shaper-buffer','preamp-shaper','pz-shaper','noninverting','detector-chain']);
  const logicExperiments=new Set(['nmos-inverter','nmos-nor','nmos-nand','cmos-inverter','cmos-nor','cmos-nand','half-adder']);
+ function sheetLimits(id,section,state){
+  const warnings=[];
+  state.rows.forEach((row,i)=>{
+   const si=col=>optionalNumber(row[col])*factors[state.units[col]];
+   const reason=section.kind==='mosTransfer'&&(si(0)>4.5||si(1)>.004)?
+     'Giornata 5 · limiti al banco di 4,5 V per VGS e 4 mA per ID':
+     id==='mos-amplifier'&&section.kind==='vtc'&&si(0)>1?'Giornata 6 · massimo 1 Vpp in ingresso al banco':'';
+   if(reason)warnings.push({row:i,reason});
+  });
+  return warnings;
+ }
  function checkReadings(experiment,section,state,recordedSupply){
   const issues=[];
   let checked=0;
@@ -487,8 +511,10 @@
   for(const [row,values] of state.rows.entries()){
    for(const {column,unit,expected,scaleIndex,instrument} of checks)
     inspect(values[column],unit,expected,{row,column},{instrument,scale:scaleIndex<0?null:rangeValue(section,state,values,scaleIndex)});
-   for(const {index,unit,bounds} of auxiliary)
+   for(const {index,unit,bounds} of auxiliary){
+    if(section.kind==='diodeIV'&&/^R[1-4]$/i.test(values[index]?.trim()))continue;
     inspect(values[index],unit,bounds,{row,column:index});
+   }
   }
   const setupUnits=section.kind==='charge'?['kΩ','V']:section.kind==='bode'&&state.mode!=='gain'?['Vpp']:
    D.currentKinds.includes(section.kind)?['V']:[];
@@ -585,6 +611,19 @@
   const si=value*(column===0?(factors[state.units[index]]||1):1);
   return Number.isFinite(si)?si:null;
  }
+ // Older projects may have only the device voltage and no distinct loading trial.
+ function qGate(state){
+  return numericReading(state,1)??(state?.units.length===5||state?.legacyGate?numericReading(state,2):null);
+ }
+ function cableIndex(section){return section.fields?.findIndex(f=>f===cableCap)??-1;}
+ function correctsCable(section,state,row){
+  const index=cableIndex(section);
+  return Boolean(state?.subtractCable&&index>=0&&row!==index&&section.fields[row].initial==='pF'&&numericReading(state,index)>0);
+ }
+ function modelReading(section,state,row){
+  const raw=numericReading(state,row);
+  return raw!==null&&correctsCable(section,state,row)?raw-numericReading(state,cableIndex(section)):raw;
+ }
  function sameReading(a,b){
   return a===b||a!==null&&b!==null&&Math.abs(a-b)<=1e-12*Math.max(Math.abs(a),Math.abs(b));
  }
@@ -593,6 +632,9 @@
   const savedUnit=state?.units[index];
   const unit=def.units.includes(savedUnit)?savedUnit:def.units.includes(preferredUnit)?preferredUnit:def.initial;
   while(next.rows.length<=index)next.rows.push([]);
+  if(state?.units.length===5&&section.fields.length===6&&section.fields[1].label.includes('VGS')&&numericReading(state,1)===null)next.legacyGate=true;
+  if(next.legacyGate&&[1,2,5].includes(index))delete next.legacyGate;
+  next.units=section.fields.map((field,i)=>next.units[i]||field.initial);
   next.units[index]=unit;
   next.rows[index][0]=String(Number((value/(factors[unit]||1)).toPrecision(12)));
   return next;
@@ -629,7 +671,7 @@
   const direct=numericReading(current,4);
   const fromResistor=rd>0&&vdd!==null&&vds!==null&&vdd>=vds?(vdd-vds)/rd:null;
   const rows=[['VGS (V)',2,1],['VDS (V)',3,1],['ID (mA)',4,1000]].map(([label,index,factor])=>{
-   const ref=numericReading(reference,index),now=index===4?(direct??fromResistor):numericReading(current,index);
+   const ref=index===2?qGate(reference):numericReading(reference,index),now=index===4?(direct??fromResistor):numericReading(current,index);
    return [label,ref===null?null:ref*factor,now===null?null:now*factor,now===null||ref===null?null:(now-ref)*factor];
   });
   return {title:'Punto Q · confronto tra le due giornate',
@@ -771,6 +813,10 @@
    const series=curve(section);
    return [series?.points.findLast(p=>p.x<x),series?.points.find(p=>p.x>x)];
   };
+  if(id==='preamp'){
+   const def=sections(id)[0],cf=modelReading(def,saved['preamp:banco'],4),rf=get('banco',3);
+   if(cf>0&&rf>0)add('τ PRE · Rf × Cf',rf*cf*1e6,'µs');
+  }
   if(id==='difference'){
    const a1=-Math.abs(slope('a1')),a2=Math.abs(slope('a2')),ac=Math.abs(slope('comune')),ad=(a2-a1)/2;
    add('A₁ · stima dal fit',a1,'V/V');add('A₂ · stima dal fit',a2,'V/V');
@@ -778,13 +824,14 @@
    if(ad>0&&ac>0)add('CMRR · stima dal fit',20*Math.log10(ad/ac),'dB');
   }
   if(id==='mos-iv'){
+   const pairLabel=(a,b)=>a&&b?' · '+[a,b].map(p=>Number(p.x.toPrecision(6)).toLocaleString('it-IT',{maximumSignificantDigits:6})).join(' e ')+' V':'';
    const [before,after]=range('out1',get('banco',3));
    const lambda=before&&after?(after.y-before.y)/(before.y*after.x-after.y*before.x):NaN;
-   add('λ · dai punti attorno a Q',lambda,'1/V');
-   const [low,high]=range('transfer',get('banco',2));
+   add('λ · dai punti attorno a Q'+pairLabel(before,after),lambda,'1/V');
+   const [low,high]=range('transfer',qGate(saved['mos-iv:banco'])??NaN);
    if(low?.y>0&&high?.y>low.y){
     const ratio=Math.sqrt(high.y/low.y),threshold=(ratio*low.x-high.x)/(ratio-1);
-    add('Vₜₙ · dai punti attorno a Q',threshold,'V');
+    add('Vₜₙ · dai punti attorno a Q'+pairLabel(low,high),threshold,'V');
     const bias=curve('transfer')?.format.captureBias;
     if(bias!==undefined&&1+lambda*bias>0)add('kₙ · dai punti attorno a Q',2000*low.y/((low.x-threshold)**2*(1+lambda*bias)),'mA/V²');
    }
@@ -844,19 +891,48 @@
     }
     catch{return [];}
    });
+   section.fields.forEach((f,i)=>{
+    const value=modelReading(section,state,i);
+    if(correctsCable(section,state,i)&&value>0)readings.push([f.label+' · al netto dei cavi',value*1e12,'pF','']);
+   });
    if(state.conditions?.trim())readings.push([section.name+' · Strumento e condizioni',state.conditions.trim(),'']);
    return readings;
   }).concat(results(doc,id));
  }
- function clipboardLogbook(section,mode,text){
+ function clipboardLogbook(section,mode,text,withSources=false){
   if(!section.kind||section.pair||!text.includes('\t'))return null;
-  const [header,...rows]=D.csvRows(text,'\t').rows;
+  const table=D.csvRows(text,'\t').rows;
+  const prefix=table.length>2&&table[0].every(cell=>!cell.trim()||/^(?:m?V(?:pp)?|k?Hz|[µu]A)$/i.test(cell.trim()))?table.shift():[];
+  const [header,...rows]=table;
   if(!header||!rows.length)return null;
   const names=header.map(s=>s.trim().toLowerCase().replace(/[_\s]/g,'').replace(/µ/g,'u'));
-  const find=re=>names.findIndex(value=>re.test(value));
+  const find=re=>{
+   const hits=names.flatMap((value,i)=>re.test(value)?[i]:[]);
+   if(hits.length>1)throw Error('Più colonne corrispondono a '+header[hits[0]]+'. Copia una sola serie alla volta.');
+   return hits[0]??-1;
+  };
   const scale=name=>/v\/div|fondoscala|t\/div/.test(name||'');
   let relevant;
+  const mapped=(indices,ranges)=>{
+   const result={ranges,rows:rows.map(row=>indices.map(i=>row[i]?.trim()||''))};
+   if(withSources)result.sources=indices.map(i=>i<0?null:{name:header[i],unit:prefix[i],index:i});
+   const db=find(/^a[([]db/);
+   if(withSources&&section.kind==='bode'&&db>=0&&relevant[1]>=0){
+    const sample=rows.find(row=>optionalNumber(row[relevant[1]])>0&&optionalNumber(row[relevant[2]])>0&&optionalNumber(row[db])!==null);
+    if(sample){
+     const delta=20*Math.log10(number(sample[relevant[2]])/number(sample[relevant[1]]))-number(sample[db]);
+     if(Math.abs(delta-60)<.5)result.sources[2].inferred='mVpp';
+    }
+   }
+   return result;
+  };
   switch(section.kind){
+   case 'charge':{
+    const q=find(/^qin|^q[([]/),peak=find(/^(vmax|vout|picco)/),duration=find(/^t([([]|$)/),frequency=find(/^(f[([]|f$|frequenz)/);
+    if(q<0||peak<0)return null;
+    const range=scale(names[peak+1])?peak+1:-1;
+    return mapped([q,peak,-1,-1,-1,range,duration,frequency],range>=0);
+   }
    case 'bode':
     if(mode==='gain')return null;
     relevant=[find(/^(f$|f[([]|frequenz)/),find(/^(vppin|vinpp)/),find(/^(vppout|voutpp)/)];
@@ -884,18 +960,32 @@
   if(!commonBode&&(relevant.some(i=>i<0)||new Set(relevant).size!==relevant.length))return null;
   const acquisition=section.kind==='time'?[]:relevant.slice(-2).map(i=>i>=0&&scale(names[i+1])?i+1:-1);
   if(commonBode&&acquisition[1]<0&&scale(names[relevant[2]-1]))acquisition[1]=relevant[2]-1;
-  if(section.kind!=='time'&&!acquisition.some(i=>i>=0))return null;
-  const baseColumns=columns(section,mode).length;
-  return {ranges:acquisition.some(i=>i>=0),rows:rows.map(row=>{
-   const values=relevant.map(i=>row[i]?.trim()||'');
-   while(values.length<baseColumns)values.push('');
-   if(acquisition.some(i=>i>=0))values.push(...acquisition.map(i=>row[i]?.trim()||''));
-   if(section.kind==='diodeIV'){
-    const resistance=find(/^r(?:\(|$)/);
-    if(resistance>=0)values.push(row[resistance]?.trim()||'',scale(names[resistance+1])?row[resistance+1]?.trim()||'':'');
+  const ranges=acquisition.some(i=>i>=0);
+  const indices=relevant.slice();
+  while(indices.length<columns(section,mode).length)indices.push(-1);
+  if(ranges)indices.push(...acquisition);
+  if(section.kind==='diodeIV'){
+   const resistance=find(/^r(?:\(|$)/);
+   if(resistance>=0){
+    if(!ranges)indices.push(-1,-1);
+    indices.push(resistance,scale(names[resistance+1])?resistance+1:-1);
    }
-   return values;
-  })};
+  }
+  return mapped(indices,ranges);
+ }
+ function pasteUnit(source,units,fallback){
+  const explicit=source?.name.match(/[[(]([^()\[\]]+)[)\]]/u)?.[1]||source?.unit;
+  if(!explicit)return source?.inferred||fallback;
+  const symbol=explicit.trim().replace(/^[uμ]/u,'µ');
+  const unit=units.find(u=>u===symbol)||units.find(u=>u.replace(/pp$/,'')===symbol);
+  if(!unit)throw Error('Unità non compatibile per '+source.name+' ('+symbol+').');
+  return unit;
+ }
+ function convertCell(text,from,to){
+  if(!text.trim()||from===to)return text;
+  const value=number(text)*factors[from]/factors[to];
+  if(!Number.isFinite(value))throw Error('Conversione non valida da '+from+' a '+to+'.');
+  return String(Number(value.toPrecision(15)));
  }
  function clipboard(text,columnCount){
   const table=text.includes('\t')?D.csvRows(text,'\t').rows:
@@ -914,6 +1004,6 @@
   return rows;
  }
  return {sections,slot,base,recordId,isCapture,columns,rangeColumns,auxiliaryColumns,canEstimate,detailsFor,automaticSigma,
-  scalarSigma,defaults,checkReadings,numericReading,sameReading,withReading,toDataset,partialTables,photos,suggestedInputs,truthVoltages,bankRows,results,clipboardLogbook,clipboard,number,
+  scalarSigma,pointCount,chargeChecks,inUnit:(value,unit)=>value/(factors[unit]||1),convertCell,pasteUnit,defaults,checkReadings,sheetLimits,modelReading,correctsCable,cableIndex,qGate,numericReading,sameReading,withReading,toDataset,partialTables,photos,suggestedInputs,truthVoltages,bankRows,results,clipboardLogbook,clipboard,number,
   reportTables,traceGroups,meterTargets,meterFunctions,instrumentNames,instrumentFor,meterScales,scaleUnit,scaleChanges,seriesReadingSigma,sameMeterScale,horizontalUnit,instrumentsFor};
 });

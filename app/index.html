@@ -70,6 +70,7 @@
           <button type="button" id="newCircuit">Nuovo circuito</button>
           <button type="button" id="openProject">Apri un file…</button>
           <button type="button" id="saveProject" aria-haspopup="dialog"><span>Progetto e copie</span></button>
+          <button type="button" id="downloadNotebook" aria-controls="guidedCatalog">Scarica quaderno</button>
           <button type="button" id="sessionOptions" aria-haspopup="dialog">Archivio ed esportazioni</button>
           <button type="button" data-flow-step="3" aria-haspopup="dialog">Versioni e condivisione</button>
         </section>
@@ -126,7 +127,7 @@
   </aside>
   <main class="workbench" data-workbench-view="both">
     <header class="student-context guided-workspace-heading">
-      <div class="guided-workspace-name"><h1 id="circuitTitle">Circuito RC</h1><span id="guidedWorkspaceDetail"></span></div>
+      <div class="guided-workspace-name"><h1 id="circuitTitle">Circuito RC</h1><span id="guidedWorkspaceDetail"></span><button type="button" id="activeTrial" aria-controls="inspector">Scegli una prova</button></div>
       <div class="guided-measure-actions" role="group" aria-label="Misure sperimentali">
         <button type="button" class="button primary capture-launch" data-open-lab-capture aria-haspopup="dialog">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M9 9v11m6-11v11"/></svg>
@@ -137,9 +138,13 @@
           Confronta misure
         </button>
       </div>
-      <button type="button" class="button workspace-pane-restore" id="showGuidedSchematic" aria-controls="guidedSchematicPane" hidden>Mostra schema</button>
-      <button type="button" class="button workspace-pane-restore" id="showGuidedPlot" aria-controls="guidedPlotPane" hidden>Mostra grafico</button>
-      <button type="button" class="button guided-settings-shortcut" id="guidedShowSettings" aria-controls="inspector" aria-expanded="true">Parametri</button>
+      <div class="workspace-views" role="group" aria-label="Vista dell’esperienza">
+        <button type="button" data-workspace-choice="circuit" aria-pressed="false">Schema</button>
+        <button type="button" data-workspace-choice="both" aria-pressed="true" id="guidedBoth">Entrambi</button>
+        <button type="button" data-workspace-choice="both" aria-pressed="false" id="showGuidedSchematic" aria-controls="guidedSchematicPane" hidden>Entrambi</button>
+        <button type="button" data-workspace-choice="both" aria-pressed="false" id="showGuidedPlot" aria-controls="guidedPlotPane" hidden>Entrambi</button>
+        <button type="button" data-workspace-choice="plot" aria-pressed="false">Grafico</button>
+      </div>
     </header>
     <section class="schematic-pane" id="guidedSchematicPane" aria-labelledby="schematicTitle">
       <div class="pane-toolbar guided-toolbar"><h2 id="schematicTitle" class="sr-only">Schema del circuito</h2>
@@ -255,7 +260,7 @@
     <div class="inspector-heading"><h2 id="inspectorTitle" tabindex="-1">Componenti del circuito</h2><button id="closeInspector" class="icon-button" aria-label="Chiudi pannello di modifica"><svg><use href="#i-close"/></svg></button></div>
     <div class="inspector-tabs" role="group" aria-label="Impostazioni da modificare"><button data-panel="components" aria-pressed="true">Componenti</button><button data-panel="signals" aria-pressed="false">Segnali</button><button data-panel="analysis" aria-pressed="false">Analisi</button></div>
     <div class="inspector-scroll">
-      <section class="sheet-preset" aria-label="Prove della scheda">
+      <section class="sheet-preset" aria-label="Prova attiva">
         <div id="diodePresetGroup" class="diode-presets" hidden>
           <div class="diode-preset-heading"><h2>Resistenza di serie R₁</h2><span id="diodeActiveResistance" role="status"></span><button type="button" class="text-button" data-sheet-preset="forward" id="diodeFullCurve">Curva completa</button></div>
           <div id="diodePresetList" class="diode-preset-list" role="group" aria-label="Resistenze e fasce di corrente"></div>
@@ -344,7 +349,8 @@
 </dialog>
 <dialog id="helpDialog">
   <div class="dialog-heading"><div><span class="inspector-eyebrow">COME FUNZIONA</span><h2>Il circuito si modifica qui.</h2></div><button id="closeHelp" class="icon-button" aria-label="Chiudi guida"><svg><use href="#i-close"/></svg></button></div>
-  <ol class="help-steps"><li><strong>Scegli un’esperienza a sinistra.</strong><p>Le sei giornate raccolgono circuiti RC, operazionali, catena elettronica, diodi e MOSFET. In Esperienze extra trovi i circuiti dell’appendice 1. Scegli una voce in “Prove della scheda” per applicare subito la configurazione della prova.</p></li><li><strong>Clicca un componente nello schema o passa a “Breadboard”.</strong><p>Il pannello a destra mostra i valori da modificare. In vista Breadboard trovi “Costruzione guidata”, “Controllo al banco” e “Riproduci e verifica”. Con “Dove mettere i puntali” vedi i punti di misura e annoti le letture nel quaderno.</p></li><li><strong>Imposta l’ingresso in “Segnali”.</strong><p>Ampiezze in Vpp per le forme periodiche; offset, frequenza, fase e impulsi sono indipendenti. Nel differenziale puoi usare due segnali diversi o gli stessi ingressi delle misure A₁, A₂ e di modo comune.</p></li><li><strong>Scegli cosa studiare in “Analisi” e confronta le misure.</strong><p>Transitorio, Bode, VTC, Linearità in carica o caratteristiche I–V secondo il circuito. Accanto al grafico usa “Importa e confronta misure” per sovrapporre un CSV sperimentale al modello attuale e calcolare i residui.</p></li></ol>
+  <ol class="help-steps"><li><strong>Apri Esperienze e scegli un circuito.</strong><p>Le sei giornate raccolgono circuiti RC, operazionali, catena elettronica, diodi e MOSFET. In Esperienze extra trovi i circuiti dell’appendice 1. Scegli una voce in “Prova attiva” per applicare subito la configurazione della prova.</p></li><li><strong>Clicca un componente nello schema o passa a “Breadboard”.</strong><p>Il pannello a destra mostra i valori da modificare. In vista Breadboard trovi “Inizia montaggio”, “Controllo al banco” e “Riproduci e verifica”. Con “Dove mettere i puntali” vedi i punti di misura e annoti le letture nel quaderno.</p></li><li><strong>Imposta l’ingresso in “Segnali”.</strong><p>Ampiezze in Vpp per le forme periodiche; offset, frequenza, fase e impulsi sono indipendenti. Nel differenziale puoi usare due segnali diversi o gli stessi ingressi delle misure A₁, A₂ e di modo comune.</p></li><li><strong>Scegli cosa studiare in “Analisi” e confronta le misure.</strong><p>Transitorio, Bode, VTC, Linearità in carica o caratteristiche I–V secondo il circuito. Accanto al titolo usa “Confronta misure” per sovrapporre un CSV sperimentale al modello attuale e calcolare i residui.</p></li></ol>
+  <details><summary>Dal banco al quaderno</summary><p>Apri Guida → Assistente di laboratorio per seguire le fasi della prova. In “Registra misure” le letture dei componenti aggiornano la simulazione. Modificare il modello lascia intatti i dati del banco. Se i valori differiscono, usa “Ripristina valore misurato” in Componenti.</p><p>Quando incolli da Excel, controlla colonne e unità prima di confermare. Per esportare apri File → Scarica quaderno.</p></details>
   <details><summary>Modelli fisici e limiti</summary><p>R e C sono ideali. Il montaggio reale comprende la resistenza del generatore (50 Ω predefiniti, modificabili), le resistenze dei collegamenti e le impedenze d’ingresso dei canali dell’oscilloscopio (cavi diretti o sonde ×10 compensate in DC/AC).</p><p>“TL082 semplificato” usa un guadagno aperto a un polo: A₀ = 200 000 e GBW = 4 MHz, con limiti d’uscita regolabili; i valori iniziali ±13,5 V corrispondono all’escursione tipica indicata con ±15 V e carico di 10 kΩ nel <a href="https://www.st.com/resource/en/datasheet/tl082.pdf" target="_blank" rel="noopener">datasheet ST</a>. Nel transitorio la saturazione viene risolta nel circuito di retroazione. La VTC in ampiezza misura l’ultimo periodo del transitorio, dopo aver verificato il regime. Il modello “Fisico semplificato” aggiunge slew rate interno, resistenza e limite bidirezionale di corrente d’uscita e alimentazioni indipendenti. Rumore, offset, CMRR intrinseco, assorbimento dalle alimentazioni e recupero reale dalla saturazione non sono inclusi.</p><p>Nelle giornate 3 e 4 la catena elettronica combina preamplificatore di carica, shaper CR–RC, compensazione polo-zero Rpz e stadio non invertente finale con riferimento di bias opzionale. Nelle giornate 5 e 6 il diodo usa il modello esponenziale di Shockley (Iₛ, n a 27 °C, senza breakdown o capacità di giunzione) e i MOSFET usano il modello Level 1 a 27 °C con corpo riferito al source (integrato CD4007UB sulla breadboard; resistenza da 10 MΩ quando il voltmetro carica il gate).</p></details>
   <details><summary>Tastiera, zoom e salvataggio</summary><p>Schema e grafico hanno zoom indipendenti. Usa rotella o pinch, oppure + e −; 0 centra la vista. Sul componente selezionato, le frecce lo spostano (Maiusc per passi maggiori); Invio apre i valori. Clicca lo sfondo o premi Esc per deselezionare il componente. Sul grafico le frecce spostano il cursore. La barra tra schema e grafico ne regola lo spazio.</p><p>Nelle esperienze guidate assegna il nome della sessione in alto. La prova selezionata compare sopra lo schema; “personalizzata” indica che ne hai cambiato i parametri o l’analisi. “Salva sessione” prepara uno ZIP con sottocartelle per circuito e file nominati con sessione e prova. Le opzioni accanto al pulsante permettono di riaprire le prove conservate nel browser, iniziare una nuova sessione e scegliere una cartella locale se il browser lo consente. Nei file vengono inclusi soltanto i risultati già calcolati con i parametri salvati.</p><p>Nell’editor libero “Progetto e copie” permette di scaricare un JSON; “Apri” lo ripristina. Sono importabili anche i progetti della precedente versione RC Studio. CSV e SVG esportano l’analisi attuale.</p></details>
   <button id="helpDone" class="button primary">Ho capito</button>
@@ -383,9 +389,17 @@
       <button type="button" class="button" data-capture-check aria-pressed="false">Controllo misure</button>
     </div>
     <p class="capture-check-status" data-capture-check-status role="status" hidden></p>
+    <p data-capture-limits role="status" hidden></p>
+    <div data-capture-cable hidden>
+      <label><input type="checkbox" data-capture-subtract> Sottrai il fondo dei cavetti</label>
+      <span data-capture-effective aria-live="polite"></span>
+    </div>
     <div class="capture-scale-fields" data-capture-setup></div>
     <div class="capture-scale-fields" data-capture-reuse hidden></div>
-    <div class="capture-scale-fields" data-capture-common-scales hidden></div>
+    <details class="capture-meter-options" data-capture-meter-options open>
+      <summary>Strumenti e scale comuni</summary>
+      <div class="capture-scale-fields" data-capture-common-scales hidden></div>
+    </details>
     <label class="capture-row-scales" data-capture-range-row><input type="checkbox" data-capture-ranges> Scale diverse per riga</label>
     <div class="capture-table-scroll"><table data-capture-table></table></div>
     <div class="capture-pager" data-capture-pager hidden>

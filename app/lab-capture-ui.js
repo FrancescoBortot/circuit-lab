@@ -109,6 +109,7 @@
   const meter=A.meterTargets(section).length>0;
   const scope=section.fields?meter||state.units.some(unit=>A.instrumentsFor(unit).length):A.canEstimate(section,state.mode);
   advanced.hidden=Boolean(section.fields)&&!scope;
+  $('meter-options').hidden=Boolean(section.fields);
   common.hidden=Boolean(section.fields);common.replaceChildren();
   if(!section.fields)for(const [index,column] of A.rangeColumns(section,state.mode).entries()){
    if(column.reading===null)continue;
@@ -233,13 +234,34 @@
    }
   }
   checkMessage=issues.length?(issues.length===1?'1 valore da ricontrollare.':issues.length+' valori da ricontrollare.'):
-   checked?'Nessun valore da ricontrollare.':'Nessuna misura da controllare.';
+   checked?($('limits').hidden?'Nessun valore da ricontrollare.':'Verifica i limiti della scheda.'):'Nessuna misura da controllare.';
   singleWarning=issues.length===1?checkLabel(first):'';
   showCheckMessage(document.activeElement);
  }
  checkButton.addEventListener('click',()=>{checking=!checking;reviewReadings(checking);});
  dialog.addEventListener('focusin',event=>{if(checking)showCheckMessage(event.target);});
+ function updateConditions(){
+  const limits=A.sheetLimits(entry.id,section,state);
+  $('limits').hidden=!limits.length;
+  $('limits').textContent=limits.length?limits[0].reason+'. Fuori specifica, dati conservati. Righe '+limits.map(item=>item.row+1).join(', ')+'.':'';
+  const index=A.cableIndex(section);
+  $('cable').hidden=index<0;
+  if(index<0)return;
+  $('subtract').checked=Boolean(state.subtractCable);
+  const values=section.fields.flatMap((f,row)=>{
+   if(row===index||f.initial!=='pF'||A.numericReading(state,row)===null)return [];
+   const value=A.modelReading(section,state,row);
+   return [f.label+' = '+(value>0?L.format(value,'F',6):'verifica il fondo')];
+  });
+  const hint=state.subtractCable?'Deseleziona per valori già corretti.':'Valori già corretti. Il fondo resta annotato.';
+  $('effective').textContent=[hint,...values].join(' · ');
+ }
+ $('subtract').addEventListener('change',()=>{
+  state.subtractCable=$('subtract').checked;change();
+ });
  function render(){
+  updateConditions();
+  table.classList.toggle('capture-singles',Boolean(section.fields));
   const columns=visibleColumns();
   table.replaceChildren();
   const head=add(table,'thead'),top=add(head,'tr');
@@ -254,7 +276,8 @@
    delete control.dataset.row;delete control.dataset.col;control.dataset.setupIndex=index;add(setup,'label',label,control);
   });
   renderReuse();
-  $('note').textContent=section.hint||(section.fields?'Inserisci le letture disponibili. Le altre celle possono restare vuote.':
+  $('note').textContent=entry.id==='mos-iv'&&section.id==='banco'?
+   'Per Q registra VGS a monte di R₁ e ID nella stessa configurazione. Per la prova di carico riporta VGS e ID con il voltmetro al gate.':section.hint||(section.fields?'Inserisci le letture disponibili. Le altre celle possono restare vuote.':
    'Scrivi o incolla le misure da Excel. Usa Invio per passare alla riga successiva.');
   $('pager').hidden=Boolean(section.fields);
   table.setAttribute('aria-label',section.name);
@@ -276,6 +299,15 @@
      add(tr,'td',scaleControl(row,state.scales[row],field.label,row,-1));
     }else{
      add(tr,'td','—');add(tr,'td','—');
+    }
+    const cells=[...tr.children];
+    cells.forEach((td,i)=>{td.dataset.caption=labels[i];});
+    if(cells.at(-2).querySelector('select')){
+     const toggle=add(cells[0],'button','Strumento e scala');
+     toggle.type='button';toggle.className='capture-instrument-toggle';
+     const expand=open=>{toggle.setAttribute('aria-expanded',String(open));tr.classList.toggle('show-meter',open);};
+     expand(Boolean(state.instruments?.[row]||state.scales[row]));
+     toggle.addEventListener('click',()=>expand(!tr.classList.contains('show-meter')));
     }
    });
   }else{
@@ -370,6 +402,8 @@
   const saved=banks?.[A.slot(entry.id,section)];
   recordedSupply=A.numericReading(banks?.[entry.id+':banco'],0);
   const basis=A.defaults(section,saved?.mode);
+  if(A.cableIndex(section)>=0&&saved)basis.subtractCable=false;
+  if(entry.id==='mos-iv'&&section.id==='banco'&&saved?.units.length===5&&A.numericReading(saved,1)===null)basis.legacyGate=true;
   basis.inputs=A.suggestedInputs(doc,entry.id,section);
   const definitions=A.columns(section,basis.mode);
   const detail=saved?A.detailsFor(section,saved):null;
@@ -377,6 +411,7 @@
    units:basis.units.map((unit,i)=>definitions[i]?.units?.includes(saved.units[i])?saved.units[i]:unit)}:basis;
   $('options').open=false;
   $('meters').open=false;
+  $('meter-options').open=!matchMedia('(max-width:620px)').matches;
   closeGuide();
   guideField=null;guideReturn=null;
   const params=doc.circuits[entry.type]||L.defaults(entry.type);
@@ -412,12 +447,13 @@
   if(!from||section.id!=='banco')return;
   const prior=lab.document().comparisonStudy?.capture?.[from+':banco'];
   if(!prior)return;
-  const indexes=(from==='inverting'?[2,3]:[2,3,4]).filter(i=>prior.rows[i]?.[0]?.trim());
+  const gate=A.qGate(prior);
+  const indexes=(from==='inverting'?[2,3]:[2,3,4]).filter(i=>from==='mos-iv'&&i===2?gate!==null:prior.rows[i]?.[0]?.trim());
   if(!indexes.length)return;
   panel.hidden=false;
   if(from==='mos-iv'){
    add(panel,'span','Q della giornata 5 · '+indexes.map(i=>
-    section.fields[i].label+' '+prior.rows[i][0]+' '+prior.units[i]).join(' · '));
+    section.fields[i].label+' '+(i===2?L.format(gate,'V',6):prior.rows[i][0]+' '+prior.units[i])).join(' · '));
    return;
   }
   const missing=indexes.filter(i=>!state.rows[i]?.[0]?.trim());
@@ -517,7 +553,9 @@
      const presentation=unchanged&&prior?.presentation?prior.presentation:{fields:axes};
      const note=candidate.format.captureUncertainty;
      const setup=(section.inputs||[]).flatMap((label,i)=>state.inputs[i]?.trim()?[label+' = '+state.inputs[i].trim()]:[]);
-     const conditions=[...setup,state.conditions.trim(),candidate.format.captureInstruments,note].filter(Boolean).join(' · ').slice(0,500);
+     const outside=A.sheetLimits(entry.id,section,state);
+     const limits=outside.length?'Fuori specifica · righe '+outside.map(item=>item.row+1).join(', '):'';
+     const conditions=[limits,...setup,state.conditions.trim(),candidate.format.captureInstruments,note].filter(Boolean).join(' · ').slice(0,500);
      const saved={...candidate,name:section.name,conditions,presentation,
       modelStamp:unchanged?prior.modelStamp:window.StudyContext.stamp(context)};
      delete saved.labels;
@@ -551,6 +589,7 @@
   }catch(error){say(error.message,true);return false;}
  }
  function change(){
+  updateConditions();
   dirty=true;updateAction();say('Salvataggio…');
   clearTimeout(timer);timer=setTimeout(save,650);
   if(checking){clearTimeout(checkTimer);checkTimer=setTimeout(reviewReadings,120);}
@@ -560,6 +599,7 @@
   const data=state.rows[row];
   while(data.length<=column)data.push('');
   data[column]=value;
+  if(state.legacyGate&&[1,2,5].includes(row)&&column===0)delete state.legacyGate;
   if(section.fields&&column===0)editedReadings.add(row);
  }
  function focus(row,column){
@@ -668,6 +708,99 @@
   }
   state.units[column]=after;render();table.querySelector('[data-unit="'+column+'"]')?.focus();change();
  });
+ function previewPaste(row,col,text,indexes){
+  if(text.length>500000)throw Error('Incolla blocchi più piccoli, fino a 500 000 caratteri.');
+  const mapped=col===0&&!section.fields?A.clipboardLogbook(section,state.mode,text,true):null;
+  if(!mapped){
+   const first=text.trimStart().split(/\r?\n/)[0].split('\t');
+   if(first.every(cell=>{try{A.number(cell);return false;}catch{return true;}}))
+    throw Error('Intestazioni non riconosciute. Verifica la prova o copia solo i valori nell’ordine della tabella.');
+  }
+  const rows=mapped?.rows||A.clipboard(text,indexes.length);
+  if(row+rows.length>(section.fields?section.fields.length:5000))throw Error('Il blocco contiene troppe righe per questa sezione.');
+  if(rows.some(cells=>cells.some(value=>value.length>48)))throw Error('Ogni cella ammette fino a 48 caratteri.');
+  const defs=A.columns(section,state.mode);
+  const columns=[...defs,...A.rangeColumns(section,state.mode),...A.auxiliaryColumns(section,state.mode)];
+  const fields=[];
+  const preview=document.createElement('dialog');
+  preview.dataset.pastePreview='';preview.className='workbench-dialog paste-preview';
+  preview.setAttribute('aria-labelledby','pasteTitle');
+  add(preview,'h2','Verifica le misure').id='pasteTitle';
+  const overlap=state.rows.slice(row,row+rows.length).some(r=>r.some(v=>v.trim()));
+  add(preview,'p',rows.length+' righe dalla riga '+(row+1)+'. '+(mapped?'Controlla le unità di origine e la prima riga.':'Colonne in ordine di selezione. Verifica le unità.')+
+   (overlap?(mapped?' Le righe interessate saranno sostituite, inclusi i dettagli.':' Le celle interessate saranno sostituite.'):''));
+  const grid=add(preview,'div');grid.className='paste-grid';
+  const width=Math.max(...rows.map(r=>r.length));
+  for(let i=0;i<(section.fields?rows.length:1);i++)for(let j=0;j<width;j++){
+   const source=mapped?.sources[j];
+   if(mapped&&!source)continue;
+   const dest=mapped?j:indexes[j],index=section.fields?row+i:dest;
+   const def=columns[index],aux=section.kind==='charge'&&dest>=6;
+   const target=section.fields&&dest!==0?'V':aux?(dest===6?'µs':'Hz'):state.units[index]||'';
+   const choices=aux?(dest===6?['s','ms','µs','ns']:['Hz','kHz','MHz']):def.units||[];
+   const unit=choices.length?A.pasteUnit(source,choices,target):target;
+   const label=section.logicInputs&&dest!==0?(dest===1?'A':'B')+' impostato':def.label;
+   const line=add(grid,'div'),origin=add(line,'label',(source?.name||'Col. '+(j+1))+' → '+label);
+   let select;
+   if(choices.length>1&&target&&!(section.fields&&dest!==0)&&!(section.kind==='bode'&&state.mode==='gain'&&dest===1)){
+    select=add(origin,'select',...choices.map(u=>option(u,u)));
+    select.value=unit;select.setAttribute('aria-label','Unità di origine · '+label);
+   }
+   fields.push({i,j,dest,select,unit,target,output:add(line,'output')});
+  }
+  if(mapped?.sources.some(source=>source?.inferred&&!source.unit))
+   add(preview,'p','Unità di uscita stimata dal guadagno in dB. Controllala prima di confermare.');
+  const original=add(preview,'details');add(original,'summary','Testo originale');add(original,'pre',text);
+  const warning=add(preview,'p');warning.setAttribute('role','status');
+  const actions=add(preview,'div');actions.className='flow-actions';
+  const cancel=add(actions,'button','Annulla'),confirm=add(actions,'button','Conferma e incolla');
+  confirm.dataset.confirmPaste='';confirm.className='button primary';
+  function converted(){
+   const changes=[];
+   for(const field of fields){
+    const {i,j,dest,select,unit,target,output}=field;
+    const from=select?.value||unit;
+    for(let n=i;n<(section.fields?i+1:rows.length);n++){
+     if(rows[n][j]===undefined)continue;
+     const raw=rows[n][j],value=A.convertCell(raw,from,target);
+     if(n===i){
+      const formatted=value&&from!==target?Number(value).toLocaleString('it-IT',{maximumSignificantDigits:8}):value;
+      output.textContent=(raw||'—')+(from?' '+from:'')+(from!==target&&value?' → '+formatted+' '+target:'');
+     }
+     changes.push({line:row+n,dest,value});
+    }
+   }
+   return changes;
+  }
+  function review(){
+   try{
+    const changes=converted();
+    warning.textContent='';confirm.disabled=false;
+    if(section.kind==='charge'&&mapped){
+     const previewState=structuredClone(state);previewState.rows=[];
+     for(const {line,dest,value} of changes){
+      const r=previewState.rows[line-row]??=Array(8).fill('');r[dest]=value;
+     }
+     const issues=A.chargeChecks(section,previewState);
+     if(issues.length)warning.textContent='Q differisce di oltre il 2% da |Vin| × T / Rin. Verifica le righe '+issues.map(i=>row+i+1).join(', ')+'. Il valore incollato verrà conservato.';
+    }
+    return changes;
+   }catch(error){warning.textContent=error.message;confirm.disabled=true;return null;}
+  }
+  preview.addEventListener('change',review);
+  cancel.addEventListener('click',()=>preview.close());
+  confirm.addEventListener('click',()=>{
+   const edits=review();if(!edits)return;
+   if(mapped){
+    if(mapped.ranges)state.showRanges=true;
+    for(let i=0;i<rows.length;i++)if(state.rows[row+i])state.rows[row+i]=[];
+   }
+   for(const {line,dest,value} of edits)write(line,dest,value);
+   state.lastPaste=text;preview.close();render();focus(row,col);change();
+  });
+  preview.addEventListener('close',()=>preview.remove(),{once:true});
+  review();document.body.append(preview);preview.showModal();
+ }
  dialog.addEventListener('paste',event=>{
   const el=event.target,row=Number(el.dataset.row),col=Number(el.dataset.col);
   const text=event.clipboardData?.getData('text/plain');
@@ -677,17 +810,7 @@
    const source=el.closest('[data-capture-extra-table]')?extraColumns().filter(c=>c.detail!=='sigma'||state.uncertainty!=='auto'):visibleColumns();
    const indexes=section.logicInputs?[1,2,0].slice([1,2,0].indexOf(col)):
     section.fields?[0]:source.slice(source.findIndex(c=>c.index===col)).map(c=>c.index);
-   const mapped=col===0&&!section.fields?A.clipboardLogbook(section,state.mode,text):null;
-   const rows=mapped?.rows||A.clipboard(text,indexes.length);
-   if(row+rows.length>(section.fields?section.fields.length:5000))throw Error('Il blocco contiene troppe righe per questa sezione.');
-   if(rows.some(cells=>cells.some(value=>value.length>48)))throw Error('Ogni cella ammette fino a 48 caratteri.');
-   if(mapped?.ranges)state.showRanges=true;
-   const details=A.columns(section,state.mode);
-   rows.forEach((cells,i)=>cells.forEach((value,j)=>{
-    if(mapped&&details[j]?.detail)return;
-    write(row+i,mapped?j:indexes[j],value);
-   }));
-   render();focus(row,col);change();
+   previewPaste(row,col,text,indexes);
   }catch(error){say(error.message,true);}
  });
  function appendRow(){
@@ -713,7 +836,7 @@
  });
  $('clear').addEventListener('click',()=>{
   if(!window.confirm('Svuotare le letture di questa serie?'))return;
-  state.rows=[];dirty=true;save();render();
+  state.rows=[];delete state.lastPaste;delete state.legacyGate;dirty=true;save();render();
  });
  $('setup').addEventListener('input',event=>{
   const index=Number(event.target.dataset.setupIndex);

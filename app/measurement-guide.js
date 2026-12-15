@@ -124,6 +124,8 @@
    voltage('vds','Tensione drain–source Vᴅₛ','M1:d','Drain · pin 8','M1:s','Source · pin 7'),
    current('id','Corrente di drain Iᴅ','VDD:p','Lato + dell’alimentatore di drain','M1:d','Lato drain · pin 8',
     'A tensione spenta, apri il ramo di alimentazione del drain. Se il voltmetro resta sul drain, la lettura include anche la sua corrente.'),
+   current('id-loaded','Corrente di drain con voltmetro al gate','VDD:p','Lato + dell’alimentatore di drain','M1:d','Lato drain · pin 8',
+    'Usa lo stesso collegamento di corrente del punto Q e misura con il voltmetro al gate.'),
    voltage('gate-before','Tensione a monte di R₁','RG:a','R₁ · lato generatore','M1:s','Source · pin 7','Annota anche la corrente di drain a questa posizione.'),
    voltage('gate-after','Tensione gate–source Vɢₛ','M1:g','Gate · pin 6','M1:s','Source · pin 7','Sposta solo il rosso a valle di R₁. Il voltmetro da 10 MΩ carica il gate. Confronta anche Iᴅ.')
   ],
@@ -292,8 +294,8 @@
     'CH1 su A e CH2 su B, con entrambe le masse al ritorno del generatore. Registra CH2 − CH1.')]
   },
   'mos-iv':{
-   banco:[...parts(0,'RG'),guidedStep('gate-before',1,'Vɢₛ al generatore'),guidedStep('gate-after',2,'Vɢₛ al dispositivo'),
-    guidedStep('vds',3,'Vᴅₛ a riposo'),guidedStep('id',4,'Iᴅ a riposo')],
+   banco:[...parts(0,'RG'),guidedStep('gate-before',1,'Vɢₛ del punto Q · lato generatore'),guidedStep('gate-after',2,'Vɢₛ con voltmetro al gate'),
+    guidedStep('vds',3,'Vᴅₛ a riposo'),guidedStep('id',4,'Iᴅ del punto Q'),guidedStep('id-loaded',5,'Iᴅ con voltmetro al gate','Annota a parte la corrente con il voltmetro collegato al gate.')],
    out1:mosCurve(),out2:mosCurve(),out3:mosCurve(),transfer:mosCurve(true)
   },
   'mos-amplifier':{

@@ -58,6 +58,9 @@
   for(const [key,state] of Object.entries(capture)){
    if(!/^[a-z0-9-]+:[a-z0-9-]+$/.test(key)||key.length>80||!state||!['amplitudes','gain'].includes(state.mode)||
      typeof state.conditions!=='string'||state.conditions.length>500||
+     state.lastPaste!==undefined&&(typeof state.lastPaste!=='string'||state.lastPaste.length>500000)||
+     state.legacyGate!==undefined&&typeof state.legacyGate!=='boolean'||
+     state.subtractCable!==undefined&&typeof state.subtractCable!=='boolean'||
      state.showRanges!==undefined&&typeof state.showRanges!=='boolean'||
      state.includePhase!==undefined&&typeof state.includePhase!=='boolean'||
      state.uncertainty!==undefined&&!['off','auto','manual'].includes(state.uncertainty)||

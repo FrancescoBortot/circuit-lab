@@ -209,7 +209,7 @@ test('the RC summary uses the saved fit interval and keeps unavailable estimates
 
 test('the Q comparison preserves the old setup and the CMOS table keeps individual missing cells',()=>{
  const {doc,save}=captureFixture();
- save('mos-iv','banco',{rows:[[],[],['2'],['7'],['700']]});
+ save('mos-iv','banco',{units:['MΩ','V','V','V','µA'],rows:[[],[],['2'],['7'],['700']]});
  save('mos-amplifier','banco',{rows:[['10'],['14'],[],['7.1']]});
  const [q]=A.reportTables(doc,'mos-amplifier');
  assert.deepEqual(q.rows[0],['VGS (V)',2,null,null]);
@@ -360,4 +360,61 @@ test('checks follow the amplitude conventions of Bode and VTC regardless of disp
  assert.deepEqual(A.checkReadings('bandwidth',vtc,transfer).issues.map(({row,column})=>[row,column]),[[1,1]]);
  const logic=section('cmos-inverter','banco');
  assert.deepEqual(A.checkReadings('cmos-inverter',logic,{...A.defaults(logic),rows:[['5'],['50']]}).issues.map(issue=>issue.row),[1]);
+});
+
+test('Excel mapping preserves the pulse width, distinguishes duty from frequency and checks injected charge',()=>{
+ const item=section('preamp','charge');
+ const sample='f (Hz)\tT [us]\tQin [C]\tVmax_pre\tV/div\n500\t2\t4,4124E-11\t0,2\t0,1';
+ const plan=A.clipboardLogbook(item,'amplitudes',sample,true);
+ assert.deepEqual(plan.rows[0],['4,4124E-11','0,2','','','','0,1','2','500']);
+ const unit=A.pasteUnit(plan.sources[0],['C','pC'],'pC');
+ assert.equal(A.convertCell(plan.rows[0][0],unit,'pC'),'44.124');
+ assert.equal(A.pasteUnit(plan.sources[6],['µs','ms'],'ms'),'µs');
+ const chain=A.clipboardLogbook(item,'amplitudes',sample.replace('f (Hz)','duty').replace('Vmax_pre','Vout [V]'));
+ assert.equal(chain.rows[0][7],'');
+ const state={...A.defaults(item),inputs:['45,78','1,01'],rows:[['44,124','0,2','','','','','2'],['500','2','','','','','2']]};
+ assert.deepEqual(A.chargeChecks(item,state),[1]);
+ assert.throws(()=>A.clipboardLogbook(item,'amplitudes',sample.replace('V/div','Qin [C]')),/Più colonne/);
+});
+
+test('common-mode and Bode units come from headers, prefix rows or a consistent dB ratio',()=>{
+ const common=section('difference','comune'),bode=section('shaper','bode');
+ const m=A.clipboardLogbook(common,'amplitudes','Vin (V)\tV/div\tVout (mV)\tV/div\tAc\n1,02\t200mV\t7,2\t20mV\t0,007',true);
+ const unit=A.pasteUnit(m.sources[1],['Vpp','mVpp'],'Vpp');
+ assert.equal(A.convertCell(m.rows[0][1],unit,'Vpp'),'0.0072');
+ for(const prefix of ['','\t\t\tmV\t\t\n']){
+  const plan=A.clipboardLogbook(bode,'amplitudes',prefix+'frequenza [kHz]\tVpp IN\tV/div\tVpp OUT\tV/div\tA[dB]\n0,05\t1,01\t500mV\t2,4\t20mV\t-52,48',true);
+  assert.equal(A.pasteUnit(plan.sources[2],['Vpp','mVpp'],'Vpp'),'mVpp');
+  assert.equal(A.pasteUnit(plan.sources[0],['kHz','Hz'],'Hz'),'kHz');
+ }
+ assert.throws(()=>A.pasteUnit({name:'Vin (kHz)'},['Vpp','mVpp'],'Vpp'),/non compatibile/);
+});
+
+test('cable correction is reversible, retains raw readings and applies to both shaper capacitors',()=>{
+ for(const id of ['preamp','shaper']){
+  const item=section(id,'banco'),state=A.defaults(item);
+  state.rows=[[],[],[],['687,63'],['236'],['87']];state.rows[A.cableIndex(item)]=['20'];
+  const {doc,save}=captureFixture();save(id,'banco',state);
+  const reopened=L.parse(L.serialize(doc));
+  const saved=reopened.comparisonStudy.capture[id+':banco'];
+  assert.equal(A.numericReading(saved,4),236e-12);
+  assert.ok(A.sameReading(A.modelReading(item,saved,4),216e-12));
+  if(id==='shaper')assert.ok(A.sameReading(A.modelReading(item,saved,5),67e-12));
+  else assert.ok(Math.abs(A.results(reopened,id)[0][1]-148.52808)<1e-10);
+  saved.subtractCable=false;
+  assert.ok(A.sameReading(A.modelReading(item,saved,4),236e-12));
+ }
+});
+
+test('Q uses paired readings and the sheet limits remain distinct from plausibility checks',()=>{
+ const bank=section('mos-iv','banco'),state={...A.defaults(bank),rows:[[],['2,3702'],['2,167'],['7,0103'],['709'],['500']]};
+ const doc={comparisonStudy:{capture:{'mos-iv:banco':state}}};
+ assert.equal(A.reportTables(doc,'mos-amplifier')[0].rows[0][1],2.3702);
+ assert.equal(A.suggestedInputs(doc,'mos-iv',section('mos-iv','out1'))[0],'2.3702');
+ state.rows[1]=[];assert.equal(A.qGate(state),null);
+ const transfer=section('mos-iv','transfer'),vtc=section('mos-amplifier','vtc');
+ const data={...A.defaults(transfer),rows:[['4,5','4000'],['4,493','5070'],['4,51','3500']]};
+ assert.deepEqual(A.sheetLimits('mos-iv',transfer,data).map(w=>w.row),[1,2]);
+ assert.equal(A.pointCount(transfer,data),3);
+ assert.deepEqual(A.sheetLimits('mos-amplifier',vtc,{...A.defaults(vtc),units:['mVpp','Vpp'],rows:[['1000'],['1010']]}).map(w=>w.row),[1]);
 });

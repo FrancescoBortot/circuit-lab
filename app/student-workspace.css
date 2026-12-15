@@ -208,9 +208,6 @@ body[data-student-contrast=high]{--muted:#263c59;--line:#6c7f99;--soft:#fff;back
 .guided-workspace-name{min-width:0}
 .guided-workspace-name h1{margin:0;color:#163153;font-size:clamp(1.375rem,2vw,1.8rem);font-weight:750;line-height:1.15}
 .guided-workspace-name span{display:block;margin-top:5px;color:#4f6585;font-size:.875rem;font-weight:550;line-height:1.3}
-.guided-settings-shortcut{display:none}
-#appLayout.inspector-closed .workbench[data-workbench-view="plot"] .guided-settings-shortcut{display:inline-flex}
-.breadboard-guided-active #appLayout.inspector-closed .guided-settings-shortcut{display:none}
 .student-workbench .guided-toolbar{min-height:44px;padding:5px 10px}
 .guided-toolbar .schematic-tools{flex:1;min-width:0;flex-wrap:wrap;justify-content:flex-end;margin:0}
 .guided-view-tools{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-inline-end:auto;max-width:100%}
@@ -947,13 +944,13 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
 .guided-measure-actions svg{flex:none}
 .student-workbench .guided-measure-actions .compare-launch{background:#fff;border-color:#bdccec;color:#24478e}
 .student-workbench .guided-measure-actions .compare-launch:hover{background:#f2f6ff}
-.guided-workspace-heading .workspace-pane-restore,.guided-workspace-heading .guided-settings-shortcut{grid-column:3;justify-self:end}
+.guided-workspace-heading .workspace-pane-restore{grid-column:3;justify-self:end}
 @media(min-width:1080px){
  .guided-workspace-name{grid-column:1}
 }
 @media(max-width:520px){
  .student-workbench .guided-workspace-heading{grid-template-columns:minmax(0,1fr)}
- .guided-measure-actions,.guided-workspace-heading .workspace-pane-restore,.guided-workspace-heading .guided-settings-shortcut{grid-column:1}
+ .guided-measure-actions,.guided-workspace-heading .workspace-pane-restore{grid-column:1}
  .guided-measure-actions{width:100%}
  .student-workbench .guided-measure-actions .button{padding-inline:7px}
 }
@@ -1084,3 +1081,118 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
 
 .capture-row-scales{display:inline-flex;align-items:center;gap:7px;margin:0 0 9px;color:#294165;font-size:.81rem;font-weight:650}
 .lab-capture-dialog .capture-row-scales input{width:auto;min-height:auto;margin:0}
+
+/* The selected view is a display preference, independent of the experiment. */
+#activeTrial{padding:3px 0;border:0;background:transparent;color:#3057b2;cursor:pointer;font-size:.81rem;text-align:left;line-height:1.3}
+#activeTrial::after{content:" ▾"}
+#activeTrial:hover{text-decoration:underline}
+.workspace-views{display:flex;justify-self:end;align-items:stretch;padding:3px;background:#edf2fa;border:1px solid #d5e0f0;border-radius:9px}
+.workspace-views button{min-height:34px;padding:4px 10px;background:transparent;color:#415a77;border:0;border-radius:6px;cursor:pointer;font-size:.82rem;font-weight:600}
+.workspace-views button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #142b5026;color:#214db3}
+.workspace-views button:hover{color:#102d72;background:#f8faff}
+.breadboard-guided-active .workspace-views{display:none}
+.student-workbench .workbench[data-workbench-view=both] .schematic-stage{height:var(--guided-height,clamp(170px,calc(100dvh - 596px),440px));min-height:156px}
+.student-workbench .workbench[data-workbench-view=both] .cursor-toolbar{order:5}
+.student-workbench .workbench[data-workbench-view=both] .plot-area{height:clamp(210px,29dvh,350px);min-height:210px}
+.student-workbench .workbench[data-workbench-view=plot] .plot-area{height:clamp(260px,calc(100dvh - 400px),760px)}
+.student-workbench .guided-workspace-heading{padding-block:0 8px;gap:6px 10px}
+.guided-workspace-name span{display:inline-block;margin:3px 10px 0 0}
+@media(max-width:760px){
+ .student-workbench .guided-workspace-heading{grid-template-columns:minmax(0,1fr)}
+ .guided-workspace-name,.guided-measure-actions,.workspace-views{grid-column:1}
+ .workspace-views{justify-self:stretch}
+ .workspace-views button{flex:1;min-height:38px}
+ .student-workbench .workbench[data-workbench-view=both] .schematic-stage{height:var(--guided-height,clamp(165px,24dvh,260px))}
+ .student-workbench .workbench[data-workbench-view=circuit] .schematic-stage{min-height:48dvh}
+ #activeTrial{min-height:32px}
+}
+.simulation-caption{display:block;color:#42648e;font-size:.76rem;margin-top:3px}
+.measured-original{grid-column:1/-1;margin-top:5px;padding:7px 9px;border-left:3px solid #427e77;background:#eef8f6;border-radius:4px;font-size:.81rem;color:#255a56}
+.measured-original span{display:block}
+.measured-original .text-button{white-space:normal;text-align:left;padding:4px 0 0;color:#25538d;font-weight:650}
+[data-capture-cable],.capture-meter-options,[data-capture-limits]{margin:0 0 10px;font-size:.85rem;color:#284264}
+[data-capture-cable] label,.capture-meter-options summary{font-weight:650;cursor:pointer}
+[data-capture-effective]{display:block;margin-top:4px}
+[data-capture-limits]{padding:9px 12px;border-left:3px solid #ac5a07;background:#fff5e3;color:#763809}
+.capture-meter-options summary{padding:8px 0}
+.capture-instrument-toggle{display:none}
+.capture-table-scroll tbody tr:focus-within{background:#edf4ff!important}
+.capture-table-scroll :is(input,select){scroll-margin-block:85px 12px}
+.paste-preview{box-sizing:border-box;width:min(620px,96vw);max-height:90dvh;padding:20px;overflow:auto}
+.paste-preview h2,.paste-preview p{margin:0 0 12px}
+.paste-grid>div{display:flex;justify-content:space-between;align-items:center;gap:6px 14px;flex-wrap:wrap;border-top:1px solid #dee7f3;padding:9px 0}
+.paste-grid label{display:flex;align-items:center;gap:8px;font-size:.88rem}
+.paste-grid output{color:#195b55;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.paste-grid select{min-height:34px;width:auto}
+.paste-preview details{margin:8px 0 14px}
+.paste-preview pre{max-height:140px;overflow:auto}
+.paste-preview .flow-actions{position:sticky;bottom:0;background:#fff;padding:6px 0;justify-content:flex-end}
+.paste-preview [role=status]{color:#884300}
+[data-study-journey]{margin-block:12px;padding:12px;background:#f3f7fd;border:1px solid #d4dfef;border-radius:10px}
+.journey-actions{display:flex;flex-wrap:wrap;gap:5px}
+.journey-actions button{flex:1;white-space:nowrap;min-height:36px}
+[data-study-journey] summary{font-weight:600;cursor:pointer;color:#285092}
+[data-study-journey] details button{display:flex;width:100%;justify-content:space-between;gap:8px;text-align:left;margin-top:6px}
+[data-study-journey] strong{font-size:.8rem;color:#285b58}
+@media(max-width:620px){
+ .lab-capture-dialog .dialog-heading,.capture-context,.capture-body{padding-block:9px}
+ .capture-table-title p{font-size:.8rem}
+ .capture-table-title{gap:4px}
+ .capture-table-scroll:has(.capture-singles){max-height:none;overflow:visible}
+ .capture-singles,.capture-singles tbody{display:block}
+ .capture-singles thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+ .capture-singles tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(84px,34%);gap:6px 8px;padding:10px;border-bottom:1px solid #dae4f1}
+ .capture-table-scroll .capture-singles tbody :is(th,td){min-width:0;padding:0;border:0}
+ .capture-singles tbody th{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:5px;overflow-wrap:normal}
+ .capture-instrument-toggle{display:inline-block;border:0;background:transparent;cursor:pointer;color:#2854a2;font-size:.78rem;min-height:32px;text-align:right}
+ .capture-instrument-toggle::after{content:" ▾"}
+ .capture-instrument-toggle[aria-expanded=true]::after{content:" ▴"}
+ .capture-singles tr:not(.show-meter) td:nth-last-child(-n+2){display:none}
+ .capture-singles td:nth-last-child(n+5)::before,.capture-singles td:nth-last-child(-n+2)::before{content:attr(data-caption);display:block;font-size:.75rem;color:#405976;margin-bottom:3px}
+ .capture-singles td:nth-last-child(-n+2){grid-column:1/-1}
+ .lab-capture-dialog .capture-singles tbody td :is(input,select,[data-instrument-index]){width:100%;min-width:0;max-width:100%;min-height:40px}
+ .capture-table-scroll:not(:has(.capture-singles)) :is(td,th){padding-inline:4px}
+ .capture-table-scroll:not(:has(.capture-singles)) tbody td{min-width:70px}
+ .capture-table-scroll:not(:has(.capture-singles)) tr>:first-child{position:sticky;left:0;background:#edf3fb}
+ .capture-table-scroll:not(:has(.capture-singles)) thead tr>:first-child{z-index:2;top:0}
+ .capture-table-scroll:not(:has(.capture-singles)) :is(input,select){scroll-margin-inline-start:32px}
+}
+#compareLabTransients{white-space:normal;height:auto;line-height:1.35}
+#guidedSchematicPane .student-center-selection:disabled{display:none}
+@media(min-width:761px){
+ .student-workbench .workbench[data-workbench-view=both] .schematic-hint{min-height:0;padding-block:4px}
+ .workbench[data-workbench-view=both] #schematicStage .canvas-interaction-hint{max-width:22%;bottom:4px;line-height:1.25}
+}
+@media(min-width:761px) and (max-width:1220px){
+ .student-workbench .guided-workspace-heading{grid-template-columns:minmax(0,1fr) auto auto}
+ .guided-workspace-name{grid-column:1}
+ .guided-measure-actions{grid-column:2;justify-self:start}
+ .workspace-views{grid-column:3}
+ .guided-measure-actions svg{display:none}
+ .student-workbench .guided-measure-actions .button,.workspace-views button{padding-inline:7px}
+}
+@media(min-width:761px) and (max-width:970px){
+ .guided-workspace-name{grid-column:1/-1}
+ .guided-measure-actions{grid-column:1/3}
+}
+@media(max-width:760px){
+ .guided-workspace-name span{display:inline}
+ #guidedSchematicPane :is(#diagramIn,#diagramOut,#diagramFit){min-width:34px;min-height:38px}
+ #guidedSchematicPane #diagramZoom{font-size:.77rem}
+ .study-assistant .dialog-heading{flex-wrap:wrap;gap:6px}
+ .study-assistant .dialog-heading h2{flex-basis:100%;line-height:1.25}
+ .student-workbench .workbench[data-workbench-view=both] .plot-meta{order:5}
+ .student-workbench .workbench[data-workbench-view=both] .cursor-toolbar{order:6}
+}
+/* Keep the curve in view when several probes or auxiliary controls are present. */
+.student-workbench .workbench[data-workbench-view=both] :is(.plot-meta:has(.legend-button:nth-child(4)),.guided-compare-values,.guided-mos-family,.guided-bode-stage-control){order:5}
+@media(max-width:620px) and (max-height:730px){
+ .lab-capture-dialog .capture-body:has([data-capture-pager]:not([hidden])){display:flex;flex-direction:column}
+ .lab-capture-dialog .capture-body:has([data-capture-pager]:not([hidden]))>*{flex:none}
+ .lab-capture-dialog .capture-body:has([data-capture-pager]:not([hidden])) .capture-table-title{order:1;margin:8px 0}
+ .lab-capture-dialog .capture-body:has([data-capture-pager]:not([hidden])) .capture-check-status{order:2}
+ .lab-capture-dialog .capture-meter-options{margin-bottom:4px}
+ .lab-capture-dialog .capture-meter-options summary{padding-block:5px}
+ .lab-capture-dialog .capture-context{gap:4px;padding-block:6px}
+ .lab-capture-dialog .dialog-heading h2{line-height:1.2}
+}

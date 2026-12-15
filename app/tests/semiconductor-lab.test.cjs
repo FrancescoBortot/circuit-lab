@@ -132,7 +132,7 @@ test('MOS bias, two characteristic axes and meter loading carry over to the ampl
 test('guided nMOS amplitude sweep reaches steady state through 10 Vpp',()=>{
   const {parameters,analysis}=trial('mos-amplifier','vtc');
   assert.equal(analysis,'vtc');
-  assert.equal(parameters.sweepMax,3);
+  assert.equal(parameters.sweepMax,1);
   assert.equal(parameters.sweepPoints,31);
   assert.equal(parameters.wave1.frequency,3000);
 

@@ -25,6 +25,15 @@
       }
     }
   });
+  const shortcut=document.getElementById('downloadNotebook');
+  shortcut.addEventListener('click',()=>{
+    if(window.circuitEditor?.active)return;
+    shortcut.closest('details').open=false;
+    if(document.getElementById('guidedCatalog').hidden)document.getElementById('studioLibrary').click();
+    if(!menu.open)trigger.click();
+    current.querySelector('button').focus();
+  });
+  document.addEventListener('circuit-lab-mode',()=>{shortcut.hidden=Boolean(window.circuitEditor?.active);});
   menu.addEventListener('keydown',event=>{
     if(event.key!=='Escape'||!menu.open)return;
     event.preventDefault();

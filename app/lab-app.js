@@ -32,6 +32,8 @@
     }
     const label=$('sheetPresetLabel'),resistance=$('diodeActiveResistance');
     const selectedLabel=trial.label||'Scegli una prova';
+    const trialText=selectedLabel+(trial.modified?' · personalizzata':'');
+    if($('activeTrial').textContent!==trialText)$('activeTrial').textContent=trialText;
     if(label.textContent!==selectedLabel)label.textContent=selectedLabel;
     if(type==='diode-iv'){
       const actual='R₁ in uso · '+format(params().R1,'Ω',5);
@@ -215,7 +217,7 @@
         reading='Asse orizzontale: carica iniettata nominale in coulomb. Asse verticale: picco di uscita rispetto alla baseline. La linea tratteggiata è il fit lineare dei punti simulati. I residui sono inclusi nel CSV; non sono assegnate incertezze sperimentali ai dati simulati.';
       }
       if(project.analysis==='vtc'){
-        const rangeHint=p.type==='mos-amplifier'?`La scansione parte da 0 Vpp. Puoi estendere il modello fino a ${S.amplifierSweepLimit} Vpp.`:'La scansione parte da 0 Vpp.';
+        const rangeHint=p.type==='mos-amplifier'?`Al banco da 0 a 1 Vpp. Solo simulazione oltre 1 Vpp, fino a ${S.amplifierSweepLimit} Vpp.`:'La scansione parte da 0 Vpp.';
         html+=`<div class="guided-analysis-settings"><h3>Sinusoide della prova</h3>${field('sweepMax','Ampiezza massima in ingresso','voltage',rangeHint)}${field('wave1.frequency','Frequenza fissa','freq')}${field('wave1.offset','Offset','V')}</div><details class="details-settings" data-analysis-precision${precisionOpen?' open':''}><summary>Risoluzione e calcolo</summary>${field('sweepPoints','Ampiezze da provare','punti','Da 11 a 101. Per ogni ampiezza si calcola la risposta a regime.')}<p class="field-hint">Il regime è verificato confrontando due periodi; Vpp,OUT è misurata sull’ultimo. Puoi annullare il calcolo dal pulsante sopra il grafico.</p></details>`;
         reading='L’asse orizzontale mostra l’ampiezza in ingresso (Vpp), quello verticale l’ampiezza di uscita (Vpp). La linea tratteggiata è la previsione lineare. '+(S.is(p)?'Osserva dove il rapporto OUT/IN si discosta dal guadagno a piccolo segnale.':'Per osservare la saturazione scegli un operazionale con limiti in Componenti.');
         if(p.type==='common-source')reading+=' Confronta le curve con e senza bypass C₃ mantenendo la stessa frequenza e lo stesso carico.';
@@ -239,13 +241,13 @@
     }else{
       content.before(preset);inputs.after(summary);
     }
-    trialLabel();$('guidedBenchMode').textContent=M.real(p)?'Reale · strumenti e cavi':p.type==='rc'&&p.instrument!=='ideal'?'Strumenti · modello precedente':'Ideale · impostazioni';$('guidedBenchMode').classList.toggle('is-real',M.real(p));
+    showMeasuredValues();trialLabel();$('guidedBenchMode').textContent=M.real(p)?'Reale · strumenti e cavi':p.type==='rc'&&p.instrument!=='ideal'?'Strumenti · modello precedente':'Ideale · impostazioni';$('guidedBenchMode').classList.toggle('is-real',M.real(p));
     if(panelChanged||focus)content.parentElement.scrollTop=0;
     if(focus&&editable){editable.focus({preventScroll:true});editable.select?.();}
   }
   function setInspector(open){
     $('appLayout').classList.toggle('inspector-closed',!open);
-    for(const id of ['editButton','guidedShowSettings'])$(id).setAttribute('aria-expanded',String(open));
+    for(const id of ['editButton','activeTrial'])$(id).setAttribute('aria-expanded',String(open));
     requestAnimationFrame(()=>plot.draw());
   }
   function clearSelection(){
@@ -280,47 +282,79 @@
       if(estimates)estimates.textContent=estimates.nextElementSibling?'Ultima simulazione valida · correggi i valori per aggiornare.':'Correggi i valori per calcolare le stime.';
     }
   }
-  const pendingComponentReadings=new Set();
+
   function captureLinks(id,p){
     return window.MeasurementGuide?.captureLinks(id,p,project.guidedTrials?.[id]?.preset,S.DIODE_RANGES)||[];
   }
-  function captureModelReadings(id,p,changed,study=project.comparisonStudy){
-    if(!changed.size)return study;
-    const A=window.LabCaptureModel;
-    let next=study;
-    for(const {section,row,parameter} of captureLinks(id,p)){
-      if(!changed.has(parameter))continue;
-      const key=A.slot(id,section),previous=next?.capture?.[key];
-      if(A.sameReading(A.numericReading(previous,row),p[parameter]))continue;
-      if(next===study)next={...(study||{version:1,records:{}}),capture:{...study?.capture}};
-      next.capture[key]=A.withReading(section,previous,row,p[parameter]);
+  // The model can diverge from an observation. Only acquisition edits write the logbook.
+  function measuredParameters(){
+    const A=window.LabCaptureModel,values=new Map();
+    if(!project.comparisonStudy?.capture)return values;
+    for(const {section,row,parameter} of captureLinks(project.experiment,params())){
+      if(!parameter)continue;
+      const state=project.comparisonStudy.capture[A.slot(project.experiment,section)];
+      const value=A.modelReading(section,state,row);
+      if(value!==null&&(!A.correctsCable(section,state,row)||value>0))values.set(parameter,{value,display:A.inUnit(value,state.units[row]),unit:state.units[row],corrected:A.correctsCable(section,state,row)});
     }
-    return next;
+    return values;
   }
+  function showMeasuredValues(){
+    const readings=measuredParameters();
+    for(const field of $('inspectorContent').querySelectorAll('.field[data-key]')){
+      const key=field.dataset.key,item=readings.get(key);
+      let box=field.querySelector('.measured-original');
+      if(!item||window.LabCaptureModel.sameReading(item.value,params()[key])){
+        box?.remove();field.querySelector('.simulation-caption')?.remove();continue;
+      }
+      if(!box){
+        const caption=document.createElement('span');caption.className='simulation-caption';
+        caption.textContent='Valore in simulazione';field.querySelector('label').append(caption);
+        box=document.createElement('div');box.className='measured-original';
+        const text=document.createElement('span'),button=document.createElement('button');
+        button.type='button';button.className='text-button';button.dataset.restoreReading=key;
+        button.textContent='↩ Ripristina valore misurato';
+        button.setAttribute('aria-label','Ripristina valore misurato · '+field.querySelector('label').firstChild.textContent);
+        box.append(text,button);field.append(box);
+      }
+      const label=Number(item.display.toPrecision(12)).toLocaleString('it-IT',{maximumSignificantDigits:12});
+      box.querySelector('span').textContent=(item.corrected?'Misurato al netto dei cavi':'Valore misurato')+' · '+label+' '+item.unit;
+    }
+  }
+  // Capture bindings load after the breadboard modules, later than the initial inspector.
+  document.addEventListener('DOMContentLoaded',showMeasuredValues,{once:true});
+  $('inspectorContent').addEventListener('click',event=>{
+    const key=event.target.closest('[data-restore-reading]')?.dataset.restoreReading;
+    if(!key)return;
+    const item=measuredParameters().get(key),input=$('inspectorContent').querySelector('[data-field="'+key+'"]');
+    if(!item||!input)return;
+    const factor=Number(input.parentElement.querySelector('[data-unit]')?.value||1);
+    input.value=String(item.value/factor);
+    input.dispatchEvent(new Event('change',{bubbles:true}));input.focus();
+  });
   function updateCapture(id,section,state,update={},editedRows=new Set()){
     const A=window.LabCaptureModel,entry=M.CATALOG.find(entry=>entry.id===id);
     const key=A.slot(id,section),study=update.comparisonStudy||project.comparisonStudy||{version:1,records:{}};
     const previous=project.comparisonStudy?.capture?.[key];
-    let comparisonStudy={...study,capture:{...study.capture,[key]:state}};
+    const comparisonStudy={...study,capture:{...study.capture,[key]:state}};
     const context=project.circuits[entry.type]?project:M.selectExperience(project,id);
     const base=context.circuits[entry.type];
-    const changed=new Set(),warnings=[];
+    const warnings=[];
     let next=base;
     for(const {section:linked,row,parameter} of captureLinks(id,base)){
       if(!parameter||linked.id!==section.id)continue;
-      const value=A.numericReading(state,row);
+      const value=A.modelReading(section,state,row);
       if(value===null||A.sameReading(value,base[parameter]))continue;
-      if(!editedRows.has(row)&&A.sameReading(value,A.numericReading(previous,row)))continue;
+      if(!editedRows.has(row)&&A.sameReading(value,A.modelReading(section,previous,row)))continue;
       try{
         const candidate=M.normalizeTime({...next,[parameter]:value});
         const errors=M.validate(candidate);
         if(Object.keys(errors).length)throw Error(Object.values(errors)[0]);
         if(M.real(candidate))M.network(candidate);
-        next=candidate;changed.add(parameter);
+        next=candidate;
       }catch{warnings.push(section.fields[row].label);}
     }
-    comparisonStudy=captureModelReadings(id,next,changed,comparisonStudy);
-    updateStudies({...update,comparisonStudy,...(changed.size?{circuits:{...project.circuits,[entry.type]:next}}:{})});
+
+    updateStudies({...update,comparisonStudy,...(next!==base?{circuits:{...project.circuits,[entry.type]:next}}:{})});
     return warnings;
   }
   function applyFields(rebuild=false,changed=null){
@@ -343,12 +377,8 @@
     if(M.isRadiation(candidate)||Number.isFinite(candidate.R)&&candidate.R>0&&Number.isFinite(candidate.C)&&candidate.C>0)candidate=M.normalizeTime(candidate);
     showErrors(M.validate(candidate));if(!valid)return false;
     const base=params(),changedParameters=JSON.stringify(base)!==JSON.stringify(candidate);
-    const changedComponents=new Set([...pendingComponentReadings].filter(key=>Number.isFinite(candidate[key])));
-    pendingComponentReadings.clear();
-    const study=captureModelReadings(project.experiment,candidate,changedComponents);
-    if(study)project.comparisonStudy=study;
     project.circuits[current().type]=candidate;
-    if(changedParameters||!calculationReady&&!calculating)calculate();if(rebuild)renderInspector();else syncAutomaticFields();persist();return true;
+    if(changedParameters||!calculationReady&&!calculating)calculate();if(rebuild)renderInspector();else {syncAutomaticFields();showMeasuredValues();}persist();return true;
   }
   function syncAutomaticFields(){for(const path of ['duration','switchTime']){const input=$('inspectorContent').querySelector(`[data-field="${path}"]`);if(input&&input.disabled){const factor=Number(input.parentElement.querySelector('[data-unit]').value);input.value=Number((get(params(),path)/factor).toPrecision(12));}}}
   const primaryMetric=r=>r.primary||/CMRR|taglio|Taglio|Banda|Costante di tempo|Guadagno/.test(r.label);
@@ -672,8 +702,8 @@
   }
   function applyPreset(key){
     if(!applyFields())return false;
-    project=presetCandidate(key);projectEpoch++;quantity='voltage';
-    renderNavigation();renderInspector();calculate();persist();
+    project=presetCandidate(key);projectEpoch++;quantity=project.analysis==='bode'?'both':'voltage';
+    renderNavigation();renderInspector();calculate();persist();revealBode();
     return true;
   }
   function stopPlayback(){playback.pause();}
@@ -875,7 +905,7 @@
 
   $('circuitList').addEventListener('click',e=>{if(e.target.closest('[data-open-editor]')){window.circuitEditor?.open();return;}const b=e.target.closest('[data-experiment]');if(b&&activate(b.dataset.experiment))document.dispatchEvent(new Event('guided-experience-selected'));});
   $$('[data-panel]').forEach(b=>b.addEventListener('click',()=>{if(!applyFields())return;panel=b.dataset.panel;renderInspector();}));
-  function changeAnalysis(value){if(!M.analyses(params()).some(([key])=>key===value))return;if(!applyFields()){const select=$('guidedAnalysis');if(select)select.value=project.analysis;return;}project.analysis=value;panel='analysis';quantity=value==='bode'?'both':'voltage';renderNavigation();renderInspector();$('inspectorContent').parentElement.scrollTop=0;calculate();persist();}
+  function changeAnalysis(value){if(!M.analyses(params()).some(([key])=>key===value))return;if(!applyFields()){const select=$('guidedAnalysis');if(select)select.value=project.analysis;return;}project.analysis=value;panel='analysis';quantity=value==='bode'?'both':'voltage';renderNavigation();renderInspector();$('inspectorContent').parentElement.scrollTop=0;calculate();persist();revealBode();}
   $$('[data-analysis]').forEach(b=>b.addEventListener('click',()=>changeAnalysis(b.dataset.analysis)));
   $('editButton').addEventListener('click',()=>{const open=$('appLayout').classList.contains('inspector-closed');setInspector(open);if(open)$('inspectorTitle').focus({preventScroll:true});});
   function showTrials(){
@@ -886,19 +916,26 @@
       : $('sheetPreset');
     target?.focus();
   }
-  $('guidedShowSettings').addEventListener('click',showTrials);
-  $('closeInspector').addEventListener('click',()=>{setInspector(false);const target=$('editButton').getBoundingClientRect().width?$('editButton'):$('guidedShowSettings');target.focus();});
-  $('inspectorContent').addEventListener('input',e=>{if(e.target.matches('[data-field]')){pendingComponentReadings.add(e.target.dataset.field);clearTimeout(debounce);debounce=setTimeout(()=>applyFields(),140);}});
+  $('activeTrial').addEventListener('click',()=>{
+    if(window.BreadboardWorkbench?.isActive()){
+      if(!window.BreadboardWorkbench.prepare())return;
+      window.BreadboardWorkbench.setMode(false);
+    }
+    showTrials();
+    if(params().type!=='diode-iv')$('sheetPresetMenu').open=true;
+  });
+  $('closeInspector').addEventListener('click',()=>{setInspector(false);const target=$('editButton').getBoundingClientRect().width?$('editButton'):$('activeTrial');target.focus();});
+  $('inspectorContent').addEventListener('input',e=>{if(e.target.matches('[data-field]')){clearTimeout(debounce);debounce=setTimeout(()=>applyFields(),140);}});
   $('inspectorContent').addEventListener('change',e=>{
     const el=e.target;
     if(el.id==='guidedAnalysis')changeAnalysis(el.value);
     else if(el.matches('[data-unit]')){const physical=globalThis.StudentTools?globalThis.StudentTools.readQuantity(el.parentElement.querySelector('input'),Number(el.dataset.previous)):Number(el.parentElement.querySelector('input').value)*Number(el.dataset.previous),factor=Number(el.value);units[el.dataset.unit]=factor;el.dataset.previous=String(factor);el.parentElement.querySelector('input').value=Number((physical/factor).toPrecision(12));applyFields();}
     else if(el.matches('[data-select]')){const path=el.dataset.select;if(applyFields(true,path)&&path==='baselineMode')$('inspectorContent').querySelector('[data-select="baselineMode"]')?.focus({preventScroll:true});}
     else if(el.matches('[data-check]'))applyFields(true);
-    else if(el.matches('[data-field]')){pendingComponentReadings.add(el.dataset.field);applyFields();}
+    else if(el.matches('[data-field]')){applyFields();}
   });
   $('inspectorContent').addEventListener('click',e=>{if(e.target.closest('#balanceResistors')){const p=params();p.R3=p.R1;p.R4=p.Rf;renderInspector();calculate();persist();}});
-  $('resetCircuit').addEventListener('click',()=>{pendingComponentReadings.clear();projectEpoch++;project.circuits[current().type]=M.defaults(current().type);window.GuidedTrials.select(project,'',M.CATALOG);delete project.layouts[current().type];selected=null;for(const key of Object.keys(units))delete units[key];renderInspector();fitDiagram();calculate();persist(true);toast('Valori iniziali ripristinati.');});
+  $('resetCircuit').addEventListener('click',()=>{projectEpoch++;project.circuits[current().type]=M.defaults(current().type);window.GuidedTrials.select(project,'',M.CATALOG);delete project.layouts[current().type];selected=null;for(const key of Object.keys(units))delete units[key];renderInspector();fitDiagram();calculate();persist(true);toast('Valori iniziali ripristinati.');});
   $('rotateComponent').addEventListener('click',()=>{if(!networkDiagram(params())){diagram.rotate();return;}const id=params().type==='rc'&&selected==='R'?'R1':params().type==='rc'&&selected==='C'?'C1':selected,c=realDiagram.doc.components.find(c=>c.id===id);if(c&&['R','C','L'].includes(c.type)){(project.layouts[params().type]??={})[id]={x:c.x,y:c.y,rotation:(c.rotation+90)%360};drawDiagram();persist();}});
   $('diagramIn').addEventListener('click',()=>{
     const drawing=activeDiagram();
@@ -919,13 +956,34 @@
   $('resetLayout').addEventListener('click',()=>{delete project.layouts[params().type];fitDiagram();drawDiagram();persist();});
   function setWorkspaceView(view){
     const main=$('appLayout').querySelector('.workbench');main.dataset.workbenchView=view;
+    $('guidedBoth').hidden=view!=='both';
+    for(const choice of $$('[data-workspace-choice]'))choice.setAttribute('aria-pressed',String(choice.dataset.workspaceChoice===view));
     $('showGuidedSchematic').hidden=view!=='plot';
     $('showGuidedPlot').hidden=view!=='circuit';
     document.dispatchEvent(new Event('circuit-lab-view'));if(view==='circuit')stopPlayback();requestAnimationFrame(()=>{if(view!=='plot'){if(diagramFitPending)fitDiagram();else{const d=activeDiagram();d.transform?d.transform():d.draw();}}if(view!=='circuit')plot.draw();});
   }
+  const viewKey=()=>narrowViewport.matches?'circuit-lab-view-compact':'circuit-lab-view-wide';
+  function loadView(){
+    let view;
+    try{view=localStorage.getItem(viewKey());}catch{}
+    setWorkspaceView(['circuit','plot'].includes(view)?view:'both');
+  }
+  function chooseView(view){
+    setWorkspaceView(view);
+    try{localStorage.setItem(viewKey(),view);}catch{}
+    if(view!=='plot')requestAnimationFrame(fitDiagram);
+  }
+  for(const choice of $$('[data-workspace-choice]'))choice.addEventListener('click',()=>{
+    chooseView(choice.dataset.workspaceChoice);
+    if(choice.hidden)$('guidedBoth').focus({preventScroll:true});
+  });
   for(const [closeId,restoreId,view] of [['toggleSchematic','showGuidedSchematic','plot'],['hideGuidedPlot','showGuidedPlot','circuit']]){
-    $(closeId).addEventListener('click',()=>{setWorkspaceView(view);$(restoreId).focus();});
-    $(restoreId).addEventListener('click',()=>{setWorkspaceView('both');$(closeId).focus();});
+    $(closeId).addEventListener('click',()=>{chooseView(view);$(restoreId).focus();});
+  }
+  function revealBode(){
+    if(project.analysis!=='bode'||window.BreadboardWorkbench?.isActive())return;
+    if($('guidedPlotPane').closest('.workbench').dataset.workbenchView==='circuit')setWorkspaceView('both');
+    requestAnimationFrame(()=>$('plot').scrollIntoView?.({block:'nearest'}));
   }
   $('plotIn').addEventListener('click',()=>{stopPlayback();plot.zoom(1.6);});$('plotOut').addEventListener('click',()=>{stopPlayback();plot.zoom(1/1.6);});$('plotFit').addEventListener('click',()=>{stopPlayback();plot.fit();});
   $('plotQuantity').addEventListener('change',()=>{
@@ -984,7 +1042,7 @@
   function resizeSchematic(height){
     const workbench=$('schematicStage').closest('.workbench'),available=workbench.getBoundingClientRect().height;
     const maximum=window.matchMedia('(max-width:760px)').matches?620:Math.max(620,available-100);
-    document.documentElement.style.setProperty('--diagram-height',Math.max(280,Math.min(maximum,height))+'px');
+    document.documentElement.style.setProperty('--guided-height',Math.max(156,Math.min(maximum,height))+'px');
   }
   $('paneDivider').addEventListener('pointerdown',e=>{resizeStart={y:e.clientY,height:$('schematicStage').getBoundingClientRect().height};$('paneDivider').setPointerCapture(e.pointerId);});
   $('paneDivider').addEventListener('pointermove',e=>{if(resizeStart)resizeSchematic(resizeStart.height+e.clientY-resizeStart.y);});
@@ -1001,14 +1059,12 @@
   $('helpButton').addEventListener('click',()=>window.circuitEditor?.active?window.circuitEditor.showHelp():$('helpDialog').showModal());for(const id of ['closeHelp','helpDone'])$(id).addEventListener('click',()=>$('helpDialog').close());
   $('openHalfAdderLesson').addEventListener('click',()=>$('halfAdderLesson').showModal());
   $('closeHalfAdderLesson').addEventListener('click',()=>$('halfAdderLesson').close());
-  function loadProject(text){const next=M.parse(text);pendingComponentReadings.clear();projectEpoch++;if(window.circuitEditor?.active)window.circuitEditor.back();project=next;selected=null;panel='components';$('projectName').value=project.name;renderNavigation();renderInspector();fitDiagram();calculate();persist(true);toast('Progetto guidato aperto sul dispositivo.');}
+  function loadProject(text){const next=M.parse(text);projectEpoch++;if(window.circuitEditor?.active)window.circuitEditor.back();project=next;selected=null;panel='components';$('projectName').value=project.name;renderNavigation();renderInspector();fitDiagram();calculate();persist(true);toast('Progetto guidato aperto sul dispositivo.');}
   function editBreadboard(updates){
     if(!applyFields())return false;
     try{const p=copy(params()),allowed=/^(R|C|R1|Rf|R3|R4|C1|positive|negative|rail|opamp|drive|Rin|Rfpre|Cfpre|Rsh1|Rsh2|Csh1|Csh2|Rpz|Ri|Rgain|Rbias|RD|RL|C2|gateR|gateBias|drainBias|VDD|slew|rout|ilimit|a0|gbw|headroom|wave[12]\.(kind|vpp|frequency|offset|phase|duty|level|low|width|period|delay|rise|fall))$/;
       for(const[path,value]of Object.entries(updates)){if(!allowed.test(path))throw Error('Parametro non modificabile dalla breadboard.');set(p,path,value);}
       const next=M.normalizeTime(p),errors=M.validate(next);if(Object.keys(errors).length)throw Error(Object.values(errors)[0]);if(M.real(next))M.network(next);
-      const study=captureModelReadings(project.experiment,next,new Set(Object.keys(updates)));
-      if(study)project.comparisonStudy=study;
       project.circuits[current().type]=next;renderInspector();calculate();persist();return true;
     }catch(error){toast(error.message,true);throw error;}
   }
@@ -1049,7 +1105,7 @@
     const circuitChanged=Object.hasOwn(update,'circuits')&&JSON.stringify(checked.circuits[current().type])!==JSON.stringify(params());
     for(const key of Object.keys(update))project[key]=copy(checked[key]);
     if(circuitChanged){renderInspector();calculate();}
-    else if(packagingChanged)drawDiagram();
+    else {if(packagingChanged)drawDiagram();if(update.comparisonStudy)showMeasuredValues();}
     if(truthChanged&&params().type!=='half-adder'&&lastSimulationResult?.values?.truth)
       $('guidedTruthTable').innerHTML=truthTable(params(),lastSimulationResult.values.truth);
     persist();
@@ -1059,8 +1115,10 @@
   if(loaded.recovered||loaded.error)setTimeout(()=>toast(loaded.recovered?'Recuperata la copia precedente del laboratorio: la più recente non era leggibile.':loaded.error,true),200);
   ensureSession();$('projectName').value=project.name;renderNavigation();renderInspector();calculate();persist();
   const narrowViewport=window.matchMedia('(max-width:760px)');
+  loadView();
   if(narrowViewport.matches)setInspector(false);
   narrowViewport.addEventListener('change',event=>{
+    loadView();
     if(event.matches&&!$('inspector').contains(document.activeElement))setInspector(false);
   });
 })();

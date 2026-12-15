@@ -29,7 +29,7 @@
   const FILTER_LOAD='Rᴸ da 2,2 a 6,8 kΩ (esempio 4,7 kΩ), in parallelo.';
   const MOS_GATE_R='R₁ di protezione da 0,5 a 1 MΩ (esempio 680 kΩ).';
   const MOS_BIAS='Riprendi il punto di lavoro misurato nella quinta giornata. Usa Rᴅ = 10 kΩ e C₁ = C₂ = 100 nF.';
-  const amplifierSweep={sweepMax:3,sweepPoints:31};
+  const amplifierSweep={sweepMax:1,sweepPoints:31};
   const amplifierSweepLimit=10;
   const logicMeasurements='Prima CH1 su IN1 e CH2 su IN2, con trigger su IN1. Poi sposta CH2 su OUT e annota VOUT per 00, 01, 10 e 11.';
   const PRESET_HINTS={
@@ -48,7 +48,7 @@
     'mos-amplifier':{
       small:MOS_BIAS+' Verifica Vᴅₛ e Iᴅ, poi misura IN e OUT con 100 mVpp a 3 kHz.',
       large:'Mantieni la polarizzazione e la frequenza a 3 kHz. A 1 Vpp confronta la forma d’onda con quella di piccolo segnale.',
-      vtc:'A 3 kHz misura Vpp in ingresso e in uscita. Sequenza suggerita in mVpp: 100, 150, 200, 300, 450, 600, 800, 1000. Cerca dove OUT si discosta dalla retta.',
+      vtc:'Al banco non superare 1 Vpp. Oltre 1 Vpp solo in simulazione. A 3 kHz misura Vpp in ingresso e in uscita. Sequenza suggerita in mVpp: 100, 150, 200, 300, 450, 600, 800, 1000. Cerca dove OUT si discosta dalla retta.',
       bode:'Verifica il punto di lavoro prima di leggere la risposta di piccolo segnale.'
     },
     'nmos-nor':{logic:logicMeasurements},

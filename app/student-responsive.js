@@ -45,19 +45,32 @@
  compact.addEventListener?.('change',()=>{paletteOpen=!compact.matches;syncLibrary();});
  syncLibrary();
  document.querySelector('[data-studio-settings]').addEventListener('click',()=>{if(window.BreadboardWorkbench.isActive()){if(!window.BreadboardWorkbench.prepare())return;window.BreadboardWorkbench.setMode(false);if(window.BreadboardWorkbench.isActive())return;}if(window.circuitEditor.active){if(!window.circuitEditor.readFields())return;window.circuitEditor.panel='component';window.circuitEditor.showProperties(true);window.circuitEditor.renderInspector();document.querySelector('.free-inspector')?.scrollIntoView({block:'nearest'});}else{if(window.GuidedLab.focusPanel('components')===false)return;document.getElementById('inspector')?.scrollIntoView({block:'nearest'});}});
+ const days=catalog.querySelector('.catalog-days');
+ let day='all';
  function filter(){
   let matches=0;
   for(const group of list.querySelectorAll('.library-group')){
+   const groupDay=group.dataset.catalogGroup;
+   const inDay=day==='all'||day==='extra'&&groupDay.startsWith('extra')||day===groupDay;
    let count=0;const heading=group.querySelector('h2')?.textContent||'';
    for(const button of group.querySelectorAll('[data-experiment]')){
-    button.hidden=!window.StudentTools.matchesQuery(heading+' '+button.textContent,input.value);
+    button.hidden=!inDay||!window.StudentTools.matchesQuery(
+     heading+' '+(groupDay.startsWith('extra')?'':'Giornata '+groupDay)+' '+button.textContent,input.value);
     if(!button.hidden)count++;
    }
    group.hidden=count===0;matches+=count;
   }
   empty.hidden=matches!==0;
  }
- input.addEventListener('input',filter);new MutationObserver(filter).observe(list,{childList:true});filter();
+ days.addEventListener('click',event=>{
+  const button=event.target.closest('[data-catalog-day]');
+  if(!button)return;
+  day=button.dataset.catalogDay;
+  for(const choice of days.children)choice.setAttribute('aria-pressed',String(choice===button));
+  list.scrollTop=0;filter();
+ });
+ input.addEventListener('input',()=>{list.scrollTop=0;filter();});
+ new MutationObserver(filter).observe(list,{childList:true});filter();
  function help(){const d=document.createElement('dialog');d.className='workbench-dialog student-help';d.innerHTML='<div class="dialog-heading"><h2>Comincia questa esperienza</h2><button data-close>Chiudi ×</button></div><p></p><ol><li>Scegli una prova o controlla i componenti del tuo banco.</li><li>Prevedi che cosa cambia modificando una grandezza.</li><li>Esegui, leggi i risultati e annota ciò che osservi.</li></ol><div class="flow-actions"><button data-preset>Vai alle prove</button><button data-edit>Trova un componente da modificare</button><button data-run>Vai alla simulazione</button><button data-notebook>Apri il quaderno</button></div><p>Puoi saltare questa guida e tornare quando vuoi. Il software non verifica automaticamente i collegamenti del banco reale.</p>';const refreshHelp=()=>{const current=window.StudentUI.current(),type=current.mode==='free'?'free':window.LabModel.CATALOG.find(c=>c.id===current.experiment).type,lesson=window.StudentTools.lesson(type);d.querySelector('p').textContent=lesson.goal+' '+lesson.measure;};refreshHelp();document.addEventListener('student-context-updated',refreshHelp);d.addEventListener('click',e=>{const doc=window.StudentUI.current(),free=doc.mode==='free';if(e.target.closest('[data-close]'))d.close();if(e.target.closest('[data-preset]')){d.close();const board=window.BreadboardWorkbench.isActive();if(!board&&!free)window.GuidedLab.showTrials();else{const target=document.querySelector(board?'[data-bb-preset]':'#freeExample');target?.focus();target?.scrollIntoView({block:'nearest'});}}if(e.target.closest('[data-edit]')){d.close();if(!window.LabWorkflow.go(0))return;const model=free?doc:window.LabModel.circuit(doc),c=model.components.find(c=>['R','C','U'].includes(c.type));if(c){window.StudentSelection.notify(c.id);window.StudentSelection.find(window.BreadboardWorkbench.isActive());}}if(e.target.closest('[data-run]')){d.close();window.LabWorkflow.go(1);}if(e.target.closest('[data-notebook]')){d.close();window.StudentNotebook.open();}});document.body.append(d);d.addEventListener('close',()=>{document.removeEventListener('student-context-updated',refreshHelp);d.remove();});(window.StudentDock.open(d)||d.showModal());}
  const button=document.createElement('button');
  button.textContent='Aiuto contestuale';

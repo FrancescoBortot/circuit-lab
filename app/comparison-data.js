@@ -25,6 +25,7 @@
     f.captureRanges!==undefined&&(!f.captureRanges||!Number.isInteger(f.captureRanges.start)||f.captureRanges.start<2||
      f.captureRanges.start>12||!Array.isArray(f.captureRanges.labels)||f.captureRanges.labels.length>5||
      f.captureRanges.labels.some(label=>typeof label!=='string'||label.length>40))||
+    f.captureInstruments!==undefined&&(f.capture!==true||typeof f.captureInstruments!=='string'||f.captureInstruments.length>180)||
     f.captureDrive!==undefined&&(f.kind!=='vtc'||!['v1','v2','common'].includes(f.captureDrive))||
     f.captureBench!==undefined&&(f.kind!=='time'||!['direct','probe'].includes(f.captureBench))||
     f.captureBias!==undefined&&(!Number.isFinite(f.captureBias)||f.captureBias<0||f.captureBias>20||!['mosOutput','mosTransfer'].includes(f.kind)))
@@ -60,10 +61,11 @@
      state.showRanges!==undefined&&typeof state.showRanges!=='boolean'||
      state.includePhase!==undefined&&typeof state.includePhase!=='boolean'||
      state.uncertainty!==undefined&&!['off','auto','manual'].includes(state.uncertainty)||
+     state.instruments!==undefined&&(!strings(state.instruments,32,8)||state.instruments.some(value=>!['','scope','agilent','metrix'].includes(value)))||
      state.inputs!==undefined&&!strings(state.inputs,3,48)||
      state.meters!==undefined&&(!Array.isArray(state.meters)||state.meters.length>8||
       !state.meters.every(meter=>strings(meter,7,48)&&meter.length===7&&
-       ['','voltage','current','resistance','capacitance'].includes(meter[1])&&/^(?:[xy]|\d{0,2})$/.test(meter[6])))||
+       ['','voltage','current','resistance','capacitance','frequency'].includes(meter[1])&&/^(?:[xy]|\d{0,2})$/.test(meter[6])))||
      state.defaultRanges!==undefined&&!strings(state.defaultRanges,3,48)||
      !strings(state.units,32,12)||!strings(state.scales,32,48)||
      !Array.isArray(state.rows)||state.rows.length>5000||!state.rows.every(row=>strings(row,12,48)))

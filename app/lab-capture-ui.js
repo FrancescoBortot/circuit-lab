@@ -43,29 +43,60 @@
   $('analyse').textContent=other?'Apri esperienza e analisi':'Apri in Analisi dati';
   $('clear').hidden=Boolean(section.fields)||!state.rows.some(row=>row.some(value=>value.trim()));
  }
- const extraTable=$('extra-table'),sigmaFormat=new Intl.NumberFormat('it-IT',{maximumSignificantDigits:3});
+ const extraTable=$('extra-table'),sigmaFormat=new Intl.NumberFormat('it-IT',{maximumSignificantDigits:1});
  const visibleColumns=()=>{
   const base=A.columns(section,state.mode);
   return [...base.map((column,index)=>({...column,index})).filter(column=>!column.detail),...A.auxiliaryColumns(section,state.mode),
-   ...(state.showRanges&&!section.fields?A.rangeColumns(section,state.mode).map((column,index)=>({...column,index:index+base.length})):[])];
+   ...(state.showRanges&&!section.fields?A.rangeColumns(section,state.mode).flatMap((column,index)=>column.reading===null?[]:[{...column,index:index+base.length,scale:index}]):[])];
  };
  const extraColumns=()=>A.columns(section,state.mode).map((column,index)=>({...column,index})).filter(column=>
   column.detail==='sigma'?state.uncertainty!=='off':column.detail&&state.includePhase);
  const unitY=()=>section.kind==='bode'&&state.mode!=='gain'?'dB':state.units[section.pair?2:1];
- function updateSigmaPreview(){
-  if(section.fields){
-   for(const output of table.querySelectorAll('[data-sigma-scalar]')){
-    const index=Number(output.dataset.sigmaScalar);
-    const sigma=A.scalarSigma(section.fields[index],state,index);
-    output.textContent=sigma===null?'':sigmaFormat.format(sigma);
-   }
-   return;
+ function instrumentSelect(index,label){
+  const control=document.createElement('select');control.append(option('','Scegli'));
+  for(const id of A.instrumentsFor(A.scaleUnit(section,state,index)))
+   control.append(option(id,A.instrumentNames[id].replace(/ (MTX 3292|U1232A)$/,'')));
+  control.value=A.instrumentFor(section,state,index);control.dataset.instrumentIndex=index;
+  control.setAttribute('aria-label','Strumento · '+label);
+  return control;
+ }
+ function scaleControl(index,value,label,row=-1,column=-1){
+  const unit=A.scaleUnit(section,state,index),instrument=A.instrumentFor(section,state,index);
+  const title='Scala · '+label;
+  const options=A.meterScales(instrument,unit);
+  let control;
+  if(options.length){
+   control=document.createElement('select');
+   control.append(option('',row>=0&&!section.fields?'Scala comune':'Scegli scala'),...options.map(item=>option(item,item)));
+   const canonical=options.find(item=>A.sameMeterScale(item,value,unit));
+   if(value&&!canonical)control.append(option(value,value+' · verifica'));
+   control.value=canonical||value||'';
+   control.dataset.row=row;control.dataset.col=column;
+   control.setAttribute('aria-label',title);
+  }else{
+   control=input(value,title,row,column);control.inputMode='text';
+   control.placeholder=instrument==='scope'?(A.horizontalUnit(unit)?'Es. 500 µs/div':'Es. 200 mV/div'):
+    row>=0&&!section.fields?'Scala comune':unit||'';
   }
-  for(const output of extraTable.querySelectorAll('[data-sigma-row]')){
-   const row=state.rows[Number(output.dataset.sigmaRow)]||[];
+  if(row<0){
+   delete control.dataset.row;delete control.dataset.col;
+   control.dataset.defaultRange=index;
+  }
+  return control;
+ }
+ function updateSigmaPreview(){
+  if(state.uncertainty!=='auto')return;
+  const changes=A.scaleChanges(section,state);
+  for(const output of extraTable.querySelectorAll('[data-sigma-scalar]')){
+   const index=Number(output.dataset.sigmaScalar);
+   const sigma=A.scalarSigma(section.fields[index],state,index,changes);
+   output.textContent=sigma===null?'—':sigmaFormat.format(sigma);
+  }
+  for(const output of extraTable.querySelectorAll('[data-sigma-row],[data-sigma-x]')){
+   const x=output.dataset.sigmaX!==undefined,row=state.rows[Number(x?output.dataset.sigmaX:output.dataset.sigmaRow)]||[];
    let sigma=null;
-   const y=section.pair||section.kind==='bode'&&state.mode!=='gain'?2:1;
-   try{if(row[y]?.trim())sigma=A.automaticSigma(section,state,row,{absolute:section.kind==='charge'&&Boolean(row[2]?.trim())});}
+   try{sigma=x?A.seriesReadingSigma(section,state,row,0,changes):
+    A.automaticSigma(section,state,row,{absolute:section.kind==='charge'&&Boolean(row[2]?.trim()),changes});}
    catch{output.textContent='Scala da controllare';continue;}
    output.textContent=sigma===null?'—':sigmaFormat.format(sigma);
   }
@@ -73,15 +104,16 @@
  function renderExtras(size=0){
   const advanced=$('advanced'),common=$('common-scales');
   const meter=A.meterTargets(section).length>0;
-  const scope=section.fields?meter||section.fields.some(field=>field.scope):A.canEstimate(section,state.mode);
+  const scope=section.fields?meter||state.units.some(unit=>A.instrumentsFor(unit).length):A.canEstimate(section,state.mode);
   advanced.hidden=Boolean(section.fields)&&!scope;
   common.hidden=Boolean(section.fields);common.replaceChildren();
   if(!section.fields)for(const [index,column] of A.rangeColumns(section,state.mode).entries()){
-   const control=input(state.defaultRanges[index],column.label,-1,-1);
-   delete control.dataset.row;delete control.dataset.col;
-   control.dataset.defaultRange=index;control.inputMode='text';
-   control.placeholder=column.label==='Tempo/div'?'Es. 500 µs/div':column.label.startsWith('V/div')?'Es. 200 mV/div':'Facoltativo';
-   add(common,'label',column.label,control);
+   if(column.reading===null)continue;
+   const group=add(common,'div');group.className='capture-instrument-group';
+   const label=A.instrumentFor(section,state,index)==='scope'?(A.horizontalUnit(A.scaleUnit(section,state,index))?'s/div':'V/div'):'Scala';
+   add(group,'strong',column.name);
+   add(group,'label','Strumento',instrumentSelect(index,column.name));
+   add(group,'label',label,scaleControl(index,state.defaultRanges[index],column.name));
   }
   $('detail-label').textContent=section.kind==='bode'?'Incertezza e fase':'Incertezza';
   $('phase-row').hidden=section.kind!=='bode';$('phase').checked=state.includePhase;
@@ -90,16 +122,31 @@
   $('uncertainty').querySelector('[value=manual]').hidden=Boolean(section.fields);
   const method=$('method');
   method.hidden=state.uncertainty!=='auto';
-  method.textContent=(D.currentKinds.includes(section.kind)?'σ da specifiche del multimetro per modello, funzione e portata.':
-   'σ da V/div o t/div per l’oscilloscopio. Per il multimetro si usa la specifica della portata effettiva.')+
-   (section.kind==='bode'||section.pair||section.kind==='charge'?' Per rapporti o differenze si assumono letture indipendenti.':'');
-  if(section.fields){$('extra-scroll').hidden=true;return;}
+  method.textContent='Per l’oscilloscopio, σ di lettura è 0,1 div / √6 e si moltiplica per √2 per gli intervalli di tempo. '+
+   'Se cambia scala, si aggiunge in quadratura il 3% della lettura diviso per √6. Per i multimetri si usano i digit della scala scelta e, se la scala varia, anche la percentuale della lettura.';
+  if(section.fields){
+   const show=state.uncertainty==='auto';
+   $('extra-scroll').hidden=!show;extraTable.replaceChildren();
+   if(show){
+    const head=add(add(extraTable,'thead'),'tr');
+    for(const text of ['Grandezza','σ','Unità'])add(head,'th',text).scope='col';
+    const body=add(extraTable,'tbody');
+    section.fields.forEach((field,i)=>{
+     if(!field.units.some(unit=>A.instrumentsFor(unit).length))return;
+     const row=add(body,'tr');add(row,'th',field.label).scope='row';
+     add(row,'td').dataset.sigmaScalar=i;add(row,'td',state.units[i]);
+    });
+   }
+   return;
+  }
   const columns=extraColumns();
-  $('extra-scroll').hidden=!columns.length;
+  const xSigma=state.uncertainty==='auto'&&['time','vtc',...D.currentKinds].includes(section.kind);
+  $('extra-scroll').hidden=!columns.length&&!xSigma;
   extraTable.replaceChildren();
-  if(!columns.length)return;
+  if(!columns.length&&!xSigma)return;
   const top=add(add(extraTable,'thead'),'tr');
   add(top,'th','Riga').scope='col';
+  if(xSigma)add(top,'th','σ '+section.x+' ('+state.units[0]+')').scope='col';
   columns.forEach(column=>{
    const unit=column.detail==='sigma'?unitY():'°';
    add(top,'th',column.label+' ('+unit+')').scope='col';
@@ -107,6 +154,7 @@
   const body=add(extraTable,'tbody');
   for(let row=page*pageSize;row<Math.min(size,(page+1)*pageSize);row++){
    const tr=add(body,'tr');add(tr,'th',String(row+1)).scope='row';
+   if(xSigma)add(tr,'td').dataset.sigmaX=row;
    for(const column of columns){
     const td=add(tr,'td');
     if(column.detail==='sigma'&&state.uncertainty==='auto')td.dataset.sigmaRow=row;
@@ -117,18 +165,18 @@
  }
  function renderMeters(){
   const targets=A.meterTargets(section),list=$('meter-list');list.replaceChildren();
-  $('meters').hidden=!targets.length;
+  $('meters').hidden=!targets.length||!state.meters?.length;
   if(!targets.length)return;
   $('meter-add').disabled=(state.meters?.length||0)>=8;
   for(const [index,profile] of (state.meters||[]).entries()){
-   const card=add(list,'fieldset');add(card,'legend','Portata '+(index+1));
+   const card=add(list,'fieldset');add(card,'legend','Scala '+(index+1));
    const inputs=add(card,'div');inputs.className='capture-scale-fields';
-   ['Modello','Funzione','Portata','Risoluzione','Accuratezza (% lettura)','Digit','Lettura'].forEach((label,column)=>{
+   ['Modello','Funzione','Scala','Risoluzione','Accuratezza (% lettura)','Digit','Lettura'].forEach((label,column)=>{
     let control;
     if(column===1||column===6){
      control=document.createElement('select');
      const choices=column===1?Object.entries(A.meterFunctions).map(([id,[label]])=>[id,label]):targets;
-     control.append(option('',column===1?'Scegli funzione':'Tutte con questa portata'),...choices.map(([id,text])=>option(id,text)));
+     control.append(option('',column===1?'Scegli funzione':'Tutte con questa scala'),...choices.map(([id,text])=>option(id,text)));
      control.value=profile[column];
     }else{
      control=document.createElement('input');control.maxLength=48;control.value=profile[column];
@@ -139,7 +187,7 @@
     });
     add(inputs,'label',label,control);
    });
-   const remove=add(card,'button','Rimuovi portata');remove.type='button';remove.className='button';
+   const remove=add(card,'button','Rimuovi scala');remove.type='button';remove.className='button';
    remove.addEventListener('click',()=>{state.meters.splice(index,1);renderMeters();updateSigmaPreview();change();});
   }
  }
@@ -149,7 +197,7 @@
   const head=add(table,'thead'),top=add(head,'tr');
   const body=add(table,'tbody');
   $('mode-row').hidden=section.kind!=='bode';
-  $('range-row').hidden=Boolean(section.fields);
+  $('range-row').hidden=Boolean(section.fields)||!A.rangeColumns(section,state.mode).some(column=>column.reading!==null);
   $('mode').value=state.mode;$('conditions').value=state.conditions;$('ranges').checked=state.showRanges;
   const setup=$('setup');setup.replaceChildren();
   (section.inputs||[]).forEach((label,index)=>{
@@ -166,20 +214,21 @@
    section.kind==='mosTransfer'?'Es. VDS = 5 V':'Es. sonda ×10';
   if(section.fields){
    renderExtras();
-   const sigma=state.uncertainty==='auto';
-   const labels=section.logicInputs?['Stati A B','A impostato (V)','B impostato (V)','Y misurata','Unità Y','Portata Y']:
-    ['Grandezza','Valore','Unità','Scala'];
-   for(const title of [...labels,...(sigma?['σ']:[])])add(top,'th',title).scope='col';
+   const labels=section.logicInputs?['Stati A B','A impostato (V)','B impostato (V)','Y misurata','Unità','Strumento','Scala']:
+    ['Grandezza','Valore','Unità','Strumento','Scala'];
+   for(const title of labels)add(top,'th',title).scope='col';
    section.fields.forEach((field,row)=>{
     const tr=add(body,'tr');add(tr,'th',section.logicInputs?['00','01','10','11'][row]:field.label).scope='row';
     if(section.logicInputs)for(const [i,name] of ['A','B'].entries())
      add(tr,'td',input(state.rows[row]?.[i+1],name+' impostato (V) · '+['00','01','10','11'][row],row,i+1));
     add(tr,'td',input(state.rows[row]?.[0],field.label,row,0));
     add(tr,'td',units(field,state.units[row],row));
-    const scale=input(state.scales[row],'Scala · '+field.label,row,-1);
-    scale.placeholder=field.scope==='interval'?'t/div':field.scope?'V/div':'Portata';
-    scale.inputMode='text';add(tr,'td',scale);
-    if(sigma)add(tr,'td').dataset.sigmaScalar=row;
+    if(A.instrumentsFor(state.units[row]).length){
+     add(tr,'td',instrumentSelect(row,field.label));
+     add(tr,'td',scaleControl(row,state.scales[row],field.label,row,-1));
+    }else{
+     add(tr,'td','—');add(tr,'td','—');
+    }
    });
   }else{
    add(top,'th','#').scope='col';
@@ -196,8 +245,8 @@
    for(let row=page*pageSize;row<Math.min(size,(page+1)*pageSize);row++){
     const tr=add(body,'tr');add(tr,'th',String(row+1)).scope='row';
     columns.forEach(column=>{
-     const el=input(state.rows[row]?.[column.index],column.label+' · riga '+(row+1),row,column.index);
-     if(column.range){el.inputMode='text';el.placeholder='Scala comune';}
+     const el=column.range?scaleControl(column.scale,state.rows[row]?.[column.index],column.name+' · riga '+(row+1),row,column.index):
+      input(state.rows[row]?.[column.index],column.label+' · riga '+(row+1),row,column.index);
      if(section.kind==='bode'&&state.mode==='amplitudes'&&column.index===1&&state.inputs[0]?.trim())el.placeholder='Da sopra';
      add(tr,'td',el);
     });
@@ -264,6 +313,10 @@
   button.addEventListener('click',()=>{
    for(const i of missing){
     state.rows[i]=prior.rows[i].slice();state.units[i]=prior.units[i];state.scales[i]=prior.scales[i]||'';
+    if(prior.instruments?.[i]){
+     state.instruments??=section.fields.map((_,j)=>A.instrumentFor(section,state,j));
+     state.instruments[i]=prior.instruments[i];
+    }
    }
    state.rows=Array.from(state.rows,row=>row||[]);state.scales=Array.from(state.scales,value=>value||'');
    render();change();
@@ -351,7 +404,7 @@
      const presentation=unchanged&&prior?.presentation?prior.presentation:{fields:axes};
      const note=candidate.format.captureUncertainty;
      const setup=(section.inputs||[]).flatMap((label,i)=>state.inputs[i]?.trim()?[label+' = '+state.inputs[i].trim()]:[]);
-     const conditions=[...setup,state.conditions.trim(),note].filter(Boolean).join(' · ').slice(0,500);
+     const conditions=[...setup,state.conditions.trim(),candidate.format.captureInstruments,note].filter(Boolean).join(' · ').slice(0,500);
      const saved={...candidate,name:section.name,conditions,presentation,
       modelStamp:unchanged?prior.modelStamp:window.StudyContext.stamp(context)};
      delete saved.labels;
@@ -400,6 +453,7 @@
    return;
   }
   state={...state,mode,units:A.defaults(section,mode).units,defaultRanges:[]};
+  delete state.instruments;
   if(state.uncertainty==='auto'&&!A.canEstimate(section,mode))state.uncertainty='off';
   render();change();
  }
@@ -422,8 +476,7 @@
   state.uncertainty=$('uncertainty').value;render();change();
  });
  $('phase').addEventListener('change',()=>{state.includePhase=$('phase').checked;render();change();});
- dialog.addEventListener('input',event=>{
-  const el=event.target;
+ function saveInput(el){
   if(el.dataset.defaultRange!==undefined){
    const index=Number(el.dataset.defaultRange);
    while(state.defaultRanges.length<=index)state.defaultRanges.push('');
@@ -436,6 +489,31 @@
    state.scales[row]=el.value;
   }else write(row,column,el.value);
   updateSigmaPreview();change();
+ }
+ dialog.addEventListener('input',event=>{if(event.target.tagName!=='SELECT')saveInput(event.target);});
+ dialog.addEventListener('change',event=>{
+  if(event.target.matches('select[data-default-range],select[data-col]')){saveInput(event.target);return;}
+  const index=Number(event.target.dataset.instrumentIndex);
+  if(!Number.isInteger(index))return;
+  const current=A.instrumentFor(section,state,index);
+  const count=section.fields?.length||A.rangeColumns(section,state.mode).length;
+  state.instruments??=Array.from({length:count},(_,i)=>A.instrumentFor(section,state,i));
+  state.instruments[index]=event.target.value;
+  if(current!==event.target.value&&current){
+   const convert=text=>{
+    if(!text)return text;
+    if(current==='scope'&&text.length<=43&&!/\/\s*div$/iu.test(text))return text+' /div';
+    return text;
+   };
+   if(section.fields)state.scales=state.scales.map((text,i)=>i===index?convert(text):text);
+   else{
+    state.defaultRanges=state.defaultRanges.map((text,i)=>i===index?convert(text):text);
+    const column=A.columns(section,state.mode).length+index;
+    for(const row of state.rows)if(row[column])row[column]=convert(row[column]);
+   }
+  }
+  render();change();
+  dialog.querySelector('[data-instrument-index="'+index+'"]')?.focus({preventScroll:true});
  });
  table.addEventListener('change',event=>{
   const column=Number(event.target.dataset.unit);

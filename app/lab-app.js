@@ -88,9 +88,9 @@
       groups.map(group=>{
         const heading=group==='extra'?'Esperienze extra':group==='extra-lessons'?'Extra-lezioni':titles[group]+' giornata';
         const buttons=M.CATALOG.filter(c=>(c.group||c.day)===group).map(c=>
-          `<button class="circuit-option" data-experiment="${c.id}" aria-pressed="${project.experiment===c.id}"><span class="circuit-thumbnail">${c.short}</span><span><strong>${c.name}</strong><small>${c.step?'Esperienza '+c.step:'CD4007UB'}</small></span></button>`
+          `<button class="circuit-option" data-experiment="${c.id}" aria-pressed="${project.experiment===c.id}"><span class="catalog-circuit-name"><strong>${c.name}</strong>${c.step?'<small>Esperienza '+c.step+'</small>':''}</span><span class="catalog-circuit-mark" aria-hidden="true">${project.experiment===c.id?'✓':'›'}</span></button>`
         ).join('');
-        return `<section class="library-group" aria-labelledby="library-group-${group}"><h2 id="library-group-${group}">${heading}</h2>${buttons}</section>`;
+        return `<section class="library-group" data-catalog-group="${group}" aria-labelledby="library-group-${group}"><h2 id="library-group-${group}">${heading}</h2>${buttons}</section>`;
       }).join('');
     const c=current();
     $('guidedRCAnalysis').hidden=c.type!=='rc';

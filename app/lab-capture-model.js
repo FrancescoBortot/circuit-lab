@@ -72,7 +72,7 @@
    {...charge(),name:'3.2 · Linearità della catena'},{...bode('kHz'),name:'3.3 · Risposta in frequenza'},
    {...band(),name:'3.3 · Banda misurata',fields:[...band().fields.slice(0,2),f('Banda misurata')]}],
   'diode-iv':[setup([r('R₁','Ω'),r('R₂'),r('R₃'),r('R₄','MΩ')]),series('iv','Caratteristica del diodo','diodeIV','Vᴅ','Iᴅ','mV','µA',
-   {aux:['R usata (Ω)','Portata R']})],
+   {aux:['R usata (Ω)','Scala R']})],
   'half-wave':[setup([...rectifier,v('Tensione di soglia'),pp('Uscita in AC'),v('Vin DC')]),time('tempo','Raddrizzamento a semionda')],
   'half-wave-rc':[{...setup([...rectifier,c('Condensatore','µF'),r('Carico RL')]),legacy:true},setupFilter(),
    outputRipple('no-load','Senza carico esterno',false),outputRipple('load','Con carico RL',true),outputRipple('fast','Con carico RL · 1 kHz',true),
@@ -125,12 +125,21 @@
  const canEstimate=(section,mode)=>['time','vtc','charge',...D.currentKinds].includes(section.kind)||
   section.kind==='bode'&&mode!=='gain';
  function rangeColumns(section,mode){
-  const names=section.pair?['Tempo/div','V/div CH2','V/div CH1']:
-   section.kind==='time'?['Tempo/div','V/div uscita']:
-   section.kind==='charge'?['Fondo scala X','V/div uscita']:
-   section.kind==='bode'&&mode!=='gain'||section.kind==='vtc'?['V/div ingresso','V/div uscita']:
-   ['Fondo scala X','Fondo scala Y'];
-  return names.map(label=>({label,range:true}));
+  const pair=[['Tempo',0],['CH2',2],['CH1',1]];
+  const voltages=[['Ingresso',section.kind==='bode'?1:0],['Uscita',section.kind==='bode'?2:1]];
+  const axes=section.pair?pair:section.kind==='time'?[['Tempo',0],['Uscita',1]]:
+   section.kind==='charge'?[['Carica',null],['Picco',1]]:
+   section.kind==='bode'&&mode==='gain'?[['Frequenza',0],['Guadagno',null]]:
+   section.kind==='vtc'||section.kind==='bode'?voltages:[[section.x,0],[section.y,1]];
+  return axes.map(([name,reading])=>({name,reading,label:'Scala · '+name,range:true}));
+ }
+ function scaleUnit(section,state,index){
+  return state.units[section.fields?index:rangeColumns(section,state.mode)[index]?.reading];
+ }
+ function instrumentFor(section,state,index){
+  const unit=scaleUnit(section,state,index);
+  return state.instruments?.[index]??(section.fields?(section.fields[index].scope?'scope':''):
+   canEstimate(section,state.mode)&&!D.currentKinds.includes(section.kind)&&unit?'scope':'');
  }
  function auxiliaryColumns(section,mode){
   const first=columns(section,mode).length+rangeColumns(section,mode).length;
@@ -155,33 +164,94 @@
   const start=columns(section,state.mode).length;
   return row[start+index]?.trim()||state.defaultRanges?.[index]?.trim()||'';
  }
- function scopeReading(text){
-  if(!text)return null;
-  const match=text.match(/^([+−-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:e[+-]?\d+)?)\s*(mV|µV|μV|uV|V)?\s*(?:\/\s*div)?$/iu);
-  if(!match)throw Error('Indica la scala in V/div, per esempio 200 mV/div.');
-  const amount=number(match[1]),unit=(match[2]||'V').toLowerCase();
-  if(amount<=0)throw Error('La scala in V/div deve essere positiva.');
-  return Metrology.standard(.1*amount*(unit==='mv'?1e-3:unit==='v'?1:1e-6),'rectangular');
+ const instrumentNames={scope:'Oscilloscopio',metrix:'Metrix MTX 3292',agilent:'Agilent U1232A'};
+ const timeUnit=unit=>['s','ms','µs','ns'].includes(unit);
+ const horizontalUnit=unit=>timeUnit(unit)||quantityUnits.Hz.includes(unit);
+ const voltageUnit=unit=>['V','mV','µV','Vpp','mVpp'].includes(unit);
+ function scopeScale(text,unit){
+  if(timeUnit(unit)||quantityUnits.Hz.includes(unit)){
+   const match=text.match(/^([\d.,]+(?:e[+-]?\d+)?)\s*(s|ms|[µμu]s|ns)?\s*(?:\/\s*div)?$/iu);
+   const value=match&&optionalNumber(match[1]);
+   return value>0?value*D.X[(match[2]||'s').replace(/^[μu]/u,'µ')]:null;
+  }
+  if(!voltageUnit(unit))return null;
+  const match=text.match(/^([\d.,]+(?:e[+-]?\d+)?)\s*(mV|µV|μV|uV|V)?\s*(?:\/\s*div)?$/iu);
+  const value=match&&optionalNumber(match[1]);
+  return value>0?value*factors[(match[2]||'V').replace(/^[μu]/u,'µ')]:null;
  }
- function automaticSigma(section,state,row,{absolute=false}={}){
+ function scopeSigma(scale,value,unit,changed){
+  if(scale===null)return null;
+  const time=timeUnit(unit),frequency=quantityUnits.Hz.includes(unit),offset=frequency?1/value:value;
+  if(frequency&&!(value>0))return null;
+  const standardFactor=1/Math.sqrt(6);
+  const reading=.1*scale*standardFactor*(time||frequency?Math.SQRT2:1);
+  const scaleSigma=changed ? .03*Math.abs(offset)*standardFactor : 0;
+  const sigma=Math.hypot(reading,scaleSigma);
+  return frequency?sigma*value*value:sigma;
+ }
+ function scaleValue(text,unit,instrument,reading){
+  if(instrument==='scope')return scopeScale(text,unit);
+  const kind=meterFunction(unit),range=meterQuantity(text,unit,kind),magnitude=Math.abs(reading)*factors[unit];
+  return instrument&&meterSpec(instrument,unit,kind,range,magnitude)?range.si:null;
+ }
+ function scaleChanges(section,state){
+  const varying=values=>{
+   const known=values.filter(value=>value!==null);
+   return known.length>1&&Math.max(...known)-Math.min(...known)>Math.min(...known)*1e-10;
+  };
+  if(section.fields)return section.fields.map((_,i)=>{
+   const instrument=instrumentFor(section,state,i),unit=state.units[i];
+   const category=instrument==='scope'?(voltageUnit(unit)?'voltage':'time'):meterFunction(unit);
+   return varying(section.fields.flatMap((_,j)=>{
+    const other=state.units[j],value=optionalNumber(state.rows[j]?.[0]);
+    const otherCategory=instrument==='scope'?(voltageUnit(other)?'voltage':'time'):meterFunction(other);
+    return category===otherCategory&&instrumentFor(section,state,j)===instrument&&value!==null?
+     [scaleValue(state.scales[j]||'',other,instrument,value)]:[];
+   }));
+  });
+  return rangeColumns(section,state.mode).map(({reading},index)=>{
+   if(reading===null)return false;
+   const instrument=instrumentFor(section,state,index),unit=state.units[reading];
+   return varying(state.rows.flatMap(row=>{
+    const value=row[reading]||((section.kind==='bode'&&state.mode!=='gain'&&reading===1)?state.inputs?.[0]:'');
+    const measured=optionalNumber(value);
+    if(measured===null)return [];
+    return [scaleValue(rangeValue(section,state,row,index),unit,instrument,measured)];
+   }));
+  });
+ }
+ function seriesReadingSigma(section,state,row,index,changes){
+  const reading=rangeColumns(section,state.mode)[index]?.reading;
+  if(reading==null)return null;
+  const unit=state.units[reading],instrument=instrumentFor(section,state,index),value=optionalNumber(row[reading]);
+  if(value===null)return null;
+  const range=rangeValue(section,state,row,index);
+  if(instrument==='scope'){
+   const sigma=scopeSigma(scopeScale(range,unit),value*factors[unit],unit,changes[index]);
+   return sigma===null?null:sigma/factors[unit];
+  }
+  return meterSigma(state,row[reading],unit,range,index?'y':'x',instrument,instrument?changes[index]:undefined);
+ }
+ function automaticSigma(section,state,row,{absolute=false,changes=scaleChanges(section,state)}={}){
   if(!canEstimate(section,state.mode))return null;
-  if(D.currentKinds.includes(section.kind))return meterSigma(state,row[1],state.units[1],rangeValue(section,state,row,1),'y');
-  const out=scopeReading(rangeValue(section,state,row,1));
+  row=prepareRow(section,state,row);
+  const out=seriesReadingSigma(section,state,row,1,changes);
   if(out===null)return null;
   if(section.kind==='bode'){
-   row=prepareRow(section,state,row);
-   const input=scopeReading(rangeValue(section,state,row,0));
-   if(input===null||!row[1]?.trim()||!row[2]?.trim())return null;
-   const vin=number(row[1])*D.Y[state.units[1]],vout=number(row[2])*D.Y[state.units[2]];
-   if(!(vin>0&&vout>0))return null;
-   const ratio=Metrology.ratio(vin,vout,input,out);
-   return 20/Math.LN10*ratio.u/ratio.value;
+   const input=seriesReadingSigma(section,state,row,0,changes),vin=optionalNumber(row[1]),vout=optionalNumber(row[2]);
+   if(input===null||!(vin>0&&vout>0))return null;
+   return 20/Math.LN10*Math.hypot(input/vin,out/vout);
   }
   if(section.pair){
-   const input=scopeReading(rangeValue(section,state,row,2));
-   return input===null?null:Math.hypot(input,out)/D.Y[state.units[2]];
+   const input=seriesReadingSigma(section,state,row,2,changes);
+   return input===null?null:Math.hypot(input*factors[state.units[1]]/factors[state.units[2]],out);
   }
-  return (absolute?Math.SQRT2*out:out)/D.Y[state.units[1]];
+  if(absolute){
+   const baselineRow=row.slice();baselineRow[1]=row[2];
+   const baseline=seriesReadingSigma(section,state,baselineRow,1,changes);
+   return baseline===null?null:Math.hypot(out,baseline);
+  }
+  return out;
  }
  function prepareRow(section,state,source){
   const row=source.slice();
@@ -217,15 +287,16 @@
   const uses=(column,row)=>!column.detail||(column.detail==='sigma'?uncertainty==='manual':
    includePhase&&(column.detail!=='phaseSigma'||Boolean(row[phaseIndex]?.trim())));
   const absolute=kind==='charge'&&rows.some(row=>optionalNumber(row[2])!==null);
-  const scaleColumns=rangeColumns(section,state.mode);
+  const scaleColumns=rangeColumns(section,state.mode).map((column,i)=>({...column,label:scaleLabel(section,state,i)}));
   const ranges=section.aux||scaleColumns.some((_,i)=>rows.some(row=>rangeValue(section,state,row,i)))?scaleColumns:[];
   const aux=auxiliaryColumns(section,state.mode);
   let automaticCount=0;
+  const changes=uncertainty==='auto'?scaleChanges(section,state):[];
   const rawRows=rows.map(row=>{
    const values=defs.map((column,j)=>{
     if(column.detail==='sigma'&&uncertainty==='auto'){
      let sigma;
-     try{sigma=automaticSigma(section,state,row,{absolute:Boolean(row[2]?.trim())&&kind==='charge'});}catch{sigma=null;}
+     try{sigma=automaticSigma(section,state,row,{absolute:Boolean(row[2]?.trim())&&kind==='charge',changes});}catch{sigma=null;}
      if(sigma!==null)automaticCount++;
      return sigma??'';
     }
@@ -259,10 +330,22 @@
    ...(section.target?{target:section.target}:{}),...(pair?{yColumn:2,subtractColumn:1,subtractUnit:state.units[1]}:{})};
   if(amplitudes)format.captureAmplitudes=[state.units[1],state.units[2]];
   if(ranges.length)format.captureRanges={start:headers.length,labels:[...ranges.map(c=>c.label),...aux.map(c=>c.label)]};
-  if(automaticCount)format.captureUncertainty=D.currentKinds.includes(kind)?'σ da specifica del multimetro · distribuzione rettangolare':
-   'σ da V/div · semintervallo ±0,1 div · distribuzione rettangolare'+
+  const instruments=instrumentSummary(section,state);
+  if(instruments)format.captureInstruments=instruments;
+  if(automaticCount)format.captureUncertainty='σ da scala · contributo di scala se varia nella serie'+
    (amplitudes||section.pair||absolute?' · letture indipendenti nella propagazione':'');
   return D.parse(raw,format);
+ }
+ function scaleLabel(section,state,index){
+  const column=rangeColumns(section,state.mode)[index],unit=scaleUnit(section,state,index);
+  return instrumentFor(section,state,index)==='scope'?
+   (horizontalUnit(unit)?'s/div · ':'V/div · ')+column.name:column.label;
+ }
+ function instrumentSummary(section,state){
+  return rangeColumns(section,state.mode).flatMap(({name},i)=>{
+   const label=instrumentNames[instrumentFor(section,state,i)];
+   return label?[name+' · '+label]:[];
+  }).join(' / ');
  }
  function optionalNumber(text){
   if(!text?.trim())return null;
@@ -276,8 +359,8 @@
    const haveRecord=Boolean(doc.comparisonStudy.records[recordId(id,section)]);
    const defs=columns(section,state.mode).map((column,index)=>({...column,index})).filter(column=>!column.detail);
    const extra=auxiliaryColumns(section,state.mode);
-   const scales=rangeColumns(section,state.mode).map((column,i)=>({...column,index:columns(section,state.mode).length+i,scale:i}));
-   const relevant=[...defs,...extra,...scales.filter(column=>state.showRanges||state.defaultRanges?.[column.scale]?.trim())];
+   const scales=rangeColumns(section,state.mode).map((column,i)=>({...column,label:scaleLabel(section,state,i),index:columns(section,state.mode).length+i,scale:i}));
+   const relevant=[...defs,...extra,...(scales.some(column=>state.rows.some(row=>rangeValue(section,state,row,column.scale)))?scales:[])];
    const rows=cleanRows(state.rows).filter(row=>{
     try{return !haveRecord||!hasPoint(section,state,prepareRow(section,state,row));}catch{return true;}
    }).map(row=>relevant.map(({index,scale})=>{
@@ -306,28 +389,20 @@
   if(id==='mos-iv'&&section.id==='out1')return [value('mos-iv:banco',2,'V')];
   return [];
  }
- function timeDivisionSigma(text){
-  const match=String(text||'').trim().match(/^([0-9.,]+)\s*(s|ms|[µμu]s|ns)?\s*(?:\/\s*div)?$/u);
-  if(!match)return null;
-  const amount=optionalNumber(match[1]);
-  return amount>0?amount*D.X[(match[2]||'s').replace(/^[μu]/u,'µ')]*.1*Math.sqrt(2/3):null;
- }
- function scalarSigma(field,state,index){
-  if(state.uncertainty!=='auto'||optionalNumber(state.rows[index]?.[0])===null)return null;
-  const text=state.scales[index];
-  if(!field.scope)return meterSigma(state,state.rows[index][0],state.units[index],text,String(index));
-  if(field.scope==='interval'){
-   const sigma=timeDivisionSigma(text);
-   return sigma===null?null:sigma/D.X[state.units[index]];
+ function scalarSigma(field,state,index,changes){
+  if(state.uncertainty!=='auto')return null;
+  const value=optionalNumber(state.rows[index]?.[0]);
+  if(value===null)return null;
+  const unit=state.units[index],range=state.scales[index]||'',instrument=state.instruments?.[index]??(field.scope?'scope':'');
+  if(instrument==='scope'){
+   const sigma=scopeSigma(scopeScale(range,unit),value*factors[unit],unit,changes?.[index]);
+   return sigma===null?null:sigma/factors[unit];
   }
-  try{
-   const sigma=scopeReading(text);
-   return sigma===null?null:sigma/D.Y[state.units[index]];
-  }catch{return null;}
+  return meterSigma(state,state.rows[index][0],unit,range,String(index),instrument,instrument?changes?.[index]:undefined);
  }
- const factors={...D.X,...D.Y,'Ω':1,'kΩ':1e3,'MΩ':1e6,F:1,'µF':1e-6,nF:1e-9,pF:1e-12};
- const meterFunctions={voltage:['Tensione DC','V'],current:['Corrente DC','A'],resistance:['Resistenza','Ω'],capacitance:['Capacità','F']};
- const meterFunction=unit=>Object.keys(meterFunctions).find(key=>quantityUnits[meterFunctions[key][1]]?.includes(unit));
+ const factors={...D.X,...D.Y,'Ω':1,'kΩ':1e3,'MΩ':1e6,F:1,mF:1e-3,'µF':1e-6,nF:1e-9,pF:1e-12};
+ const meterFunctions={voltage:['Tensione DC','V'],current:['Corrente DC','A'],resistance:['Resistenza','Ω'],capacitance:['Capacità','F'],frequency:['Frequenza','Hz']};
+ const meterFunction=unit=>Object.keys(meterFunctions).find(key=>(quantityUnits[meterFunctions[key][1]]?.includes(unit)||key==='capacitance'&&unit==='mF'));
  function meterQuantity(text,fallback,kind){
   const match=String(text||'').trim().match(/^([+−-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:e[+-]?\d+)?)\s*(\S+)?$/iu);
   if(!match)return null;
@@ -339,10 +414,55 @@
   return section.fields?section.fields.flatMap((f,i)=>!f.scope&&meterFunction(f.initial)?[[String(i),f.label]]:[]):
    D.currentKinds.includes(section.kind)?[['x',section.x],['y',section.y]]:[];
  }
- function meterSigma(state,reading,unit,range,channel){
+ // The range, resolution, percentage of reading and digit count follow the
+ // course tables 3.1–3.6. Metrix capacitance uses its manufacturer manual.
+ const meterTables={
+  agilent:{
+   voltage:[['600 mV',1e-4,.5,2],['6 V',.001,.5,2],['60 V',.01,.5,2],['600 V',.1,.5,2]],
+   current:[['60 µA',1e-8,1,2],['600 µA',1e-7,1,2],['6 A',.001,1,3],['10 A',.01,1,3]],
+   resistance:[['600 Ω',.1,.9,3],['6 kΩ',1,.9,3],['60 kΩ',10,.9,3],['600 kΩ',100,.9,3],
+    ['6 MΩ',1000,.9,3],['60 MΩ',10000,1.5,3]],
+   capacitance:[['1 µF',1e-9,1.9,2],['10 µF',1e-8,1.9,2],['100 µF',1e-7,1.9,2],['1 mF',1e-6,1.9,2],['10 mF',1e-5,1.9,2]],
+   frequency:[['99.99 Hz',.01,.1,2],['999.9 Hz',.1,.1,2],['9.999 kHz',1,.1,2],['99.99 kHz',10,.1,2]]
+  },
+  metrix:{
+   voltage:[['100 mV',1e-6,.1,30],['1 V',1e-5,.05,8],['10 V',1e-4,.03,8],['100 V',.001,.03,8],['1000 V',.01,.035,8]],
+   current:[['1 mA',1e-8,.1,15],['10 mA',1e-7,.08,8],['100 mA',1e-6,.08,8],['1 A',1e-5,.15,8],['10 A',1e-4,.5,15],['100 A',1e-3,.5,15,20]],
+   resistance:[['100 Ω',.01,.2,10],['1 kΩ',.01,.1,8],['10 kΩ',.1,.07,8],['100 kΩ',1,.07,8],['1 MΩ',10,.07,8],
+    ['10 MΩ',100,1,80],['100 MΩ',1000,3,80,50e6]],
+   capacitance:[['1 nF',1e-12,2.5,15],['10 nF',1e-11,1,8],['100 nF',1e-10,1,8],['1 µF',1e-9,1,10],
+    ['10 µF',1e-8,1,10],['100 µF',1e-7,1,10],['1 mF',1e-6,1,15],['10 mF',1e-5,1.5,15]],
+   frequency:[['100 Hz',.001,.02,10],['1 kHz',.01,.02,10],['10 kHz',.1,.02,10],['100 kHz',1,.02,10],['1 MHz',10,.02,10],['5 MHz',100,.02,10]]
+  }
+ };
+ function instrumentsFor(unit){
+  const scope=voltageUnit(unit)||horizontalUnit(unit);
+  const meter=Boolean(meterFunction(unit));
+  return [...(scope?['scope']:[]),...(meter?['metrix','agilent']:[])];
+ }
+ function sameMeterScale(a,b,unit){
+  const kind=meterFunction(unit),first=meterQuantity(a,unit,kind),second=meterQuantity(b,unit,kind);
+  return Boolean(first&&second&&Math.abs(first.si-second.si)<first.si*1e-10);
+ }
+ const meterScales=(instrument,unit)=>(meterTables[instrument]?.[meterFunction(unit)]||[]).map(([label])=>label);
+ function meterSpec(instrument,unit,kind,range,magnitude){
+  if(!range||!(magnitude<=range.si*(1+1e-12)))return null;
+  if(kind==='frequency'&&magnitude<(instrument==='agilent'?5:10))return null;
+  if(instrument==='agilent'&&kind==='current'&&magnitude>600e-6&&magnitude<.001)return null;
+  const profile=meterTables[instrument]?.[kind]?.find(([label])=>
+   Math.abs(meterQuantity(label,unit,kind).si-range.si)<range.si*1e-10);
+  return profile&&(profile[4]===undefined||magnitude<=profile[4])?profile:null;
+ }
+ function meterSigma(state,reading,unit,range,channel,instrument,changed){
   const value=optionalNumber(reading),kind=meterFunction(unit);
   if(value===null||!kind)return null;
   const actual=meterQuantity(range,unit,kind),magnitude=Math.abs(value)*factors[unit];
+  if(instrument){
+   const profile=meterSpec(instrument,unit,kind,actual,magnitude);
+   if(!profile)return null;
+   const [,step,percent,digits]=profile;
+   return Metrology.standard(digits*step+(changed?percent/100*magnitude:0),'rectangular')/factors[unit];
+  }
   if(range?.trim()&&!actual||actual&&magnitude>actual.si*(1+1e-12))return null;
   const profiles=(state.meters||[]).flatMap(([model,fn,port,step,pc,dg,target])=>{
    if(!model.trim()||kind!==fn||target&&target!==channel)return [];
@@ -352,8 +472,8 @@
     magnitude>span.si*(1+1e-12)||actual&&Math.abs(span.si-actual.si)>span.si*1e-10)return [];
    // A generic specification requires the observed range. An assigned reading may use its explicitly recorded profile.
    if(!actual&&target!==channel)return [];
-   const bound=(percent/100)*magnitude+digits*resolution.si;
-   const standard=bound/Math.sqrt(3)/factors[unit];
+   const bound=(changed===false?0:(percent/100)*magnitude)+digits*resolution.si;
+   const standard=Number.isFinite(bound)?Metrology.standard(bound,'rectangular')/factors[unit]:null;
    return Number.isFinite(standard)?[{specific:target===channel,value:standard}]:[];
   });
   const specific=profiles.filter(item=>item.specific),matches=specific.length?specific:profiles;
@@ -374,7 +494,7 @@
   const resistance=get('banco',0),capacitance=get('banco',1),frequency=get('taglio',2);
   const cursor=(id,i)=>{
    const section=sections('rc').find(s=>s.id===id),state=banks['rc:'+id],value=get(id,i);
-   const sigma=state?scalarSigma(section.fields[i],state,i):null;
+   const sigma=state?scalarSigma(section.fields[i],state,i,scaleChanges(section,state)):null;
    return [value===null?null:value*1000,sigma===null?null:sigma*factors[state.units[i]]*1000];
   };
   const fit=id=>{
@@ -411,9 +531,9 @@
  function cmosSummary(doc,id){
   const state=doc.comparisonStudy?.capture?.[id+':livelli'];
   const fields=sections(id).find(section=>section.id==='livelli').fields;
-  const ranges=state?.scales.some(value=>value.trim());
+  const ranges=state?.scales.some(value=>value.trim()),changes=state?scaleChanges({fields},state):[];
   const uncertainty=fields.map((field,i)=>{
-   const sigma=state?scalarSigma(field,state,i):null;
+   const sigma=state?scalarSigma(field,state,i,changes):null;
    return sigma===null?null:sigma*factors[state.units[i]];
   });
   const hasSigma=uncertainty.some(value=>value!==null);
@@ -421,10 +541,10 @@
   const rows=['00','01','10','11'].map((bits,index)=>[
    bits,optionalNumber(state?.rows[index]?.[1]),optionalNumber(state?.rows[index]?.[2]),
    state?numericReading(state,index):legacy?.[index]??null,
-   ...(hasSigma?[uncertainty[index]]:[]),...(ranges?[state.scales[index]||null]:[])
+   ...(hasSigma?[uncertainty[index]]:[]),...(ranges?[scaleCaption({fields},state,index)||null]:[])
   ]);
   return {title:'Tabella di verità · letture al banco',
-   head:['Stati A B','A impostato (V)','B impostato (V)','Y misurata (V)',...(hasSigma?['σ Y (V)']:[]),...(ranges?['Portata Y']:[])],
+   head:['Stati A B','A impostato (V)','B impostato (V)','Y misurata (V)',...(hasSigma?['σ Y (V)']:[]),...(ranges?['Scala Y']:[])],
    rows,sigma:hasSigma?[3,4]:undefined};
  }
  function reportTables(doc,id){
@@ -436,23 +556,24 @@
   for(const section of sections(id)){
    const state=saved[slot(id,section)];
    const profiles=(state?.meters||[]).filter(row=>row.some(Boolean));
-   if(!profiles.length)continue;
    const targets=new Map(meterTargets(section));
-   tables.push({title:'Multimetro · '+section.name,
-    head:['Modello','Funzione','Portata','Risoluzione','% lettura','Digit','Lettura'],
+   if(profiles.length)tables.push({title:'Multimetro · '+section.name,
+    head:['Modello','Funzione','Scala','Risoluzione','% lettura','Digit','Lettura'],
     rows:profiles.map(([model,fn,range,step,pc,dg,channel])=>
      [model,meterFunctions[fn]?.[0],range,step,optionalNumber(pc),optionalNumber(dg),targets.get(channel)]),
     note:state.uncertainty==='auto'?'σ da specifica del costruttore, con distribuzione rettangolare.':''});
-   if(state.uncertainty==='auto'&&D.currentKinds.includes(section.kind)){
+   if(state?.uncertainty==='auto'&&['time','vtc',...D.currentKinds].includes(section.kind)){
+    const changes=scaleChanges(section,state),y=section.pair?2:1;
     const rows=cleanRows(state.rows).map(row=>{
-     const x=optionalNumber(row[0]),y=optionalNumber(row[1]),
-      sx=meterSigma(state,row[0],state.units[0],rangeValue(section,state,row,0),'x'),
-      sy=meterSigma(state,row[1],state.units[1],rangeValue(section,state,row,1),'y');
-     return [x,sx,y,sy];
+     const x=optionalNumber(row[0]),out=optionalNumber(row[y]),input=section.pair?optionalNumber(row[1]):null;
+     const sx=seriesReadingSigma(section,state,row,0,changes),sy=automaticSigma(section,state,row,{changes});
+     const value=section.pair?(out===null||input===null?null:out-input*factors[state.units[1]]/factors[state.units[y]]):out;
+     return [x,sx,value,sy];
     });
-    if(rows.some(row=>row[1]!==null||row[3]!==null))tables.push({title:'Incertezze da multimetro · '+section.name,
-     head:[section.x+' ('+state.units[0]+')','σ ('+state.units[0]+')',section.y+' ('+state.units[1]+')','σ ('+state.units[1]+')'],
-     rows,sigma:[0,1,2,3]});
+    if(rows.some(row=>row[1]!==null||D.currentKinds.includes(section.kind)&&row[3]!==null))tables.push({
+     title:'Incertezze · '+section.name,
+     head:[section.x+' ('+state.units[0]+')','σ ('+state.units[0]+')',(section.pair?'Vᴮ − Vᴬ':section.y)+' ('+state.units[y]+')','σ ('+state.units[y]+')'],
+     rows,sigma:[0,1,2,3],note:instrumentSummary(section,state)});
    }
   }
   return tables.filter(table=>table.rows.some(row=>row.some((cell,i)=>cell!=null&&cell!==''&&(i||table.title.startsWith('Multimetro')))));
@@ -483,6 +604,7 @@
   for(const section of sections(id).filter(section=>section.reference)){
    const state=saved[slot(id,section)];
    const raw=savedRun(doc,id,section.id);
+   const changes=state?.uncertainty==='auto'?scaleChanges(section,state):[];
    const captureColumn=(column,scale)=>{
     return state.rows.flatMap(row=>{
      const x=optionalNumber(row[0]),y=optionalNumber(row[column]);
@@ -490,7 +612,7 @@
      let sigma=null;
      if(column===1){
       try{
-       sigma=state.uncertainty==='auto'?automaticSigma(section,state,row):
+       sigma=state.uncertainty==='auto'?automaticSigma(section,state,row,{changes}):
         state.uncertainty==='manual'?optionalNumber(row[2]):null;
       }catch{ /* A missing scope scale leaves sigma blank. */ }
      }
@@ -593,18 +715,23 @@
    }catch{return null;}
   });
  }
+ function scaleCaption(section,state,index){
+  const name=instrumentNames[instrumentFor(section,state,index)],scale=state.scales[index];
+  return scale?[name,scale].filter(Boolean).join(' · '):'';
+ }
  function bankRows(doc,id){
   const saved=doc.comparisonStudy?.capture||{};
   return sections(id).filter(section=>section.fields&&!section.logicInputs).flatMap(section=>{
    const state=saved[slot(id,section)];
    if(!state)return [];
+   const changes=scaleChanges(section,state);
    const readings=section.fields.flatMap((field,index)=>{
     const value=state.rows[index]?.[0];
     if(!value?.trim())return [];
     try{
      const label=section.id==='banco'||['tempo','livelli'].includes(section.id)?field.label:section.name+' · '+field.label;
-     const reading=[label,number(value),state.units[index],state.scales[index]||''];
-     const sigma=scalarSigma(field,state,index);
+     const reading=[label,number(value),state.units[index],scaleCaption(section,state,index)];
+     const sigma=scalarSigma(field,state,index,changes);
      return [sigma===null?reading:[...reading,sigma]];
     }
     catch{return [];}
@@ -680,5 +807,5 @@
  }
  return {sections,slot,base,recordId,isCapture,columns,rangeColumns,auxiliaryColumns,canEstimate,detailsFor,automaticSigma,
   scalarSigma,defaults,toDataset,partialTables,photos,suggestedInputs,truthVoltages,bankRows,results,clipboardLogbook,clipboard,number,
-  reportTables,traceGroups,meterTargets,meterFunctions};
+  reportTables,traceGroups,meterTargets,meterFunctions,instrumentNames,instrumentFor,meterScales,scaleUnit,scaleChanges,seriesReadingSigma,sameMeterScale,horizontalUnit,instrumentsFor};
 });

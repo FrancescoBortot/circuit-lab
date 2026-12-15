@@ -81,7 +81,7 @@
 <div class="app-layout" id="appLayout">
   <aside class="library" id="guidedCatalog" aria-labelledby="guidedCatalogTitle" hidden>
     <header class="studio-library-heading">
-      <h2 id="guidedCatalogTitle">Esperienze guidate</h2>
+      <h2 id="guidedCatalogTitle">Esperienze</h2>
       <details class="library-logbook" data-logbook-menu>
         <summary title="Scarica quaderno">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Scarica</span>
@@ -111,18 +111,31 @@
     </header>
     <label class="sr-only" for="guidedCatalogSearch">Filtra circuiti per nome o giornata</label>
     <input id="guidedCatalogSearch" class="student-library-search" type="search" placeholder="Cerca circuito o giornata" autocomplete="off">
+    <div class="catalog-days" role="group" aria-label="Filtra per giornata">
+      <button type="button" data-catalog-day="all" aria-pressed="true">Tutte</button>
+      <button type="button" data-catalog-day="1" aria-pressed="false" aria-label="Giornata 1">1</button>
+      <button type="button" data-catalog-day="2" aria-pressed="false" aria-label="Giornata 2">2</button>
+      <button type="button" data-catalog-day="3" aria-pressed="false" aria-label="Giornata 3">3</button>
+      <button type="button" data-catalog-day="4" aria-pressed="false" aria-label="Giornata 4">4</button>
+      <button type="button" data-catalog-day="5" aria-pressed="false" aria-label="Giornata 5">5</button>
+      <button type="button" data-catalog-day="6" aria-pressed="false" aria-label="Giornata 6">6</button>
+      <button type="button" data-catalog-day="extra" aria-pressed="false">Extra</button>
+    </div>
     <nav id="circuitList" aria-label="Scegli il circuito"></nav>
     <p class="studio-catalog-empty" role="status" hidden>Nessuna esperienza corrisponde alla ricerca.</p>
   </aside>
   <main class="workbench" data-workbench-view="both">
     <header class="student-context guided-workspace-heading">
       <div class="guided-workspace-name"><h1 id="circuitTitle">Circuito RC</h1><span id="guidedWorkspaceDetail"></span></div>
-      <div class="guided-measure-actions">
+      <div class="guided-measure-actions" role="group" aria-label="Misure sperimentali">
         <button type="button" class="button primary capture-launch" data-open-lab-capture aria-haspopup="dialog">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M9 9v11m6-11v11"/></svg>
           Registra misure
         </button>
-        <button type="button" class="button compare-launch" data-open-comparison aria-haspopup="dialog">Confronta misure raccolte in laboratorio</button>
+        <button type="button" class="button compare-launch" data-open-comparison aria-haspopup="dialog">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 4v16h16M7 15l4-5 4 2 5-6M7 18l4-3 4 2 5-4"/></svg>
+          Confronta misure
+        </button>
       </div>
       <button type="button" class="button workspace-pane-restore" id="showGuidedSchematic" aria-controls="guidedSchematicPane" hidden>Mostra schema</button>
       <button type="button" class="button workspace-pane-restore" id="showGuidedPlot" aria-controls="guidedPlotPane" hidden>Mostra grafico</button>
@@ -354,6 +367,7 @@
     <div class="capture-scale-fields" data-capture-setup></div>
     <div class="capture-scale-fields" data-capture-reuse hidden></div>
     <div class="capture-scale-fields" data-capture-common-scales hidden></div>
+    <label class="capture-row-scales" data-capture-range-row><input type="checkbox" data-capture-ranges> Scale diverse per riga</label>
     <div class="capture-table-scroll"><table data-capture-table></table></div>
     <div class="capture-pager" data-capture-pager hidden>
       <button type="button" class="button" data-capture-rows>Aggiungi riga</button>
@@ -375,7 +389,6 @@
         <label class="capture-conditions">Condizioni di misura
           <input data-capture-conditions maxlength="500" placeholder="Es. sonda ×10">
         </label>
-        <label data-capture-range-row><input type="checkbox" data-capture-ranges> Scale per riga</label>
       </div>
       <div data-capture-advanced hidden>
         <h3 data-capture-detail-label>Incertezza e fase</h3>
@@ -393,9 +406,9 @@
         </div>
         <details class="capture-meters" data-capture-meters hidden>
           <summary>Specifiche del multimetro</summary>
-          <p class="capture-method">Usa la specifica della portata effettiva. Seleziona «Calcola dalla scala» per ottenere σ.</p>
+          <p class="capture-method">Specifiche personalizzate già registrate per questa prova.</p>
           <div data-capture-meter-list></div>
-          <button type="button" class="button" data-capture-meter-add>Aggiungi portata</button>
+          <button type="button" class="button" data-capture-meter-add>Aggiungi scala</button>
         </details>
       </div>
       <button type="button" class="button capture-clear" data-capture-clear hidden>Svuota serie</button>

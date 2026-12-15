@@ -106,13 +106,14 @@ test('scope uncertainty is opt-in and follows the effective V/div reading',()=>{
  assert.deepEqual(unweighted.points.map(p=>p.sigma),[undefined,undefined]);
  assert.equal(unweighted.points[1].y,3);
  const weighted=A.toDataset(item,{...state,uncertainty:'auto'});
- const expected=[.296,.2].map(scale=>.1*scale/Math.sqrt(3));
+ const expected=[Math.sqrt((.0296**2+.15**2)/6),Math.sqrt((.02**2+.09**2)/6)];
  weighted.points.forEach((point,i)=>assert.ok(Math.abs(point.sigma-expected[i])<1e-14));
- assert.match(weighted.format.captureUncertainty,/0,1 div/);
+ assert.match(weighted.format.captureUncertainty,/scala se varia/);
  const blank=A.toDataset(item,{...state,uncertainty:'auto',defaultRanges:[]});
- assert.deepEqual(blank.points.map(p=>p.sigma),[undefined,weighted.points[1].sigma]);
+ assert.equal(blank.points[0].sigma,undefined);
+ assert.ok(Math.abs(blank.points[1].sigma-.02/Math.sqrt(6))<1e-14);
  const invalidScale=A.toDataset(item,{...state,uncertainty:'auto',defaultRanges:['','0 V/div']});
- assert.deepEqual(invalidScale.points.map(p=>p.sigma),[undefined,weighted.points[1].sigma]);
+ assert.deepEqual(invalidScale.points.map(p=>p.sigma),blank.points.map(p=>p.sigma));
 });
 
 test('Bode combines both scope readings and includes phase only when requested',()=>{
@@ -120,7 +121,7 @@ test('Bode combines both scope readings and includes phase only when requested',
  const state={...A.defaults(item),rows:[['160','1','707','','-45','1'],['320','1','447']],
   units:['Hz','Vpp','mVpp','dB','°','°'],defaultRanges:['200 mV/div','100 mV/div'],uncertainty:'auto'};
  let run=A.toDataset(item,state);
- const expected=20/Math.log(10)*Math.hypot(.1*.2/Math.sqrt(3),.1*.1/(.707*Math.sqrt(3)));
+ const expected=20/Math.log(10)*Math.hypot(.1*.2/Math.sqrt(6),.1*.1/(.707*Math.sqrt(6)));
  assert.ok(Math.abs(run.points[0].sigma-expected)<1e-14);
  assert.equal(run.points[0].phase,undefined);
  run=A.toDataset(item,{...state,includePhase:true});
@@ -135,7 +136,7 @@ test('bridge differences use both channel scales without altering the measured d
  const state={...A.defaults(item),uncertainty:'auto',defaultRanges:['','100 mV/div','200 mV/div'],
   units:['ms','V','mV',''],rows:[['0','0,5','900'],['1','0,8','200']]};
  const [first,second]=A.toDataset(item,state).points;
- const expected=Math.hypot(.01,.02)/Math.sqrt(3);
+ const expected=Math.hypot(.01,.02)/Math.sqrt(6);
  assert.ok(Math.abs(first.sigma-expected)<1e-14);
  assert.ok(Math.abs(first.y-.4)<1e-14);
  assert.ok(Math.abs(second.y+.6)<1e-14);
@@ -171,7 +172,7 @@ test('pulse duration derives charge from measured input and the scope cursor use
  assert.ok(Math.abs(points[1].x-80e-12)<1e-22);
  const time=section('rc','punti-bnc');
  const readings={...A.defaults(time),uncertainty:'auto',rows:[[],[],['2']],scales:['','','500 µs/div']};
- assert.ok(Math.abs(A.scalarSigma(time.fields[2],readings,2)-.5*.1*Math.sqrt(2/3))<1e-15);
+ assert.ok(Math.abs(A.scalarSigma(time.fields[2],readings,2)-.5*.1*Math.SQRT2/Math.sqrt(6))<1e-15);
 });
 
 function captureFixture(){
@@ -198,7 +199,7 @@ test('the RC summary uses the saved fit interval and keeps unavailable estimates
  save('rc','sonda',{rows:Array.from({length:8},(_,i)=>[String(i),String(i===0?80:1+3*Math.exp(-i/2))])},fit);
  const [{rows}]=A.reportTables(doc,'rc');
  assert.ok(Math.abs(rows[0][1]-.47)<1e-14);
- assert.ok(Math.abs(rows[1][2]-.5*.1*Math.sqrt(2/3))<1e-15);
+ assert.ok(Math.abs(rows[1][2]-.5*.1*Math.SQRT2/Math.sqrt(6))<1e-15);
  assert.deepEqual(rows[2].slice(1),[null,null]);
  assert.ok(Math.abs(rows[4][1]-2)<5e-5);
  assert.equal(rows[5][1],null);
@@ -259,4 +260,47 @@ test('meter formulas respect the actual range, assigned quantity and reading uni
  assert.ok(Math.abs(run.points[0].sigma-.0375e-6/Math.sqrt(3))<1e-17);
  assert.equal(run.points[1].sigma,undefined);
  assert.ok(X.describe(reopened,{choice:{experiment:'diode-iv'}})[0].rows.some(row=>row.cells.includes('Amperometro')));
+});
+
+test('scope timing and equivalent vertical scales keep their independent reading terms',()=>{
+ const item=section('rc','bnc');
+ const state={...A.defaults(item),uncertainty:'auto',instruments:['scope','scope'],
+  defaultRanges:['500 µs/div','200 mV/div'],
+  rows:[['0','1'],['1','-2','','0.001 s/div','0.2 V/div'],['2','','2','1 s/div','1 V/div']]};
+ const {points}=A.toDataset(item,state);
+ // The incomplete voltage reading must not introduce a third vertical scale.
+ assert.ok(points.every(point=>Math.abs(point.sigma-.00816496580927726)<1e-14));
+ const changes=A.scaleChanges(item,state);
+ assert.deepEqual(changes,[true,false]);
+ assert.ok(Math.abs(A.seriesReadingSigma(item,state,state.rows[0],0,changes)-.0288675134594813)<1e-14);
+ assert.ok(Math.abs(A.seriesReadingSigma(item,state,state.rows[1],0,changes)-Math.sqrt((.1**2*2+.03**2)/6))<1e-14);
+});
+
+test('named meters reuse lab specifications and include percent only across different scales',()=>{
+ const {doc,save}=captureFixture();
+ const item=section('diode-iv','iv');
+ const state={...A.defaults(item),uncertainty:'auto',instruments:['metrix','agilent'],
+  defaultRanges:['1 V','60 µA'],rows:[['500','10'],['600','20','','1000 mV','600 µA'],['700','0.7','','1 V','6 A']]};
+ const {points}=A.toDataset(item,state);
+ const tolerance=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-13,actual+' vs '+expected);
+ tolerance(points[0].sigma,6.92820323027551e-8);
+ tolerance(points[1].sigma,2.309401076758503e-7);
+ const changes=A.scaleChanges(item,state);
+ assert.deepEqual(changes,[false,true]);
+ tolerance(A.seriesReadingSigma(item,state,state.rows[0],0,changes),.0461880215351701);
+ const fixed={...state,rows:[state.rows[0],['600','20','','1000 mV','0.06 mA']]};
+ tolerance(A.toDataset(item,fixed).points[1].sigma,1.1547005383792517e-8);
+ assert.equal(A.toDataset(item,{...state,rows:[['200','800','','1 V','6 A']]}).points[0].sigma,undefined);
+ const charge=section('preamp','charge');
+ const pulse=A.toDataset(charge,{...A.defaults(charge),uncertainty:'auto',instruments:['','metrix'],
+  defaultRanges:['','1 V'],rows:[['10','0.4','0.1']]}).points[0];
+ tolerance(D.observedValue('charge',pulse),.3);
+ tolerance(pulse.sigma,.0000653197264742181);
+ save('diode-iv','iv',state);
+ const reopened=L.parse(L.serialize(doc));
+ assert.deepEqual(reopened.comparisonStudy.capture['diode-iv:iv'].instruments,['metrix','agilent']);
+ const [budget]=A.reportTables(reopened,'diode-iv');
+ assert.match(budget.note,/Metrix MTX 3292.*Agilent U1232A/);
+ assert.equal(budget.rows.length,3);
+ assert.ok(X.describe(reopened,{choice:{experiment:'diode-iv'}})[0].rows.some(row=>row.cells.includes('Incertezze · Caratteristica del diodo')));
 });

@@ -7,6 +7,9 @@
  const experience=$('experience'),recipe=$('section'),table=$('table'),status=$('status'),pageSize=16;
  let entry,section,state,dirty=false,page=0,timer,epoch,openingAnalysis,addingPhotos=false,hasSummary=false,ownsFullscreen=false;
  const lastRecipe=new Map(),editedReadings=new Set();
+ const checkButton=$('check'),checkStatus=$('check-status');
+ const limitFormat=new Intl.NumberFormat('it-IT',{maximumSignificantDigits:3});
+ let checking=false,checkTimer,checkMessage='',singleWarning='',recordedSupply=null;
  const option=(value,label)=>Object.assign(document.createElement('option'),{value,textContent:label});
  const groups=new Map();
  for(const item of L.CATALOG){
@@ -191,6 +194,49 @@
    remove.addEventListener('click',()=>{state.meters.splice(index,1);renderMeters();updateSigmaPreview();change();});
   }
  }
+ function checkLabel(issue){
+  if(issue.reason==='numero')return 'Controlla il formato del numero.';
+  if(issue.reason==='scala')return 'La lettura supera la scala indicata ('+issue.scale+').';
+  return 'Intervallo indicativo da '+limitFormat.format(issue.low)+' a '+limitFormat.format(issue.high)+' '+issue.unit+'.';
+ }
+ function showCheckMessage(target){
+  const detail=target?.hasAttribute('data-review-reading')?target.title:singleWarning;
+  const text=detail?checkMessage+' '+detail:checkMessage;
+  if(checkStatus.textContent!==text)checkStatus.textContent=text;
+ }
+ function reviewReadings(reveal=false){
+  clearTimeout(checkTimer);
+  checkStatus.hidden=!checking;
+  checkButton.setAttribute('aria-pressed',String(checking));
+  if(!checking){
+   for(const cell of dialog.querySelectorAll('input[data-review-reading]')){
+    cell.removeAttribute('data-review-reading');cell.removeAttribute('title');cell.removeAttribute('aria-description');
+   }
+   return;
+  }
+  const supply=section.id==='banco'?A.numericReading(state,0):recordedSupply;
+  const {issues,checked}=A.checkReadings(entry.id,section,state,supply);
+  const first=issues[0];
+  if(reveal&&!section.fields&&first?.row!==undefined&&Math.floor(first.row/pageSize)!==page){
+   page=Math.floor(first.row/pageSize);render();return;
+  }
+  const messages=new Map(issues.map(issue=>[issue.setup===undefined?issue.row+':'+issue.column:'setup:'+issue.setup,checkLabel(issue)]));
+  for(const cell of dialog.querySelectorAll('input[data-row],input[data-setup-index]')){
+   const key=cell.dataset.setupIndex===undefined?cell.dataset.row+':'+cell.dataset.col:'setup:'+cell.dataset.setupIndex;
+   const message=messages.get(key);
+   if(message){
+    cell.dataset.reviewReading='';cell.title=message;cell.setAttribute('aria-description',message);
+   }else if(cell.hasAttribute('data-review-reading')){
+    cell.removeAttribute('data-review-reading');cell.removeAttribute('title');cell.removeAttribute('aria-description');
+   }
+  }
+  checkMessage=issues.length?(issues.length===1?'1 valore da ricontrollare.':issues.length+' valori da ricontrollare.'):
+   checked?'Nessun valore da ricontrollare.':'Nessuna misura da controllare.';
+  singleWarning=issues.length===1?checkLabel(first):'';
+  showCheckMessage(document.activeElement);
+ }
+ checkButton.addEventListener('click',()=>{checking=!checking;reviewReadings(checking);});
+ dialog.addEventListener('focusin',event=>{if(checking)showCheckMessage(event.target);});
  function render(){
   const columns=visibleColumns();
   table.replaceChildren();
@@ -258,6 +304,7 @@
    renderExtras(size);
   }
   renderMeters();updateSigmaPreview();renderEstimates();updateAction();
+  if(checking)reviewReadings();
  }
  const guideButton=$('guide-toggle'),guidePanel=$('guide'),guideChoice=$('guide-choice');
  let guides=[],guideField=null,guideReturn=null;
@@ -317,9 +364,11 @@
  });
  guideChoice.addEventListener('change',renderGuide);
  function load(){
-  const saved=lab.document().comparisonStudy?.capture?.[A.slot(entry.id,section)];
+  const doc=lab.document(),banks=doc.comparisonStudy?.capture;
+  const saved=banks?.[A.slot(entry.id,section)];
+  recordedSupply=A.numericReading(banks?.[entry.id+':banco'],0);
   const basis=A.defaults(section,saved?.mode);
-  basis.inputs=A.suggestedInputs(lab.document(),entry.id,section);
+  basis.inputs=A.suggestedInputs(doc,entry.id,section);
   const definitions=A.columns(section,basis.mode);
   const detail=saved?A.detailsFor(section,saved):null;
   state=saved?{...basis,...saved,uncertainty:detail.uncertainty,includePhase:detail.includePhase,
@@ -328,11 +377,11 @@
   $('meters').open=false;
   closeGuide();
   guideField=null;guideReturn=null;
-  const params=lab.document().circuits[entry.type]||L.defaults(entry.type);
+  const params=doc.circuits[entry.type]||L.defaults(entry.type);
   guides=window.MeasurementGuide.forCapture(entry.id,section.id,params);
   guideButton.hidden=!guides.length;
   if(!saved&&section.id==='livelli'&&L.semiconductor.extra.isLogic(entry.type)){
-   const previous=lab.document().extraStudy?.records?.[entry.type]?.voltages;
+   const previous=doc.extraStudy?.records?.[entry.type]?.voltages;
    if(previous)state.rows=previous.map(value=>[value==null?'':String(value)]);
   }
   page=0;dirty=false;editedReadings.clear();render();
@@ -502,6 +551,7 @@
  function change(){
   dirty=true;updateAction();say('Salvataggio…');
   clearTimeout(timer);timer=setTimeout(save,650);
+  if(checking){clearTimeout(checkTimer);checkTimer=setTimeout(reviewReadings,120);}
  }
  function write(row,column,value){
   while(state.rows.length<=row)state.rows.push([]);
@@ -528,7 +578,7 @@
  }
  function openAt(id,sectionId,row,returnTo=launch){
   if(dialog.open||!lab.snapshot())return;
-  epoch=lab.projectEpoch();openingAnalysis=false;selectEntry(id);
+  epoch=lab.projectEpoch();openingAnalysis=false;checking=false;reviewReadings();selectEntry(id);
   const target=A.sections(id).find(item=>item.id===sectionId&&!item.legacy);
   if(target&&target!==section){section=target;recipe.value=target.id;load();}
   opener=returnTo;
@@ -717,7 +767,7 @@
  });
  dialog.addEventListener('close',()=>{
   if(dialog.open)return;
-  closeGuide();leaveFullscreen();clearTimeout(timer);
+  closeGuide();leaveFullscreen();clearTimeout(timer);clearTimeout(checkTimer);
   if(!openingAnalysis)(opener.isConnected&&!opener.closest('[hidden]')?opener:launch).focus({preventScroll:true});
  });
  $('analyse').addEventListener('click',()=>{

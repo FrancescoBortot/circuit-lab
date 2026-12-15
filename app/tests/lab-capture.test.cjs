@@ -304,3 +304,38 @@ test('named meters reuse lab specifications and include percent only across diff
  assert.equal(budget.rows.length,3);
  assert.ok(X.describe(reopened,{choice:{experiment:'diode-iv'}})[0].rows.some(row=>row.cells.includes('Incertezze · Caratteristica del diodo')));
 });
+
+test('plausibility checks distinguish conversion errors from normal Shaper and ripples readings',()=>{
+ const shaper=section('shaper','banco'),state=A.defaults(shaper);
+ state.rows=[['15'],['-15'],['148,11'],['10'],['66'],['2200'],['65'],[''],['0']];
+ assert.deepEqual(A.checkReadings('shaper',shaper,state),{issues:[],checked:8});
+ state.units[4]='nF';
+ state.rows[1]=['15'];
+ const before=JSON.stringify(state);
+ let result=A.checkReadings('shaper',shaper,state);
+ assert.deepEqual(result.issues.map(({row,reason})=>[row,reason]),[[1,'intervallo'],[4,'intervallo']]);
+ assert.ok(Math.abs(result.issues[1].high-22)<1e-12);
+ assert.equal(JSON.stringify(state),before);
+ state.rows[4]=['0,066'];
+ assert.deepEqual(A.checkReadings('shaper',shaper,state).issues.map(i=>i.row),[1]);
+ const filter=section('half-wave-rc','fast');
+ const samples={...A.defaults(filter),rows:[['1000'],['4,7'],[''],['0']]};
+ assert.equal(A.checkReadings('half-wave-rc',filter,samples).issues.length,0);
+ samples.rows[0]=['50'];
+ assert.equal(A.checkReadings('half-wave-rc',filter,samples).issues[0].row,0);
+});
+
+test('plausibility checks preserve signed waveforms, partial rows and intermediate logic levels',()=>{
+ const time=section('shaper','tempo'),wave={...A.defaults(time),rows:[['-0.1','-0.01'],['0'],['','100'],[],['x','']]};
+ assert.deepEqual(A.checkReadings('shaper',time,wave).issues.map(({row,column,reason})=>[row,column,reason]),
+  [[2,1,'intervallo'],[4,0,'numero']]);
+ const diode=section('diode-iv','iv');
+ const iv={...A.defaults(diode),rows:[['0','0'],['600','10000'],['700','50000']]};
+ assert.deepEqual(A.checkReadings('diode-iv',diode,iv).issues.map(({row,column})=>[row,column]),[[2,1]]);
+ const levels=section('cmos-nor','livelli');
+ const logic={...A.defaults(levels),rows:[['2,4','0','5'],['0','5','0'],['12','5','5']]};
+ assert.deepEqual(A.checkReadings('cmos-nor',levels,logic,5).issues.map(({row,column})=>[row,column]),[[2,0]]);
+ const bank=section('rc','banco');
+ const rc={...A.defaults(bank),rows:[['20']],scales:['6 kΩ'],instruments:['agilent']};
+ assert.equal(A.checkReadings('rc',bank,rc).issues[0].reason,'scala');
+});

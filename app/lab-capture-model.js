@@ -13,12 +13,16 @@
  const v=(name,unit='V')=>field(name,'V',unit),pp=name=>({...field(name,'Vpp'),scope:'voltage'});
  const t=(name,unit='µs')=>field(name,'s',unit),f=(name,unit='Hz')=>field(name,'Hz',unit);
  const i=(name,unit='µA')=>field(name,'A',unit);
- const supply=[v('Alimentazione V+'),v('Alimentazione V−')];
+ const expect=(definition,low,high)=>({...definition,limits:[low,high]});
+ const supply=[expect(v('Alimentazione V+'),3,25),expect(v('Alimentazione V−'),-25,-3)];
  const amp=[...supply,r('R₁'),r('Rf')];
- const pre=[...supply,r('Rin'),r('Rf pre'),c('Cf pre','pF'),c('Capacità dei cavi','pF'),v('Ingresso impulso'),f('Frequenza'),t('Durata impulso')];
- const sh=[...supply,r('Rsh1'),r('Rsh2'),c('Csh1','pF'),c('Csh2','pF'),c('Capacità dei cavi','pF')];
- const shape=[v('Picco Vsh','mV'),t('Tempo al picco'),v('Undershoot','mV'),v('Vsh a 10 τ','mV')];
- const final=[r('Ri'),r('Rgain'),r('Rbias'),t('Durata impulso'),v('Ingresso impulso'),v('OUT al picco'),v('Bias di uscita')];
+ const cableCap=expect(c('Capacità dei cavi','pF'),5e-12,1.5e-9);
+ const pulseDuration=expect(t('Durata impulso'),.05e-6,500e-6);
+ const pre=[...supply,r('Rin'),r('Rf pre'),expect(c('Cf pre','pF'),20e-12,3e-9),cableCap,v('Ingresso impulso'),f('Frequenza'),pulseDuration];
+ const shRes=name=>expect(r(name),390,1e6),shCap=name=>expect(c(name,'pF'),22e-12,22e-9);
+ const sh=[...supply,shRes('Rsh1'),shRes('Rsh2'),shCap('Csh1'),shCap('Csh2'),cableCap];
+ const shape=[v('Picco Vsh','mV'),expect(t('Tempo al picco'),0,5e-3),v('Undershoot','mV'),v('Vsh a 10 τ','mV')];
+ const final=[r('Ri'),r('Rgain'),r('Rbias'),pulseDuration,v('Ingresso impulso'),v('OUT al picco'),v('Bias di uscita')];
  const bank=(id,name,fields)=>({id,name,fields});
  const setup=fields=>bank('banco','Componenti e misure al banco',fields);
  const series=(id,name,kind,x,y,xUnit,yUnit,more={})=>({id,name,kind,x,y,xUnit,yUnit,...more});
@@ -30,20 +34,22 @@
   {inputs:['Rin (kΩ)','Ampiezza impulso misurata (V)'],aux:['Durata T (µs)','Frequenza (Hz)'],
    hint:'Registra T e il picco. Se Rin e l’ampiezza sono disponibili, Circuit Lab calcola Q. Se inserisci una baseline, il picco di quella riga è il massimo assoluto.'});
  const band=()=>bank('taglio','Misura diretta della frequenza di taglio',[pp('Vpp ingresso'),pp('Vpp uscita al taglio'),f('Frequenza di taglio')]);
- const rectifier=[r('R₁'),pp('Ingresso'),f('Frequenza'),v('Vout DC'),v('Ripple picco-picco','mV')];
- const outputRipple=(id,name,loaded)=>bank(id,name,[f('Frequenza'),...(loaded?[r('Carico RL')]:[]),v('Vout DC'),v('Ripple picco-picco','mV')]);
+ const ripple=expect(v('Ripple picco-picco','mV'),0,25),filterCap=expect(c('Condensatore','µF'),1e-6,220e-6);
+ const rectifier=[r('R₁'),pp('Ingresso'),f('Frequenza'),v('Vout DC'),ripple];
+ const outputRipple=(id,name,loaded)=>bank(id,name,[expect(f('Frequenza'),...(id==='fast'?[200,10000]:[10,500])),...(loaded?[expect(r('Carico RL'),470,100e3)]:[]),v('Vout DC'),ripple]);
  const interval=(name,unit='µs')=>({...t(name,unit),scope:'interval'});
  const rcPoint=(id,name)=>bank(id,name,[pp('Vpp ingresso'),pp('Vpp uscita'),interval('τ al cursore (1/e)','ms')]);
+ const logicSupply=expect(v('VDD'),2,12);
  const logicTrace=(id,name,reference)=>({...time(id,name,id==='ingressi'?'IN2':'OUT'),aux:[reference+' (V)'],reference});
  const logic=(two,{resistive=false,staticInputs=false}={})=>[
-  setup([v('VDD'),...(staticInputs?[v('A impostato · alto'),v('B impostato · alto')]:
+  setup([logicSupply,...(staticInputs?[v('A impostato · alto'),v('B impostato · alto')]:
    two?[pp('Ingresso A'),f('Frequenza A'),pp('Ingresso B'),f('Frequenza B')]:[pp('Ingresso'),f('Frequenza')]),...(resistive?[r('RD')]:[])]),
   {...bank('livelli','Tabella di verità', (two?['00','01','10','11']:['0','1']).map(state=>v('OUT · '+state))),logicInputs:staticInputs},
   ...(staticInputs?[{...time('tempo','Segnale logico nel tempo'),legacy:true}]:two?[logicTrace('ingressi','Tracce · IN1 e IN2','IN1'),logicTrace('tempo','Tracce · IN1 e OUT','IN1')]:
    [logicTrace('tempo','Tracce · IN e OUT','IN')])
  ];
  const capture={
-  rc:[setup([r('Resistenza'),c('Condensatore'),pp('Ingresso')]),rcPoint('punti-bnc','Letture al cursore · BNC'),
+  rc:[setup([expect(r('Resistenza'),1e3,10e6),expect(c('Condensatore'),100e-12,10e-6),pp('Ingresso')]),rcPoint('punti-bnc','Letture al cursore · BNC'),
    {...time('bnc','Scarica di C · cavo BNC'),benchMode:'direct'},rcPoint('punti-sonda','Letture al cursore · sonda ×10'),
    {...time('sonda','Scarica di C · sonda'),benchMode:'probe'},bode(),band()],
   inverting:[setup([...amp,pp('Ingresso misurato · prova a 1 Vpp'),pp('Uscita a 1 Vpp'),pp('Uscita a 10 Vpp'),pp('Ingresso misurato · prova a 10 Vpp')]),
@@ -63,7 +69,7 @@
   'preamp-shaper':[setup([...sh,v('Picco PRE'),...shape]),time('tempo','Uscita SHAPER · undershoot'),bode('kHz')],
   'pz-shaper':[{...setup([...sh,r('Rpz montata','MΩ'),v('Picco PRE'),...shape,r('Rpz calcolata','MΩ')]),name:'2.3 · Compensazione polo-zero'},
    time('comp','2.3 · Shaper compensato'),time('senza','2.3 · Shaper senza compensazione'),
-   bank('rapido','2.4 · Shaping rapido',[r('Rsh1′'),r('Rsh2′'),...shape]),time('tempo-rapido','2.4 · Traccia shaping rapido'),{...bode('kHz'),legacy:true}],
+   bank('rapido','2.4 · Shaping rapido',[shRes('Rsh1′'),shRes('Rsh2′'),...shape]),time('tempo-rapido','2.4 · Traccia shaping rapido'),{...bode('kHz'),legacy:true}],
   noninverting:[{...setup([...final,v('Picco SHAPER','mV'),field('Guadagno richiesto','V/V'),field('Guadagno misurato','V/V')]),name:'3.1 · Stadio finale con bias'},
    bank('senza-bias','3.1 · Senza bias',[r('Ri'),r('Rf'),v('Picco SHAPER','mV'),v('OUT al picco'),field('Guadagno misurato','V/V')]),
    time('tempo','3.1 · Traccia con bias'),time('traccia-senza','3.1 · Traccia senza bias'),
@@ -71,13 +77,13 @@
   'detector-chain':[setup([...final,v('Picco PRE'),v('Picco SHAPER','mV')]),time('tempo','Risposta della catena'),
    {...charge(),name:'3.2 · Linearità della catena'},{...bode('kHz'),name:'3.3 · Risposta in frequenza'},
    {...band(),name:'3.3 · Banda misurata',fields:[...band().fields.slice(0,2),f('Banda misurata')]}],
-  'diode-iv':[setup([r('R₁','Ω'),r('R₂'),r('R₃'),r('R₄','MΩ')]),series('iv','Caratteristica del diodo','diodeIV','Vᴅ','Iᴅ','mV','µA',
+  'diode-iv':[setup([expect(r('R₁','Ω'),200,5e3),expect(r('R₂'),2e3,50e3),expect(r('R₃'),20e3,500e3),expect(r('R₄','MΩ'),200e3,5e6)]),series('iv','Caratteristica del diodo','diodeIV','Vᴅ','Iᴅ','mV','µA',
    {aux:['R usata (Ω)','Scala R']})],
   'half-wave':[setup([...rectifier,v('Tensione di soglia'),pp('Uscita in AC'),v('Vin DC')]),time('tempo','Raddrizzamento a semionda')],
-  'half-wave-rc':[{...setup([...rectifier,c('Condensatore','µF'),r('Carico RL')]),legacy:true},setupFilter(),
+  'half-wave-rc':[{...setup([...rectifier,filterCap,r('Carico RL')]),legacy:true},setupFilter(),
    outputRipple('no-load','Senza carico esterno',false),outputRipple('load','Con carico RL',true),outputRipple('fast','Con carico RL · 1 kHz',true),
    time('tempo','Traccia senza carico esterno'),time('carico','Traccia con carico RL'),time('tempo-fast','Traccia con carico RL · 1 kHz')],
-  'mos-iv':[setup([r('Resistenza al gate','MΩ'),v('VGS al generatore'),v('VGS al dispositivo'),v('VDS a riposo'),i('ID a riposo')]),
+  'mos-iv':[setup([expect(r('Resistenza al gate','MΩ'),50e3,10e6),v('VGS al generatore'),v('VGS al dispositivo'),v('VDS a riposo'),i('ID a riposo')]),
    series('out1','3.2 · Iᴅ – Vᴅₛ al punto Q','mosOutput','Vᴅₛ','Iᴅ','V','µA',{inputs:['VGS fisso (V)']}),
    series('transfer','3.3 · Iᴅ – Vɢₛ in saturazione','mosTransfer','Vɢₛ','Iᴅ','V','µA',{inputs:['VDS fisso (V)']}),
    ...[2,3].map(n=>series('out'+n,'Iᴅ – Vᴅₛ · polarizzazione '+n+' (facoltativa)','mosOutput','Vᴅₛ','Iᴅ','V','µA',{inputs:['VGS fisso (V)']}))],
@@ -94,10 +100,10 @@
    bank('rin','Resistenza di ingresso',[r('Ri in serie'),pp('Ingresso senza Ri'),pp('Ingresso con Ri')]),
    bank('rout','Resistenza di uscita',[r('RLOAD'),pp('Uscita senza carico'),pp('Uscita con carico')]),
    time('tempo','Guadagno e inversione'),{...vtc(),legacy:true},{...bode('kHz'),legacy:true}],
-  'half-adder':[setup([v('VDD'),r('RPU'),r('RPD'),r('RSpd')]),bank('livelli','Tabella di verità · somma e riporto',
+  'half-adder':[setup([logicSupply,r('RPU'),r('RPD'),r('RSpd')]),bank('livelli','Tabella di verità · somma e riporto',
    ['00','01','10','11'].flatMap(state=>[v('Somma S · '+state),v('Riporto C · '+state)])),time('tempo','Somma S nel tempo')]
  };
- function setupFilter(){return bank('montaggio','Componenti e ingresso',[r('R₁'),c('Condensatore','µF'),pp('Ingresso')]);}
+ function setupFilter(){return bank('montaggio','Componenti e ingresso',[r('R₁'),filterCap,pp('Ingresso')]);}
  const sections=id=>capture[id]||[];
  const slot=(id,section)=>id+':'+section.id;
  const base=(id,section)=>id+':'+section.kind+(section.target?':'+section.target:'');
@@ -403,6 +409,85 @@
  const factors={...D.X,...D.Y,'Ω':1,'kΩ':1e3,'MΩ':1e6,F:1,mF:1e-3,'µF':1e-6,nF:1e-9,pF:1e-12};
  const meterFunctions={voltage:['Tensione DC','V'],current:['Corrente DC','A'],resistance:['Resistenza','Ω'],capacitance:['Capacità','F'],frequency:['Frequenza','Hz']};
  const meterFunction=unit=>Object.keys(meterFunctions).find(key=>(quantityUnits[meterFunctions[key][1]]?.includes(unit)||key==='capacitance'&&unit==='mF'));
+ // Broad plausibility checks for the teaching bench, in base units. They never
+ // depend on the simulation parameters, which can themselves come from these readings.
+ const readingBounds={
+  V:[-30,30],Vpp:[0,50],A:[-0.05,0.05],s:[0,30],Hz:[.1,20e6],
+  'Ω':[50,20e6],F:[5e-12,1e-3],C:[-20e-9,20e-9],'V/V':[0,1e4],dB:[-140,90],'°':[-1440,1440]
+ };
+ const unitFamily=unit=>Object.keys(quantityUnits).find(key=>quantityUnits[key].includes(unit))||
+  (['pC','nC'].includes(unit)?'C':unit);
+ const fastExperiments=new Set(['preamp','shaper','shaper-buffer','preamp-shaper','pz-shaper','noninverting','detector-chain']);
+ const logicExperiments=new Set(['nmos-inverter','nmos-nor','nmos-nand','cmos-inverter','cmos-nor','cmos-nand','half-adder']);
+ function checkReadings(experiment,section,state,recordedSupply){
+  const issues=[];
+  let checked=0;
+  const logic=logicExperiments.has(experiment),supply=recordedSupply>=2&&recordedSupply<=12?recordedSupply:5;
+  const logicVoltage=[-.6,supply+Math.max(.8,.25*supply)];
+  function inspect(raw,unit,bounds,where,instrument,scale){
+   if(!raw?.trim()||!bounds)return;
+   checked++;
+   const value=optionalNumber(raw),factor=factors[unit]||1;
+   if(value===null||!Number.isFinite(value*factor)){
+    issues.push({...where,reason:'numero'});
+    return;
+   }
+   const si=value*factor,[low,high]=bounds,tolerance=1e-12*Math.max(Math.abs(low),Math.abs(high));
+   if(si<low-tolerance||si>high+tolerance){
+    issues.push({...where,reason:'intervallo',low:low/factor,high:high/factor,unit});
+    return;
+   }
+   if(instrument==='metrix'||instrument==='agilent'){
+    const range=meterQuantity(scale,unit,meterFunction(unit));
+    if(range&&Math.abs(si)>1.1*range.si)issues.push({...where,reason:'scala',scale});
+   }
+  }
+  if(section.fields){
+   section.fields.forEach((definition,row)=>{
+    const unit=state.units[row],family=unitFamily(unit);
+    inspect(state.rows[row]?.[0],unit,definition.limits||(logic&&family==='V'?logicVoltage:readingBounds[family]),
+     {row,column:0},instrumentFor(section,state,row),state.scales[row]);
+    if(section.logicInputs)for(const column of [1,2])
+     inspect(state.rows[row]?.[column],'V',logicVoltage,{row,column});
+   });
+   return {issues,checked};
+  }
+  const ranges=rangeColumns(section,state.mode),timeLimit=fastExperiments.has(experiment)?.1:30;
+  const domain=section.kind==='time'?[-timeLimit,timeLimit]:
+   section.kind==='diodeIV'?[-.2,2]:section.kind==='mosTransfer'?[-.5,6.5]:section.kind==='mosOutput'?[-.5,25]:null;
+  const current=section.kind==='diodeIV'?[-10e-6,.03]:D.currentKinds.includes(section.kind)?[-50e-6,.015]:null;
+  const yUnit=state.units[section.pair?2:1];
+  const checks=columns(section,state.mode).flatMap((def,column)=>{
+   if(def.detail==='sigma'&&state.uncertainty!=='manual'||(def.detail==='phase'||def.detail==='phaseSigma')&&!state.includePhase)return [];
+   const unit=def.axis==='y'?yUnit:state.units[column]||def.initial;
+   const family=unitFamily(unit),bounds=readingBounds[family];
+   let expected=bounds;
+   if(def.detail==='sigma'||def.detail==='phaseSigma')expected=bounds?[0,Math.max(...bounds.map(Math.abs))]:null;
+   else if(column===0&&domain)expected=domain;
+   else if(column===1&&current)expected=current;
+   else if(logic&&family==='V')expected=logicVoltage;
+   const scaleIndex=ranges.findIndex(range=>range.reading===column);
+   return [{column,unit,expected,scaleIndex,instrument:scaleIndex<0?null:instrumentFor(section,state,scaleIndex)}];
+  });
+  const auxiliary=auxiliaryColumns(section,state.mode).map(({index},i)=>{
+   const unit=section.kind==='diodeIV'?['Ω',''][i]:section.kind==='charge'?['µs','Hz'][i]:'V';
+   const bounds=section.kind==='charge'&&i===0?[.05e-6,500e-6]:logic?logicVoltage:readingBounds[unitFamily(unit)];
+   return {index,unit,bounds};
+  });
+  for(const [row,values] of state.rows.entries()){
+   for(const {column,unit,expected,scaleIndex,instrument} of checks)
+    inspect(values[column],unit,expected,{row,column},instrument,scaleIndex<0?null:rangeValue(section,state,values,scaleIndex));
+   for(const {index,unit,bounds} of auxiliary)
+    inspect(values[index],unit,bounds,{row,column:index});
+  }
+  const setupUnits=section.kind==='charge'?['kΩ','V']:section.kind==='bode'&&state.mode!=='gain'?['Vpp']:
+   D.currentKinds.includes(section.kind)?['V']:[];
+  (section.inputs||[]).forEach((_,setup)=>{
+   const unit=setupUnits[setup];
+   inspect(state.inputs[setup],unit,readingBounds[unitFamily(unit)],{setup});
+  });
+  return {issues,checked};
+ }
  function meterQuantity(text,fallback,kind){
   const match=String(text||'').trim().match(/^([+−-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:e[+-]?\d+)?)\s*(\S+)?$/iu);
   if(!match)return null;
@@ -818,6 +903,6 @@
   return rows;
  }
  return {sections,slot,base,recordId,isCapture,columns,rangeColumns,auxiliaryColumns,canEstimate,detailsFor,automaticSigma,
-  scalarSigma,defaults,numericReading,sameReading,withReading,toDataset,partialTables,photos,suggestedInputs,truthVoltages,bankRows,results,clipboardLogbook,clipboard,number,
+  scalarSigma,defaults,checkReadings,numericReading,sameReading,withReading,toDataset,partialTables,photos,suggestedInputs,truthVoltages,bankRows,results,clipboardLogbook,clipboard,number,
   reportTables,traceGroups,meterTargets,meterFunctions,instrumentNames,instrumentFor,meterScales,scaleUnit,scaleChanges,seriesReadingSigma,sameMeterScale,horizontalUnit,instrumentsFor};
 });

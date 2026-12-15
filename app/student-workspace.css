@@ -996,7 +996,11 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
 .lab-capture-dialog input:focus,.lab-capture-dialog select:focus{outline:2px solid #4161de;outline-offset:1px}
 .lab-capture-dialog select:disabled{opacity:1;color:#405976;background:#f0f4fa;border-color:#e0e7f2}
 .capture-body{padding:14px 21px}
-.capture-table-title{margin:0 0 10px}
+.capture-table-title{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;margin:0 0 10px}
+.capture-table-title button{margin-inline-start:auto}
+.lab-capture-dialog [data-capture-check][aria-pressed=true]{color:#284b83;border-color:#95b3df;background:#edf4ff}
+.lab-capture-dialog .capture-check-status{color:#5d4949;font-size:.81rem;margin:0 0 9px}
+.lab-capture-dialog input[data-review-reading]{background:#fff1f0;border-color:#d7a29f}
 .capture-table-title p,.capture-footer p{margin:0;color:#415a77;font-size:.84rem;line-height:1.4}
 .capture-table-scroll{overflow:auto;max-height:min(42dvh,410px);border:1px solid #d5e0ef;border-radius:8px}
 .capture-table-scroll table{border-collapse:separate;border-spacing:0;width:100%;table-layout:auto;font-variant-numeric:tabular-nums}

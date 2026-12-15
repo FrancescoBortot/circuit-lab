@@ -51,8 +51,10 @@
   points.forEach((p,i)=>{
    if(!p.point)return;
    const {x,y}=p.point,color=colors[i];
-   overlay.append(element('circle',{cx:x,cy:y,r:10,stroke:color,'class':'measurement-probe-ring'}));
-   const tag=element('text',{x:x+13,y:y-11,fill:color,'class':'measurement-probe-tag'});
+   const radius=p.part?27:10;
+   overlay.append(element('circle',{cx:x,cy:y,r:radius,stroke:color,'class':'measurement-probe-ring',
+    ...(p.part?{'stroke-dasharray':'4 3'}:{})}));
+   const tag=element('text',{x:x+radius+3,y:y-11,fill:color,'class':'measurement-probe-tag'});
    tag.textContent=String(i+1);overlay.append(tag);
   });
   root.append(overlay);
@@ -95,6 +97,7 @@
  function annotate(root,drawing,step){
   const resolve=ref=>ref==='@out'?drawing.doc?.probes.output:ref;
   const points=step.points.map(p=>{
+   if(p.part)return {...p,point:drawing.doc?.components.find(part=>part.id===p.part)};
    const ref=resolve(p.ref);
    return {...p,ref,point:ref?drawing.pin(ref):null};
   });

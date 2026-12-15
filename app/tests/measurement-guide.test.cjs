@@ -62,5 +62,22 @@ test('acquisition help selects the intended terminal pair and measurement method
  const idle=Guide.forCapture('mos-amplifier','banco',L.defaults('mos-amplifier')).find(step=>step.field===4);
  assert.deepEqual(idle.points.map(point=>point.ref),['RD:a','RD:b']);
  assert.match(idle.detail,/dividila per RD/);
- assert.equal(Guide.forCapture('shaper','tempo',L.defaults('shaper')).length,0);
+ assert.equal(Guide.forCapture('derivative','tempo',L.defaults('derivative')).length,0);
+});
+
+test('Shaper CR–RC provides matching help for each acquisition and each bank reading',()=>{
+ const capture=require('../lab-capture-model');
+ const params=L.defaults('shaper');
+ const bank=Guide.forCapture('shaper','banco',params);
+ assert.deepEqual(bank.map(step=>step.field).sort((a,b)=>a-b),capture.sections('shaper')[0].fields.map((_,i)=>i));
+ const byField=field=>bank.find(step=>step.field===field);
+ assert.equal(byField(0).points[0].part,'Ubuf');
+ assert.match(byField(0).detail,/pin 8/);
+ assert.match(byField(1).detail,/pin 4/);
+ assert.deepEqual(byField(2).points.map(point=>point.ref),['Rsh1:a','Rsh1:b']);
+ assert.deepEqual(byField(5).points.map(point=>point.ref),['Csh2:a','Csh2:b']);
+ assert.deepEqual(byField(6).points,[]);
+ assert.deepEqual(byField(8).points.map(point=>point.ref),['@out','V1:n']);
+ for(const section of capture.sections('shaper'))assert.ok(Guide.forCapture('shaper',section.id,params).length,section.id);
+ assert.match(Guide.forCapture('shaper','taglio',params)[0].detail,/massimo.*Vpp OUT \/ Vpp IN/);
 });

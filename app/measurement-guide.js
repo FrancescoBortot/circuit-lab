@@ -144,12 +144,34 @@
   [id,1,'Vpp uscita','Leggi Vpp su CH2, al nodo OUT.',['CH2','Masse']],
   [id,2,'τ al cursore','Su CH2 misura il tempo dall’inizio della scarica fino a 1/e dell’escursione rispetto al livello finale.',['CH2','Masse']]
  ];
+ const shaperStep='shaper-steps';
+ const shaperInput=['CH1','Masse'],shaperOutput=['CH2','Masse'];
+ const shaperSweep='Applica una sinusoide a IN. Per ogni frequenza leggi Vpp su CH1 e CH2, con le masse a GND.';
+ const shaperBank=[
+  [shaperStep,7,'Ingresso a gradino','Con CH1 su IN e massa a GND, misura la differenza tra il livello alto e quello basso.',shaperInput],
+  ['shaper-positive',0],['shaper-negative',1],['value-Rsh1',2],['value-Rsh2',3],['value-Csh1',4],['value-Csh2',5],
+  ['shaper-cable',6],
+  [shaperStep,8,'Picco Vsh','Su CH2 leggi il massimo dell’impulso. Usa il livello precedente al fronte come baseline.',shaperOutput],
+  [shaperStep,9,'Tempo al picco','Misura il tempo dal fronte su CH1 al massimo su CH2. Usa la stessa acquisizione per entrambi i cursori.'],
+  [shaperStep,10,'Undershoot','Su CH2 leggi il minimo dopo il picco e confrontalo con la baseline.',shaperOutput],
+  [shaperStep,11,'Vsh a 10 τ','Su CH2 leggi Vsh a 10 τ dal fronte d’ingresso e confronta il valore con la baseline.']
+ ];
  const capture={
   rc:{
    banco:[['value-R1',0],['value-C1',1],['direct',2,'Ingresso Vpp','Collega CH1 a IN e la sua massa al riferimento comune. Leggi Vpp su CH1.',['CH1','Masse']]],
    'punti-bnc':cursorSteps('direct'),'punti-sonda':cursorSteps('probe'),
    bnc:[['direct',null,'Scarica con cavi BNC','Collega CH1 a IN e CH2 a OUT. Registra tempo e tensione di CH2 durante la scarica.']],
    sonda:[['probe',null,'Scarica con sonde ×10','Collega CH1 a IN e CH2 a OUT con le sonde ×10. Registra tempo e tensione di CH2.']]
+  },
+  shaper:{
+   banco:shaperBank,
+   tempo:[[shaperStep,null,'Risposta al gradino','Usa il fronte di CH1 su IN come riferimento. Registra tempo e tensione su CH2, al nodo OUT.']],
+   bode:[[shaperStep,null,'Risposta in frequenza',shaperSweep]],
+   taglio:[
+    [shaperStep,2,'Frequenza caratteristica','Varia la frequenza e cerca il massimo di Vpp OUT / Vpp IN. Registra la frequenza corrispondente.'],
+    [shaperStep,0,'Vpp ingresso','Alla frequenza caratteristica leggi Vpp su CH1, al nodo IN.',shaperInput],
+    [shaperStep,1,'Vpp uscita','Alla stessa frequenza leggi Vpp su CH2, al nodo OUT.',shaperOutput]
+   ]
   },
   'bridge-rectifier':{
    canali:[['bridge-ab',null,'Tensioni ai nodi A e B',
@@ -171,6 +193,20 @@
   const entries=capture[experiment]?.[section];
   if(!entries)return [];
   const steps=new Map(forCircuit(params).map(step=>[step.id,step]));
+  if(experiment==='shaper'){
+   for(const [id,label,terminal] of [['shaper-positive','V+',8],['shaper-negative','V−',4]]){
+    steps.set(id,{
+     title:'Alimentazione '+label,mode:'Multimetro · V DC',
+     detail:'Misura il pin '+terminal+' del TL082 rispetto a GND. Lo schema evidenzia Ubuf perché i pin di alimentazione non sono disegnati.',
+     points:[{part:'Ubuf',role:'Zona',label:'TL082 · pin '+terminal},point('V1:n','GND comune','COM')]
+    });
+   }
+   steps.set('shaper-cable',{
+    title:'Capacità dei cavi',mode:'Multimetro · Capacità',points:[],
+    detail:'Scollega il cavo da entrambe le estremità. Misura tra il conduttore centrale e la schermatura.'
+   });
+  }
+
   if(experiment==='mos-amplifier')steps.set('q-current',
    voltage('q-current','Corrente a riposo da RD','RD:a','Sopra RD','RD:b','Drain',
     'Misura in continua la caduta ai capi di RD e dividila per RD. Inserisci il risultato in Iᴅ.'));

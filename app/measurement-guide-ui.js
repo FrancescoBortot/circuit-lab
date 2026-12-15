@@ -95,9 +95,9 @@
   return '';
  }
  function annotate(root,drawing,step){
-  const resolve=ref=>ref==='@out'?drawing.doc?.probes.output:ref;
+  const resolve=ref=>ref==='@out'?drawing.probes.output:ref==='@in'?drawing.probes.input:ref;
   const points=step.points.map(p=>{
-   if(p.part)return {...p,point:drawing.doc?.components.find(part=>part.id===p.part)};
+   if(p.part)return {...p,point:drawing.part(p.part)};
    const ref=resolve(p.ref);
    return {...p,ref,point:ref?drawing.pin(ref):null};
   });

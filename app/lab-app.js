@@ -728,7 +728,8 @@
   function schematicDrawing(d,type,real){
     if(real){
       if(!d.doc)return null;
-      return {svg:d.svg,root:d.svg,doc:d.doc,pin:ref=>d.port(ref),wire:w=>d.route(w)};
+      return {svg:d.svg,root:d.svg,doc:d.doc,pin:ref=>d.port(ref),wire:w=>d.route(w),
+        probes:d.doc.probes,part:id=>d.doc.components.find(part=>part.id===id)};
     }
     const pin=ref=>{
       const [part,terminal]=ref.split(':');
@@ -736,7 +737,9 @@
       if(!d.components[id])return null;
       return d.terminal(id,terminal==='p'?'a':terminal==='n'?'b':terminal);
     };
-    return {svg:d.svg,root:d.svg.querySelector('#diagramScene'),pin};
+    const probes=type==='rc'?{input:'R1:a',output:'C1:a'}:{input:'V1:p',output:'U1:out'};
+    return {svg:d.svg,root:d.svg.querySelector('#diagramScene'),pin,probes,
+      part:id=>d.components[window.StudentTools.schematicId(type,id)]};
   }
   function measurementDrawing(){
     const d=activeDiagram();

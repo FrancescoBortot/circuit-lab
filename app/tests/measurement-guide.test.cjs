@@ -4,6 +4,8 @@ const B=require('../breadboard-model');
 const F=require('../free-model');
 const L=require('../lab-model');
 const Guide=require('../measurement-guide');
+const Capture=require('../lab-capture-model');
+const Schematic=require('../guided-schematic');
 
 test('every guided step resolves to the correct electrical strip on the reference breadboard',()=>{
  for(const experiment of L.CATALOG){
@@ -62,14 +64,13 @@ test('acquisition help selects the intended terminal pair and measurement method
  const idle=Guide.forCapture('mos-amplifier','banco',L.defaults('mos-amplifier')).find(step=>step.field===4);
  assert.deepEqual(idle.points.map(point=>point.ref),['RD:a','RD:b']);
  assert.match(idle.detail,/dividila per RD/);
- assert.equal(Guide.forCapture('derivative','tempo',L.defaults('derivative')).length,0);
+ assert.equal(Guide.forCapture('derivative','tempo',L.defaults('derivative')).length,1);
 });
 
 test('Shaper CR–RC provides matching help for each acquisition and each bank reading',()=>{
- const capture=require('../lab-capture-model');
  const params=L.defaults('shaper');
  const bank=Guide.forCapture('shaper','banco',params);
- assert.deepEqual(bank.map(step=>step.field).sort((a,b)=>a-b),capture.sections('shaper')[0].fields.map((_,i)=>i));
+ assert.deepEqual(bank.map(step=>step.field).sort((a,b)=>a-b),Capture.sections('shaper')[0].fields.map((_,i)=>i));
  const byField=field=>bank.find(step=>step.field===field);
  assert.equal(byField(0).points[0].part,'Ubuf');
  assert.match(byField(0).detail,/pin 8/);
@@ -78,6 +79,53 @@ test('Shaper CR–RC provides matching help for each acquisition and each bank r
  assert.deepEqual(byField(5).points.map(point=>point.ref),['Csh2:a','Csh2:b']);
  assert.deepEqual(byField(6).points,[]);
  assert.deepEqual(byField(8).points.map(point=>point.ref),['@out','V1:n']);
- for(const section of capture.sections('shaper'))assert.ok(Guide.forCapture('shaper',section.id,params).length,section.id);
+ for(const section of Capture.sections('shaper'))assert.ok(Guide.forCapture('shaper',section.id,params).length,section.id);
  assert.match(Guide.forCapture('shaper','taglio',params)[0].detail,/massimo.*Vpp OUT \/ Vpp IN/);
+});
+
+test('every acquisition including legacy sections has a verified step for each reading',()=>{
+ for(const experience of L.CATALOG){
+  const p=L.defaults(experience.type);
+  const doc={experiment:experience.id,analysis:L.analyses(p)[0][0],circuits:{[p.type]:p},layouts:{}};
+  for(const section of Capture.sections(experience.id)){
+   const key=experience.id+' · '+section.id,steps=Guide.forCapture(experience.id,section.id,p);
+   assert.ok(steps.length,key);
+   section.fields?.forEach((field,i)=>assert.ok(steps.some(step=>step.field===i),key+' · '+field.label));
+   for(const step of steps){
+    const context=Guide.captureContext(doc,p.type,step);
+    const params=context.circuits[p.type];
+    const full=L.usesNetwork(params)?L.network(params,L.semiconductor.is(params)?context.analysis:params.bodeInput):L.circuit(context);
+    const drawing=L.usesNetwork(params)?Schematic.layout(full,params.type,params):full;
+    const parts=new Map(drawing.components.map(component=>[component.id,component]));
+    const identify=point=>point.ref==='@in'?drawing.probes.input:point.ref==='@out'?drawing.probes.output:point.ref;
+    assert.ok(step.title&&step.mode,key);
+    for(const point of step.points){
+     const ref=identify(point),label=key+' · '+step.title+' · '+(point.part||ref);
+     if(point.part)assert.ok(parts.has(point.part),label);
+     else{
+      assert.ok(ref,label);
+      const [part,pin]=ref.split(':');
+      assert.ok(F.PINS[parts.get(part)?.type]?.includes(pin),label);
+     }
+    }
+    if(step.series){
+     const [first,second]=step.points.map(identify),nodes=F.topology(drawing).nodes;
+     assert.equal(nodes[first],nodes[second],key+' · '+step.title+' · ramo in serie');
+    }
+   }
+  }
+ }
+});
+
+test('probe previews use the selected circuit variant without changing saved settings',()=>{
+ const p=L.defaults('shaper-buffer');
+ const doc={experiment:'shaper-buffer',analysis:'time',circuits:{[p.type]:p},layouts:{}};
+ const [buffered]=Guide.forCapture(p.type,'buffer',p);
+ const [unbuffered]=Guide.forCapture(p.type,'senza',p);
+ const bufferedContext=Guide.captureContext(doc,p.type,buffered);
+ const unbufferedContext=Guide.captureContext(doc,p.type,unbuffered);
+ assert.equal(L.circuit(bufferedContext).probes.output,'Uout:out');
+ assert.equal(L.circuit(unbufferedContext).probes.output,'Csh2:a');
+ assert.equal(doc.circuits[p.type],p);
+ assert.equal(p.outputBuffer,true);
 });

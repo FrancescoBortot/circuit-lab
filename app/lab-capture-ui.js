@@ -282,7 +282,7 @@
   if(!step)return;
   const doc=lab.document(),context=doc.experiment===entry.id?doc:L.selectExperience(doc,entry.id);
   let svg;
-  try{svg=window.MeasurementGuideUI.preview(context,step);}catch{svg=null;}
+  try{svg=window.MeasurementGuideUI.preview(window.MeasurementGuide.captureContext(context,entry.type,step),step);}catch{svg=null;}
   const schematic=$('guide-schematic');
   schematic.replaceChildren();
   schematic.hidden=!svg;
@@ -301,7 +301,7 @@
   const {row,col}=target.dataset;
   if(row===undefined||col===undefined||Number(col)<0)return;
   guideReturn={row,column:col};
-  if(section.fields&&col==='0')guideField=Number(row);
+  if(!section.fields||col==='0')guideField=Number(section.fields?row:col);
  }
  table.addEventListener('focusin',event=>rememberGuideCell(event.target));
  guideButton.addEventListener('pointerdown',()=>rememberGuideCell(document.activeElement));

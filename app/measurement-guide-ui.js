@@ -41,7 +41,8 @@
   return el;
  }
  function clearMarkers(){
-  for(const el of document.querySelectorAll('.measurement-probe-markers'))el.remove();
+  for(const host of [schematicStage,boardWrap])
+   for(const el of host.querySelectorAll('.measurement-probe-markers'))el.remove();
  }
  function markers(root,points,wire=''){
   if(!root)return;
@@ -88,12 +89,30 @@
    return resolved.points.some(p=>p.sameStrip)?'Per i terminali occupati usa il contatto del componente sulla stessa fila.':'Fori indicati sulla breadboard di riferimento.';
   }
   const drawing=lab.measurementDrawing();
-  if(!drawing?.root)return '';
-  const resolve=ref=>ref==='@out'?drawing.doc?.probes.output:ref;
-  const points=step.points.map(p=>({...p,point:resolve(p.ref)?drawing.pin(resolve(p.ref)):null}));
-  const wire=step.series?wirePath(drawing,points[0].ref,points[1].ref):'';
-  markers(drawing.root,points,wire);
+  if(drawing?.root)annotate(drawing.root,drawing,step);
   return '';
+ }
+ function annotate(root,drawing,step){
+  const resolve=ref=>ref==='@out'?drawing.doc?.probes.output:ref;
+  const points=step.points.map(p=>{
+   const ref=resolve(p.ref);
+   return {...p,ref,point:ref?drawing.pin(ref):null};
+  });
+  const wire=step.series&&points.every(p=>p.point)?wirePath(drawing,points[0].ref,points[1].ref):'';
+  markers(root,points,wire);
+  return points.every(point=>point.point)&&(!step.series||Boolean(wire));
+ }
+ function preview(doc,step){
+  return lab.withSchematicDrawing(doc,drawing=>{
+   const svg=window.PlotExport.schematicImage(drawing.svg);
+   if(!annotate(svg,drawing,step))return null;
+   svg.removeAttribute('width');svg.removeAttribute('height');
+   svg.setAttribute('role','img');svg.setAttribute('aria-label','Schema · '+step.title);
+   svg.querySelectorAll('[tabindex],[role]').forEach(node=>{
+    node.removeAttribute('tabindex');node.removeAttribute('role');
+   });
+   return svg;
+  });
  }
  function close(restore=false){
   active=false;panel.hidden=true;clearMarkers();
@@ -217,6 +236,6 @@
  for(const selector of ['#schematic','#realSchematic','.bb-board-wrap'])observer.observe($(selector),{childList:true});
  observer.observe(boardWorkbench,{attributes:true,attributeFilter:['hidden','class']});
  observer.observe(document.body,{attributes:true,attributeFilter:['class']});
- window.MeasurementGuideUI={available,open};
+ window.MeasurementGuideUI={available,open,preview};
  update();
 })();

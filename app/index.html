@@ -360,8 +360,23 @@
   </header>
   <div class="capture-context">
     <label>Esperienza<select data-capture-experience autofocus></select></label>
-    <label>Prova<select data-capture-section></select></label>
+    <div class="capture-proof">
+      <label>Prova<select data-capture-section></select></label>
+      <button type="button" class="button capture-guide-toggle" data-capture-guide-toggle aria-label="Come si misura?" aria-controls="captureGuide" aria-expanded="false" hidden>
+        <span data-capture-guide-toggle-label>Come si misura?</span>
+        <span class="capture-guide-short" data-capture-guide-toggle-short aria-hidden="true">Guida</span>
+      </button>
+    </div>
   </div>
+  <section id="captureGuide" class="capture-guide" data-capture-guide hidden aria-label="Come si misura">
+    <div class="capture-guide-schematic" data-capture-guide-schematic></div>
+    <div class="capture-guide-instructions">
+      <label data-capture-guide-choice-row>Misura<select data-capture-guide-choice></select></label>
+      <p class="capture-guide-mode" data-capture-guide-mode></p>
+      <p data-capture-guide-detail></p>
+      <ol data-capture-guide-points></ol>
+    </div>
+  </section>
   <div class="capture-body">
     <div class="capture-table-title"><p data-capture-note></p></div>
     <div class="capture-scale-fields" data-capture-setup></div>

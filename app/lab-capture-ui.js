@@ -259,6 +259,63 @@
   }
   renderMeters();updateSigmaPreview();renderEstimates();updateAction();
  }
+ const guideButton=$('guide-toggle'),guidePanel=$('guide'),guideChoice=$('guide-choice');
+ let guides=[],guideField=null,guideReturn=null;
+ function setGuideExpanded(expanded){
+  const label=expanded?'Chiudi guida':'Come si misura?';
+  guidePanel.hidden=!expanded;
+  guideButton.setAttribute('aria-expanded',String(expanded));
+  guideButton.setAttribute('aria-label',label);
+  $('guide-toggle-label').textContent=label;
+  $('guide-toggle-short').textContent=expanded?'Chiudi':'Guida';
+ }
+ function closeGuide(restore=false){
+  setGuideExpanded(false);
+  $('guide-schematic').replaceChildren();
+  if(restore){
+   const cell=guideReturn&&table.querySelector('[data-row="'+guideReturn.row+'"][data-col="'+guideReturn.column+'"]');
+   (cell||guideButton).focus();
+  }
+ }
+ function renderGuide(){
+  const step=guides[Number(guideChoice.value)];
+  if(!step)return;
+  const doc=lab.document(),context=doc.experiment===entry.id?doc:L.selectExperience(doc,entry.id);
+  let svg;
+  try{svg=window.MeasurementGuideUI.preview(context,step);}catch{svg=null;}
+  const schematic=$('guide-schematic');
+  schematic.replaceChildren();
+  schematic.hidden=!svg;
+  if(svg)schematic.append(svg);
+  $('guide-mode').textContent=step.mode;
+  $('guide-detail').textContent=svg?(step.detail||'Collega i puntali ai punti evidenziati.'):
+   'I punti di questa misura non sono disponibili nello schema della configurazione attuale.';
+  $('guide-points').replaceChildren();
+  if(svg)for(const point of step.points){
+   const item=add($('guide-points'),'li');
+   add(item,'strong',point.role);item.append(' · '+point.label);
+  }
+ }
+ function rememberGuideCell(target){
+  if(!table.contains(target))return;
+  const {row,col}=target.dataset;
+  if(row===undefined||col===undefined||Number(col)<0)return;
+  guideReturn={row,column:col};
+  if(section.fields&&col==='0')guideField=Number(row);
+ }
+ table.addEventListener('focusin',event=>rememberGuideCell(event.target));
+ guideButton.addEventListener('pointerdown',()=>rememberGuideCell(document.activeElement));
+ guideButton.addEventListener('click',()=>{
+  if(!guidePanel.hidden){closeGuide(true);return;}
+  if(!guides.length)return;
+  rememberGuideCell(document.activeElement);
+  guideChoice.replaceChildren(...guides.map((step,i)=>option(String(i),step.title)));
+  guideChoice.value=String(Math.max(0,guides.findIndex(step=>guideField!==null&&step.field===guideField)));
+  $('guide-choice-row').hidden=guides.length===1;
+  setGuideExpanded(true);
+  renderGuide();
+ });
+ guideChoice.addEventListener('change',renderGuide);
  function load(){
   const saved=lab.document().comparisonStudy?.capture?.[A.slot(entry.id,section)];
   const basis=A.defaults(section,saved?.mode);
@@ -269,6 +326,11 @@
    units:basis.units.map((unit,i)=>definitions[i]?.units?.includes(saved.units[i])?saved.units[i]:unit)}:basis;
   $('options').open=false;
   $('meters').open=false;
+  closeGuide();
+  guideField=null;guideReturn=null;
+  const params=lab.document().circuits[entry.type]||L.defaults(entry.type);
+  guides=window.MeasurementGuide.forCapture(entry.id,section.id,params);
+  guideButton.hidden=!guides.length;
   if(!saved&&section.id==='livelli'&&L.semiconductor.extra.isLogic(entry.type)){
    const previous=lab.document().extraStudy?.records?.[entry.type]?.voltages;
    if(previous)state.rows=previous.map(value=>[value==null?'':String(value)]);
@@ -625,8 +687,13 @@
  });
  $('close').addEventListener('click',close);
  dialog.addEventListener('keydown',event=>{
-  if(event.key!=='Escape'||!full())return;
-  event.preventDefault();event.stopPropagation();leaveFullscreen();fullButton.focus();
+  if(event.key!=='Escape')return;
+  if(!guidePanel.hidden){
+   event.preventDefault();event.stopPropagation();closeGuide(true);return;
+  }
+  if(full()){
+   event.preventDefault();event.stopPropagation();leaveFullscreen();fullButton.focus();
+  }
  });
  dialog.addEventListener('cancel',event=>{
   event.preventDefault();
@@ -635,7 +702,7 @@
  });
  dialog.addEventListener('close',()=>{
   if(dialog.open)return;
-  leaveFullscreen();clearTimeout(timer);
+  closeGuide();leaveFullscreen();clearTimeout(timer);
   if(!openingAnalysis)launch.focus({preventScroll:true});
  });
  $('analyse').addEventListener('click',()=>{

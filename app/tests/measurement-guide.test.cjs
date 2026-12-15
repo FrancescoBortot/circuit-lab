@@ -45,3 +45,22 @@ test('every guided step resolves to the correct electrical strip on the referenc
   assert.deepEqual(F.validate(model.doc),[]);
  }
 });
+
+test('acquisition help selects the intended terminal pair and measurement method',()=>{
+ const rc=Guide.forCapture('rc','punti-bnc',L.defaults('rc'));
+ assert.deepEqual(rc.map(step=>step.field),[0,1,2]);
+ assert.deepEqual(rc.map(step=>step.points.map(point=>point.role)),
+  [['CH1','Masse'],['CH2','Masse'],['CH2','Masse']]);
+ assert.match(rc[2].detail,/1\/e/);
+ const [bridge]=Guide.forCapture('bridge-rectifier','differenza',L.defaults('bridge-rectifier'));
+ assert.deepEqual(bridge.points.map(point=>point.ref),['R1:a','R1:b','V1:n']);
+ assert.match(bridge.detail,/CH2 − CH1/);
+ const mos=Guide.forCapture('mos-iv','banco',L.defaults('mos-iv'));
+ const vds=mos.find(step=>step.field===3),current=mos.find(step=>step.field===4);
+ assert.deepEqual(vds.points.map(point=>point.ref),['M1:d','M1:s']);
+ assert.equal(current.series,true);
+ const idle=Guide.forCapture('mos-amplifier','banco',L.defaults('mos-amplifier')).find(step=>step.field===4);
+ assert.deepEqual(idle.points.map(point=>point.ref),['RD:a','RD:b']);
+ assert.match(idle.detail,/dividila per RD/);
+ assert.equal(Guide.forCapture('shaper','tempo',L.defaults('shaper')).length,0);
+});

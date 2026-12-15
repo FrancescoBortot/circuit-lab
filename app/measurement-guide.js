@@ -139,6 +139,47 @@
   'nmos-nand':()=>gates('M3:d')
  };
  function forCircuit(params){return plans[params.type]?.(params)||[];}
+ const cursorSteps=id=>[
+  [id,0,'Vpp ingresso','Leggi Vpp su CH1, al nodo IN.',['CH1','Masse']],
+  [id,1,'Vpp uscita','Leggi Vpp su CH2, al nodo OUT.',['CH2','Masse']],
+  [id,2,'τ al cursore','Su CH2 misura il tempo dall’inizio della scarica fino a 1/e dell’escursione rispetto al livello finale.',['CH2','Masse']]
+ ];
+ const capture={
+  rc:{
+   banco:[['value-R1',0],['value-C1',1],['direct',2,'Ingresso Vpp','Collega CH1 a IN e la sua massa al riferimento comune. Leggi Vpp su CH1.',['CH1','Masse']]],
+   'punti-bnc':cursorSteps('direct'),'punti-sonda':cursorSteps('probe'),
+   bnc:[['direct',null,'Scarica con cavi BNC','Collega CH1 a IN e CH2 a OUT. Registra tempo e tensione di CH2 durante la scarica.']],
+   sonda:[['probe',null,'Scarica con sonde ×10','Collega CH1 a IN e CH2 a OUT con le sonde ×10. Registra tempo e tensione di CH2.']]
+  },
+  'bridge-rectifier':{
+   canali:[['bridge-ab',null,'Tensioni ai nodi A e B',
+    'CH1 su A e CH2 su B, con entrambe le masse al ritorno del generatore. Registra i due canali sulla stessa riga.']],
+   differenza:[['bridge-ab',null,'Tensione ai capi del carico',
+    'CH1 su A e CH2 su B, con entrambe le masse al ritorno del generatore. Registra CH2 − CH1.']]
+  },
+  'mos-iv':{
+   banco:[['gate-before',1,'Vɢₛ al generatore'],['gate-after',2,'Vɢₛ al dispositivo'],
+    ['vds',3,'Vᴅₛ a riposo'],['id',4,'Iᴅ a riposo']]
+  },
+  'mos-amplifier':{
+   banco:[['q-supply',1,'Vᴅᴅ a riposo','Misura in continua con il rosso sopra RD e il COM a massa.'],
+    ['q-gate',2,'Vɢₛ a riposo'],['q-drain',3,'Vᴅₛ a riposo','Rosso al drain e COM al source. Leggi la tensione in continua.'],
+    ['q-current',4,'Iᴅ a riposo']]
+  }
+ };
+ function forCapture(experiment,section,params){
+  const entries=capture[experiment]?.[section];
+  if(!entries)return [];
+  const steps=new Map(forCircuit(params).map(step=>[step.id,step]));
+  if(experiment==='mos-amplifier')steps.set('q-current',
+   voltage('q-current','Corrente a riposo da RD','RD:a','Sopra RD','RD:b','Drain',
+    'Misura in continua la caduta ai capi di RD e dividila per RD. Inserisci il risultato in Iᴅ.'));
+  return entries.flatMap(([id,field,title,detail,roles])=>{
+   const step=steps.get(id);
+   return step?[{...step,field,title:title??step.title,detail:detail??step.detail,
+    points:roles?step.points.filter(point=>roles.includes(point.role)):step.points}]:[];
+  });
+ }
  function boardPoints(model,step){
   if(!model||model.empty)return null;
   const geometry=R.geometry(model),occupied=new Set(model.occupied);
@@ -169,5 +210,5 @@
    return {...p,hole:target,point:geometry.point(target),sameStrip:!available};
   })};
  }
- return {forCircuit,boardPoints};
+ return {forCircuit,forCapture,boardPoints};
 });

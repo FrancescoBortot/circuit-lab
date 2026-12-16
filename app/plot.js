@@ -14,6 +14,16 @@
   }
   const ticks=(min,max,n=5)=>{const raw=(max-min)/n,p=10**Math.floor(Math.log10(raw)),f=raw/p,step=(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p,out=[];for(let i=Math.ceil(min/step);i*step<=max+step*1e-8&&out.length<30;i++)out.push(Math.abs(i*step)<step*1e-8?0:i*step);return out;};
   const escapePlot=value=>String(value??'').replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'})[c]);
+  // Keep the original stroke on the trace. Labels need a darker shade on white.
+  const scaleInk=color=>({'#16804d':'#12643e','#e36c16':'#a3460b','#4264ef':'#2849b8'}[color]||
+    (/^#[0-9a-f]{6}$/i.test(color)?'#'+color.slice(1).replace(/../g,pair=>Math.round(parseInt(pair,16)*.62).toString(16).padStart(2,'0')):'#344c68'));
+  const scaleNumber=new Intl.NumberFormat('it-IT',{maximumSignificantDigits:4});
+  function readingNumber(v){
+    const text=scaleNumber.format(v===0?0:v);
+    return text.length<=7?text:v.toExponential(2).replace('.',',').replace('e+','e');
+  }
+  const readableLength=(value,space,size)=>String(value??'').length*size*.66>space?
+    ` textLength="${Math.max(1,space)}" lengthAdjust="spacingAndGlyphs"`:'';
   function samplePreview(rows,key,budget){
     if(rows.length<=budget)return rows;
     const stride=Math.ceil(rows.length/Math.max(1,Math.floor(budget/4))),chosen=[];
@@ -33,18 +43,18 @@
   }
   // Reserve a strip above the traces. Even at a phone's width, close markers
   // must not obscure one another, the channel units, or a peak on the curve.
-  function labelPositions(points,x,left,right){
+  function labelPositions(points,x,left,right,inset=0,offset=0){
     const labels=new Map(),rows=[];
     for(const mark of points.filter(m=>m.detail&&x(m.x)>=left&&x(m.x)<=right).sort((a,b)=>a.x-b.x)){
-      const width=Math.min(right-left,12+mark.detail.length*6.8);
+      const width=Math.min(right-left-2*inset,12+mark.detail.length*6.8);
       let row=rows.at(-1);
-      if(!row||row.used+width>right-left){row={used:0,items:[]};rows.push(row);}
-      const slot={width,y:1+(rows.length-1)*21,start:Math.max(left+row.used,x(mark.x)-width/2)};
+      if(!row||row.used+width>right-left-2*inset){row={used:0,items:[]};rows.push(row);}
+      const slot={width,y:1+offset+(rows.length-1)*21,start:Math.max(left+inset+row.used,x(mark.x)-width/2)};
       row.items.push(slot);row.used+=width+5;
       labels.set(mark,slot);
     }
     for(const row of rows){
-      let edge=right;
+      let edge=right-inset;
       for(const slot of row.items.reverse()){
         slot.start=Math.min(slot.start,edge-slot.width);
         edge=slot.start-5;
@@ -108,7 +118,7 @@
       this.axisControls.addEventListener('change',event=>{
         const select=event.target.closest('select');
         if(!select)return;
-        this.traceAxes.set(this.config.yUnit+':'+select.dataset.traceKey,select.value);this.draw();this.onStateChange?.();
+        this.traceAxes.set(this.config.yUnit+':'+select.dataset.traceKey,select.value);this.syncLegend();this.draw();this.onStateChange?.();
       });
       this.landmarkButton=document.createElement('button');this.landmarkButton.type='button';
       this.landmarkButton.textContent='Punti notevoli';
@@ -147,9 +157,36 @@
         const width=span>=total*(1-1e-9)?total/2:span;
         this.panTo(this.domain[0]+Number(this.timePan.value)/1000*(total-width),width);
       });
-      const activate=value=>{this.interactionActive=value;svg.classList.toggle('canvas-interaction-active',value);svg.style.touchAction=value?'none':'pan-y';this.updateActivationHint();if(!value){const ids=[...this.pointers.keys()];this.pointers.clear();this.drag=null;this.pinch=null;for(const id of ids)if(svg.hasPointerCapture?.(id))svg.releasePointerCapture(id);}};
+      const activate=value=>{
+        const changed=this.interactionActive!==value;
+        this.interactionActive=value;svg.classList.toggle('canvas-interaction-active',value);
+        svg.style.touchAction=value?'none':'pan-y';this.updateActivationHint();
+        if(changed)this.drawScaleReadings();
+        if(!value){
+          const ids=[...this.pointers.keys()];this.pointers.clear();this.drag=null;this.pinch=null;
+          for(const id of ids)if(svg.hasPointerCapture?.(id))svg.releasePointerCapture(id);
+        }
+      };
       this.activateInteraction=activate;activate(false);
-      this.activationPointer=e=>{if(!svg.contains(e.target)){activate(false);return;}if(e.button!==0||e.ctrlKey||e.metaKey||e.altKey||this.interactionActive)return;activate(true);if(e.target.closest('[data-plot-landmark]'))return;svg.focus({preventScroll:true});e.preventDefault();e.stopImmediatePropagation();};
+      let firstTap=null;
+      this.activationPointer=e=>{
+        firstTap=null;
+        if(!svg.contains(e.target)){activate(false);return;}
+        if(e.button!==0||e.ctrlKey||e.metaKey||e.altKey||this.interactionActive)return;
+        activate(true);
+        if(e.target.closest('[data-plot-landmark]'))return;
+        if(this.legend&&this.point(e).inside)firstTap={id:e.pointerId,x:e.clientX,y:e.clientY};
+        svg.focus({preventScroll:true});e.preventDefault();e.stopImmediatePropagation();
+      };
+      // Touch WebKit may omit click after activation. Ignore swipes and cancelled taps.
+      svg.addEventListener('pointercancel',()=>{firstTap=null;});
+      svg.addEventListener('pointerup',e=>{
+        const start=firstTap;
+        firstTap=null;
+        if(!start||start.id!==e.pointerId||!this.interactionActive||Math.hypot(e.clientX-start.x,e.clientY-start.y)>8)return;
+        const point=this.point(e);
+        if(point.inside)this.inspectPoint(point);
+      });
       this.activationBlur=()=>activate(false);
       this.activationFocus=e=>{if(e.relatedTarget&&!svg.contains(e.relatedTarget))activate(false);};
       document.addEventListener('pointerdown',this.activationPointer,true);window.addEventListener('blur',this.activationBlur);svg.addEventListener('focusout',this.activationFocus);
@@ -166,7 +203,9 @@
         event.stopImmediatePropagation();
       },{passive:false});
       this.zoomInteraction=window.CanvasInteraction.installZoom(svg,{active:()=>this.interactionActive,accept:e=>this.point(e).inside,begin:()=>{activate(false);activate(true);},touching:()=>this.pointers.size>0,zoom:(factor,e)=>{const q=this.point(e);if(q.inside)this.zoom(factor,q.domain);}});
-      svg.addEventListener('pointerdown',e=>{if(!this.interactionActive||e.ctrlKey||e.metaKey||e.altKey)return;if(e.button!==0||e.target.closest('[data-plot-landmark]'))return;const q=this.point(e);if(!q.inside)return;svg.setPointerCapture(e.pointerId);this.pointers.set(e.pointerId,q.x);if(this.pointers.size===2){this.pinch=Math.abs([...this.pointers.values()][0]-[...this.pointers.values()][1]);this.drag=null;}else{this.drag={x:q.x,start:this.view[0],end:this.view[1],moved:false};this.inspectPoint(q);}});
+      svg.addEventListener('pointerdown',e=>{if(!this.interactionActive||e.ctrlKey||e.metaKey||e.altKey)return;if(e.button!==0||e.target.closest('[data-plot-landmark]'))return;const q=this.point(e);if(!q.inside)return;
+        if(this.legend){svg.focus({preventScroll:true});e.preventDefault();}
+        svg.setPointerCapture(e.pointerId);this.pointers.set(e.pointerId,q.x);if(this.pointers.size===2){this.pinch=Math.abs([...this.pointers.values()][0]-[...this.pointers.values()][1]);this.drag=null;}else{this.drag={x:q.x,start:this.view[0],end:this.view[1],moved:false};this.inspectPoint(q);}});
       svg.addEventListener('pointermove',e=>{if(!this.interactionActive||!this.geometry)return;const q=this.point(e);if(this.pointers.has(e.pointerId))this.pointers.set(e.pointerId,q.x);
         if(this.pointers.size===2&&this.pinch){const[a,b]=[...this.pointers.values()],distance=Math.abs(a-b);if(distance>5)this.zoom(distance/this.pinch,(this.view[0]+this.view[1])/2);this.pinch=distance;}
         else if(this.drag){const dx=q.x-this.drag.x;if(Math.abs(dx)>4)this.drag.moved=true;if(this.drag.moved){const span=this.drag.end-this.drag.start;this.panTo(this.drag.start-dx/this.geometry.pw*span,span,false);}}
@@ -217,9 +256,64 @@
       return this.traceAxes.get(this.config.yUnit+':'+series.key)??(series.key===right?.key?'B':'A');
     }
     axisName(axis){
-      return this.config.namedMeasurementPoints?(axis==='A'?'Asse sinistro':'Asse destro'):channels[axis];
+      return this.namedAxes()?(axis==='A'?'Asse sinistro':'Asse destro'):channels[axis];
+    }
+    namedAxes(){
+      // On the real bench CH1/CH2 are physical probes, independent of screen position.
+      return this.config.namedMeasurementPoints||this.config.physicalChannels;
+    }
+    bindLegend(legend,onTraceFocus){
+      this.legend=legend;
+      this.onTraceFocus=onTraceFocus;
+      this.initialPlotLabel=this.svg.getAttribute('aria-label')||'Grafico interattivo';
+      this.workspacePlot=true;
+      const key=button=>button?.dataset?.trace||button?.dataset?.freeTrace;
+      const highlight=event=>{
+        const button=event.target.closest('[data-trace],[data-free-trace]');
+        if(event.type==='pointerover'&&event.pointerType==='mouse')this.hoverTrace=key(button);
+        if(event.type==='pointerout'&&!button?.contains(event.relatedTarget))this.hoverTrace=null;
+        if(event.type==='focusin'){this.hoverTrace=null;this.focusTrace=key(button);}
+        if(event.type==='focusout')this.focusTrace=null;
+        this.highlightTrace();
+      };
+      for(const type of ['pointerover','pointerout','focusin','focusout'])legend.addEventListener(type,highlight);
+    }
+    highlightTrace(){
+      if(!this.legend)return;
+      const key=this.hoverTrace||this.focusTrace,index=this.series.findIndex(s=>s.key===key);
+      this.onTraceFocus?.(key);
+      const axis=index>=0&&this.splitY&&this.config.series.length>1?this.axisFor(this.series[index]):'A';
+      for(const item of this.svg.querySelectorAll('[data-plot-series],[data-scale]')){
+        const selected=item.hasAttribute('data-scale')?item.dataset.scale===axis:Number(item.dataset.plotSeries)===index;
+        item.classList.toggle('trace-muted',index>=0&&!selected);
+        item.classList.toggle('trace-emphasis',index>=0&&selected);
+      }
+    }
+    syncLegend(){
+      if(!this.legend)return;
+      const split=this.config.scope&&this.splitY&&this.config.series.length>1;
+      for(const button of this.legend.querySelectorAll('[data-trace],[data-free-trace]')){
+        const trace=this.config.series.find(s=>s.key===(button.dataset.trace||button.dataset.freeTrace));
+        if(!trace)continue;
+        const label=button.dataset.traceLabel??button.getAttribute('aria-label');
+        button.dataset.traceLabel=label;
+        const axis=this.axisFor(trace),side=axis==='A'?'sinistra':'destra';
+        const name=this.namedAxes()?(axis==='A'?'SX':'DX'):channels[axis];
+        const title=split?label+' · '+(this.namedAxes()?'':name+', ')+'scala '+side:label;
+        button.setAttribute('aria-label',title);button.title=title;
+        if(split){
+          button.dataset.axisTag=name;
+          button.style.setProperty('--scale-ink',scaleInk(trace.color));
+        }else delete button.dataset.axisTag;
+      }
+    }
+    readoutStyle(label){
+      if(!this.config.scope)return '';
+      const trace=this.series.find(s=>s.label===label);
+      return trace?' data-trace-reading style="--reading-ink:'+scaleInk(trace.color)+'"':'';
     }
     syncScope(){
+      this.syncLegend();
       this.scopeControls.hidden=!this.config?.scope||!this.data.length;
       if(this.scopeControls.hidden)return;
       const horizontal=this.config.xUnit==='s'?'Tempo':this.config.xUnit==='Hz'?'Frequenza':this.config.xUnit==='V'?'Tensione':'Periodo';
@@ -229,7 +323,7 @@
       field.querySelector('select').setAttribute('aria-label','Unità '+horizontal+' per divisione');
       for(const axis of Object.keys(channels)){
         const field=this.divisionFields.querySelector('[data-division="'+axis+'"]');
-        const name=!this.splitY&&this.config.namedMeasurementPoints?'Asse Y':this.axisName(axis);
+        const name=!this.splitY||this.config.series.length===1?'Asse Y':this.axisName(axis);
         field.querySelector('span').textContent=name;
         field.querySelector('input').setAttribute('aria-label',name+' per divisione');
         field.querySelector('select').setAttribute('aria-label','Unità '+name+' per divisione');
@@ -251,7 +345,7 @@
         label.textContent=series.label;
         select.dataset.traceKey=series.key;
         select.setAttribute('aria-label','Asse verticale · '+series.label);
-        select.innerHTML=this.config.namedMeasurementPoints?'<option value="A">Asse sinistro</option><option value="B">Asse destro</option>':'<option value="A">CH1 · sinistra</option><option value="B">CH2 · destra</option>';
+        select.innerHTML=this.namedAxes()?'<option value="A">Asse sinistro</option><option value="B">Asse destro</option>':'<option value="A">CH1 · sinistra</option><option value="B">CH2 · destra</option>';
         select.value=this.axisFor(series);
         label.append(select);this.axisControls.append(label);
       }
@@ -330,6 +424,7 @@
         svg.setAttribute('aria-label','Fase del Bode, in gradi');
         this.svg.after(svg);
         this.phasePlot=new LabPlot(svg,()=>{},()=>this.onStateChange?.());
+        this.phasePlot.workspacePlot=this.workspacePlot;
         this.phasePlot.controls.remove();
         this.phasePlot.scopeControls.remove();
         svg.removeAttribute('aria-describedby');
@@ -355,6 +450,8 @@
       }finally{other.syncingHorizontal=false;}
     }
     clear(){
+      this.hoverTrace=this.focusTrace=null;
+      if(this.legend)this.svg.setAttribute('aria-label',this.initialPlotLabel);
       this.configurePhase(null);
       if(this.landmarkButton)this.landmarkButton.hidden=true;
       this.data=[];this.series=[];this.geometry=null;this.scopeControls.hidden=true;this.svg.replaceChildren();this.syncControls();
@@ -479,19 +576,32 @@
       const groups=split?['A','B'].map(axis=>({axis,traces:series.filter(s=>this.axisFor(s)===axis)})).filter(g=>g.traces.length):[{axis:'A',traces:series}];
       const rect=exportView??(this.svg.parentElement.classList?.contains('plot-bode-stack')?this.svg:this.svg.parentElement).getBoundingClientRect(),w=Math.max(250,rect.width),h=Math.max(140,rect.height);
       const widescreen=Boolean(exportView&&w>=1400),style=exportView?.profile;
-      const left=style?(exportView.compactReport?120:widescreen?122:102):widescreen?102:split?68:60;
-      const right=groups.some(g=>g.axis==='B')?left:style?36:widescreen?44:24;
+      const workspace=!exportView&&this.workspacePlot;
+      const liveScope=workspace&&this.config.scope;
+      const scaleMargin=w<450?47:60;
+      const left=liveScope?(groups[0]?.axis==='B'?22:scaleMargin):style?(exportView.compactReport?120:widescreen?122:102):widescreen?102:split?68:60;
+      const right=groups.some(g=>g.axis==='B')?(liveScope?scaleMargin:left):style?36:widescreen?44:24;
       const view=exportView?.view??this.view,bands=exportView?.bands;
       const x=value=>left+(this.toDomain(value)-view[0])/(view[1]-view[0])*(w-left-right);
       const points=exportView||!this.showLandmarks?[]:[...(this.config.guides||[]),
         ...(this.config.landmarks||[]).filter(mark=>series.some(s=>s.key===mark.key))];
-      const labels=labelPositions(points,x,left,w-right);
-      const top=style?(split?33:15):widescreen?32:Math.max(21,...[...labels.values()].map(slot=>slot.y+25));
-      const bottom=style?(exportView.hideX?14:widescreen?64:57):widescreen?56:35;
+      // Share the top row only if the channel headings and all visible markers fit.
+      const headingWidth=Math.min(190,(w-12)/groups.length);
+      const labelWidth=points.filter(m=>m.detail&&x(m.x)>=left&&x(m.x)<=w-right)
+        .reduce((width,m)=>width+17+m.detail.length*6.8,0);
+      let inset=0,offset=0;
+      if(liveScope&&w>=2*headingWidth+labelWidth+12){
+        inset=headingWidth+6-Math.min(left,right);
+      }else if(liveScope){
+        // On small screens the second row can also use the margins above the ticks.
+        inset=clamp(Math.floor((w-left-right-labelWidth)/2),6-Math.min(left,right),0);
+        offset=24;
+      }else if(workspace&&this.config.logX)inset=32;
+      const labels=labelPositions(points,x,left,w-right,inset,offset);
+      const top=style?(split?33:15):widescreen?32:Math.max(liveScope?30:21,...[...labels.values()].map(slot=>slot.y+26));
+      const bottom=style?(exportView.hideX?14:widescreen?64:57):widescreen?56:workspace?42:35;
       const pw=w-left-right,ph=h-top-bottom,styleTick=widescreen?10:7;
       const rootStyle=style==='root';
-      const readableLength=(value,space,size)=>String(value??'').length*size*.66>space?
-        ` textLength="${Math.max(1,space)}" lengthAdjust="spacingAndGlyphs"`:'';
       const axisFont=style?(exportView.compactReport?25:widescreen?23:18):11;
       const previewBudget=this.config.densePreview&&(!exportView||exportView.preview)?Math.max(320,Math.round(pw*1.35)):Infinity;
       let shown=0;
@@ -504,8 +614,8 @@
       const verticalSteps=new Map(),scope=this.config.scope,activeRef=exportView?.includeReference!==false&&this.hasActiveReference()?this.referenceTrace:null;
       const refTarget=activeRef?(series.find(s=>s.key===activeRef.key)||series.find(s=>s.key==='out')||series[0]):null;
       const refAxis=refTarget?this.axisFor(refTarget):'A';
-      if(!exportView)this.geometry={w,h,left,right,top,bottom,pw,ph,x,traceY,validY,verticalSteps};
-      const num=v=>new Intl.NumberFormat('it-IT',{maximumSignificantDigits:4}).format(v);
+      if(!exportView)this.geometry={w,h,left,right,top,bottom,pw,ph,x,traceY,validY,verticalSteps,scales:[]};
+      const num=v=>scaleNumber.format(v);
       let html=`<defs><clipPath id="${this.svg.id}-clip"><rect x="${left}" y="${top}" width="${pw}" height="${ph}"/></clipPath></defs>`;
       for(const [index,{axis,traces}] of groups.entries()){
         let min=Infinity,max=-Infinity;
@@ -548,6 +658,9 @@
         for(const s of traces)traceY.set(s.key,y);
         if(activeRef&&(axis===refAxis||groups.length===1))traceY.set('__ref__',y);
         const atRight=axis==='B',edge=atRight?w-right:left,labelX=edge+(atRight?9:-9),anchor=atRight?'start':'end';
+        const signal=traces.length===1?traces[0]:null;
+        const ink=scaleInk(signal?.color);
+        let scaleMarkup='';
         const decades=logY&&!scope?Array.from({length:Math.max(0,Math.floor(max)-Math.ceil(min)+1)},(_,i)=>10**(Math.ceil(min)+i)):[];
         const yticks=scope?Array.from({length:verticalDivisions+1},(_,i)=>origin+(i-verticalDivisions/2)*step):logY?(decades.length>=2?decades:ticks(min,max,4).map(v=>10**v)):ticks(min,max,exportView?.compactReport&&this.config.residual?2:4);
         for(const [i,v] of yticks.entries()){
@@ -562,18 +675,40 @@
               const next=y(yticks[i+1]);
               for(let j=1;j<5;j++)html+=`<path data-plot-tick="" d="M${edge},${py+(next-py)*j/5}h${direction*styleTick*.54}" stroke="#111"/>`;
             }
+          }else if(liveScope){
+            scaleMarkup+=`<path d="M${edge},${py}h${(atRight?1:-1)*(zero?7:4)}" stroke="${ink}" stroke-opacity="${zero?1:.6}" stroke-width="${zero?2:1}"/>`;
           }else if(split)html+=`<path d="M${edge},${py}h${atRight?5:-5}" stroke="#8496b1"/>`;
-          if(!scope||i%2===0||zero)html+=`<text x="${labelX}" y="${py+4}" text-anchor="${anchor}">${tickLabel}</text>`;
+          const nearZero=liveScope&&min<=0&&max>=0&&!zero&&ph/verticalDivisions<17&&Math.abs(v)<step*1.01;
+          if(!nearZero&&(!scope||i%2===0||zero)){
+            if(liveScope)scaleMarkup+=`<text class="scale-tick${zero?' scale-zero':''}" x="${labelX}" y="${py+4}" text-anchor="${anchor}"${readableLength(tickLabel,scaleMargin-12,12)}>${tickLabel}</text>`;
+            else html+=`<text x="${labelX}" y="${py+4}" text-anchor="${anchor}">${tickLabel}</text>`;
+          }
         }
-        const quantity=exportView?.yLabel||this.config.yLabel;
+        const quantity=exportView?.yLabel||this.config.yLabel||(workspace&&this.config.logX?(this.config.yUnit==='°'?'Fase':'Modulo'):'');
         const suffix=yScale.unit&&(rootStyle?'['+yScale.unit+']':'('+yScale.unit+')');
         const unit=quantity?[quantity,suffix].filter(Boolean).join(' '):yScale.unit;
         const channel=scope?(this.splitY?this.axisName(axis):this.config.namedMeasurementPoints?'Asse Y':'Y')+' · ':'';
-        if(style&&!split){
+        if(liveScope){
+          const caption=signal?signal.label.split(' · ')[0]:traces.length+' tracce';
+          const name=split&&!this.namedAxes()?channels[axis]:'';
+          const main=split||signal?[name,caption].filter(Boolean).join(' · '):'Scala comune';
+          const full=main+' ('+unit+')',short=(name||this.axisName(axis))+' · '+unit;
+          const swatch=signal&&w>=340?25:0;
+          const width=headingWidth-swatch-6;
+          const title=full.length*6.6<=width?full:name?short:main+' · '+unit;
+          const detail=(atRight?'Scala destra':'Scala sinistra')+' · '+(name?name+' · ':'')+traces.map(t=>t.label).join(', ')+' ('+unit+')';
+          const offset=atRight?w-6:6,dir=atRight?-1:1;
+          const sample=swatch?`<path d="M${offset},11h${dir*19}" fill="none" stroke="${signal.color}" stroke-width="2.6" stroke-linecap="round"${signal.dash?' stroke-dasharray="'+signal.dash+'"':''}/>`:'';
+          html+=`<g data-scale="${axis}" style="--scale-ink:${ink}"><title>${escapePlot(detail)}</title>
+            <path d="M${edge},${top}V${top+ph}" stroke="${ink}" stroke-opacity=".5" stroke-width="1.5"/>
+            ${scaleMarkup}${sample}
+            <text data-y-axis="${axis}" class="axis-unit" x="${offset+dir*swatch}" y="15.5" text-anchor="${atRight?'end':'start'}"${readableLength(title,width,12)}>${escapePlot(title)}</text></g>`;
+          this.geometry.scales.push({axis,signal,edge,ink,detail,factor:yScale.factor});
+        }else if(style&&!split){
           const yPosition=rootStyle?top+2:top+ph/2,axisX=widescreen?31:22;
           html+=`<text transform="translate(${axisX} ${yPosition}) rotate(-90)" text-anchor="${rootStyle?'end':'middle'}" class="axis-unit"${readableLength(unit,ph-6,axisFont)}>${escapePlot(unit)}</text>`;
         }else html+=`<text x="${atRight?w-8:8}" y="${widescreen?23:12}" text-anchor="${atRight?'end':'start'}" class="axis-unit" data-y-axis="${axis}"${readableLength(channel+unit,split?w*.43:w-20,axisFont)}>${channel}${escapePlot(unit)}</text>`;
-        if(split){
+        if(split&&!liveScope){
           const spacing=Math.min(21,(pw/2-10)/traces.length);
           for(const [i,s] of traces.entries()){
             const direction=atRight?-1:1,start=edge+direction*(5+i*spacing),length=direction*spacing*.72;
@@ -589,7 +724,10 @@
           ticks(this.fromDomain(view[0]),this.fromDomain(view[1]),5);
       }else xticks=ticks(...view,Math.max(3,Math.floor(pw/(widescreen?170:100))));
       const timeScale=exportView?.xDisplay??RCModel.scale(view[1]-view[0],this.config.xUnit);
+      if(liveScope)this.geometry.timeScale=timeScale;
       const tickEvery=scope?pw<420?5:pw<700?2:1:1;
+      const tickLabels=xticks.map(v=>this.config.logX?M.format(v,this.config.xUnit):num(v/timeScale.factor));
+      let lastEdge=-Infinity;
       for(const [i,v] of xticks.entries()){
         if(rootStyle){
           html+=`<path data-plot-tick="" d="M${x(v)},${h-bottom}v${-styleTick}" stroke="#111"/>`;
@@ -599,10 +737,20 @@
           }
         }else if(style)html+=`<path data-plot-tick="" d="M${x(v)},${h-bottom}v${styleTick}" stroke="#111"/>`;
         if(!rootStyle)html+=`<path data-plot-grid="" d="M${x(v)},${top}V${h-bottom}" stroke="#f0f3f7"/>`;
-        if(!exportView?.hideX&&i%tickEvery===0)html+=`<text x="${x(v)}" y="${h-bottom+(widescreen?26:22)}" text-anchor="middle">${this.config.logX?M.format(v,this.config.xUnit):num(v/timeScale.factor)}</text>`;
+        if(exportView?.hideX||i%tickEvery!==0)continue;
+        const label=tickLabels[i],half=label.length*3.75;
+        const center=workspace?clamp(x(v),half+2,w-half-2):x(v);
+        if(workspace){
+          // Leave every grid line in place, but reserve room for the last tick label.
+          const end=xticks.length-1,finalHalf=tickLabels[end].length*3.75;
+          const limit=Math.min(x(xticks[end]),w-finalHalf-2)-finalHalf-6;
+          if(center-half<lastEdge+6||i>0&&i<end&&center+half>limit)continue;
+          lastEdge=center+half;
+        }
+        html+=`<text${liveScope?' class="time-tick"':''} x="${center}" y="${h-bottom+(widescreen?26:workspace?18:22)}" text-anchor="middle">${label}</text>`;
       }
       const xLabel=(exportView?.xLabel||this.config.xLabel)+(this.config.logX||!timeScale.unit?'':rootStyle?' ['+timeScale.unit+']':' ('+timeScale.unit+')');
-      if(!exportView?.hideX)html+=`<text x="${style&&!rootStyle?left+pw/2:w-right}" y="${h-(style?6:widescreen?4:2)}" text-anchor="${style&&!rootStyle?'middle':'end'}" class="axis-unit"${readableLength(xLabel,pw-8,axisFont)}>${escapePlot(xLabel)}</text>`;
+      if(!exportView?.hideX)html+=`<text x="${style&&!rootStyle?left+pw/2:w-right}" y="${h-(style?6:widescreen?4:workspace?5:2)}" text-anchor="${style&&!rootStyle?'middle':'end'}" class="axis-unit"${readableLength(xLabel,pw-8,axisFont)}>${escapePlot(xLabel)}</text>`;
       html+=`<g clip-path="url(#${this.svg.id}-clip)">`;
       const badges=[];
       const badge=(mark,py)=>{
@@ -680,16 +828,52 @@
         html+=`<g class="plot-landmark"${exportView?'':` data-plot-landmark="${i}" role="button" tabindex="0" aria-label="${label}" aria-pressed="${fixed}"`}><title>${label}</title><circle cx="${px}" cy="${py}" r="6" fill="${fixed?'#4264ef':'white'}" stroke="#4264ef" stroke-width="2"/>${fixed&&(exportView||!mark.detail)?`<text x="${anchor==='end'?px-9:labelX}" y="${py<top+22?py+18:py-9}" text-anchor="${anchor}" fill="#243359" stroke="white" paint-order="stroke" stroke-width="3" font-size="12">${label}</text>`:''}</g>`;
       }
       html+=`<g id="${this.svg.id}-cursor"></g></g>${badges.join('')}`;
+      if(liveScope)html+=`<g id="${this.svg.id}-scale-cursor" data-scale-readings="" aria-hidden="true" pointer-events="none"></g>`;
       const target=exportView?.target??this.svg;
       target.setAttribute('viewBox',`0 0 ${w} ${h}`);target.innerHTML=html;
       if(exportView)return;
-      this.displayedPoints=shown;this.drawCursor();
+      if(this.legend)this.svg.setAttribute('aria-label',[...this.geometry.scales.map(s=>s.detail),this.initialPlotLabel].join('. '));
+      this.displayedPoints=shown;this.highlightTrace();this.drawCursor();
       if(this.config.scope){
         this.syncDivisions();
         const travel=this.domain[1]-this.domain[0]-(this.view[1]-this.view[0]);
         this.timePan.value=travel>0?String(Math.round(1000*clamp((this.view[0]-this.domain[0])/travel,0,1))):'500';
         this.timePan.setAttribute('aria-valuetext',this.view.map(t=>M.format(this.fromDomain(t),this.config.xUnit,4)).join(' – '));
       }
+    }
+    drawScaleReadings(){
+      const g=this.geometry;
+      if(!g?.scales.length)return;
+      const layer=this.svg.querySelector('[data-scale-readings]');
+      if(!layer)return;
+      const d=this.cursor,x=g.x(d.x),active=this.interactionActive&&x>=g.left&&x<=g.w-g.right;
+      let html='';
+      for(const {axis,signal,edge,ink,factor} of g.scales){
+        if(!signal)continue;
+        const value=d[signal.key],y=g.traceY.get(signal.key)(value);
+        const show=active&&g.validY(value)&&y>=g.top&&y<=g.top+g.ph;
+        for(const tick of this.svg.querySelectorAll('[data-scale="'+axis+'"] .scale-tick')){
+          tick.classList.toggle('reading-covered',show&&Math.abs(Number(tick.getAttribute('y'))-4-y)<18);
+        }
+        if(!show)continue;
+        const right=axis==='B',width=(right?g.right:g.left)-5,start=right?edge+4:1;
+        const text=readingNumber(value/factor);
+        html+=`<g data-reading-axis="${axis}"><path d="M${edge},${y}H${x}" stroke="${ink}" stroke-opacity=".68" stroke-dasharray="3 4"/>
+          <rect x="${start}" y="${y-10}" width="${width}" height="20" rx="4" fill="${ink}"/>
+          <text x="${start+width/2}" y="${y+4}" text-anchor="middle"${readableLength(text,width-6,12)}>${text}</text></g>`;
+      }
+      const time=readingNumber(d.x/g.timeScale.factor)+' '+g.timeScale.unit;
+      const width=Math.max(54,time.length*7.5+12),center=clamp(x,width/2+4,g.w-width/2-4);
+      for(const tick of this.svg.querySelectorAll('.time-tick')){
+        const gap=width/2+tick.textContent.length*4+4;
+        tick.classList.toggle('reading-covered',active&&Math.abs(Number(tick.getAttribute('x'))-center)<gap);
+      }
+      if(active){
+        const top=g.h-g.bottom+4;
+        html+=`<g data-reading-time=""><rect x="${center-width/2}" y="${top}" width="${width}" height="19" rx="4" fill="#334e76"/>
+          <text x="${center}" y="${top+13.5}" text-anchor="middle">${escapePlot(time)}</text></g>`;
+      }
+      layer.innerHTML=html;
     }
     drawCursor(){
       if(!this.geometry||!this.cursorA||!this.data.length)return;
@@ -702,6 +886,7 @@
         const x=g.x(d.x),refVal=activeRef?this.refAt(d.x):null,refDot=activeRef&&g.validY(refVal)?`<circle cx="${x}" cy="${g.traceY.get('__ref__')(refVal)}" r="3.2" fill="white" stroke="${activeRef.color}" stroke-width="1.6"/>`:'';
         return`<path d="M${x},${g.top}V${g.h-g.bottom}" stroke="${color}" stroke-dasharray="3 4"/><text x="${x+5}" y="${g.top+12}" style="fill:${color};font-weight:600">${label}</text>`+refDot+this.series.filter(s=>g.validY(d[s.key])).map(s=>`<circle cx="${x}" cy="${g.traceY.get(s.key)(d[s.key])}" r="3.4" fill="${s.color}" stroke="white" stroke-width="1.5"/>`).join('');
       }).join('');
+      this.drawScaleReadings();
       this.onCursor(this.cursor,(this.toDomain(this.cursor.x)-this.domain[0])/(this.domain[1]-this.domain[0]),this.dual?{a:this.cursorA,b:this.cursorB,active:this.activeCursor}:null);
       this.syncHorizontal();
       if(activeRef&&!this.dual&&['plot','freePlot'].includes(this.svg.id)){

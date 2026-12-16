@@ -15,7 +15,7 @@
         sample:()=>this.fieldError||this.busy||!this.result?null:this.doc.settings.analysis==='op'?this.result?.data?.[0]:
           this.doc.settings.analysis==='time'||this.doc.settings.analysis==='dc'?this.plot?.cursor:null,
         add:trace=>this.addTrace(trace.kind,trace.positive,trace.component,null,trace.negative)});
-      this.plot=new window.LabPlot($('freePlot'),(d,f,c)=>this.cursor(d,c),()=>this.queuePersist());this.bind();this.restoreWorkspace();this.render();try{if(localStorage.getItem('circuit-lab-workspace')==='free')this.open();}catch{}
+      this.plot=new window.LabPlot($('freePlot'),(d,f,c)=>this.cursor(d,c),()=>this.queuePersist());this.plot.bindLegend($('freeLegend'));this.bind();this.restoreWorkspace();this.render();try{if(localStorage.getItem('circuit-lab-workspace')==='free')this.open();}catch{}
     }
     build(){
       const root=document.createElement('div');root.id='freeWorkspace';root.className='free-workspace';root.hidden=true;
@@ -266,6 +266,7 @@
       if(!series.length){this.plot.clear();$('freePlotEmpty').hidden=false;$('freePlotMessage').textContent='Aggiungi una sonda di corrente nella scheda Sonde, oppure clicca un componente e scegli Misura I.';$('freeLegend').textContent='';$('freeReadout').textContent='';this.renderMeasures();return;}
       const dcSource=this.doc.components.find(c=>c.id===this.doc.settings.acSource)||this.doc.components.find(c=>c.type==='V'||c.type==='I');let dcBaseline=null;if(time&&['sine','square','triangle','dc'].includes(dcSource?.wave?.kind))try{const point=M.operatingPoint(this.doc).data[0];dcBaseline={out:point.out,vin:point.vin};for(const trace of traces){const value=M.traceReader(this.doc,trace)(point);if(Number.isFinite(value))dcBaseline[trace.id]=value;}}catch{}this.plot.set({data,scope:time,scopeKey:this.projectEpoch,baselineSettings:quantity==='current'?{}:M.clone(this.doc.settings),wave:time&&dcSource?M.clone(dcSource.wave):null,dcBaseline,pulse:time?window.LabMeasurements.excitation(this.doc):null,series,phaseSeries:!time&&quantity==='both'?[{key:'phase',label:'Fase',color:'#4264ef',dash:'5 4'}]:null,logX:!time,xUnit:time?'s':'Hz',xLabel:time?'Tempo':'Frequenza',yUnit:time?(quantity==='current'?'A':'V'):quantity==='phase'?'°':this.result.unit==='Ω'?'dBΩ':'dB',plainY:!time,noZero:!time,guides:[]});this.lastPlotAnalysis=this.doc.settings.analysis;this.plot.restoreState(this.savedPlots[this.lastPlotAnalysis]);$('freePlotEmpty').hidden=true;
       $('freeLegend').innerHTML=series.map(s=>`<button data-free-trace="${s.key}" aria-pressed="${s.visible!==false}" aria-label="${s.visible!==false?'Nascondi':'Mostra'} ${esc(s.label)}"><svg class="trace-swatch" viewBox="0 0 36 12" aria-hidden="true"><path d="M2 6H34" fill="none" stroke="${s.color}" stroke-width="3" ${s.dash?'stroke-dasharray="'+s.dash+'"':''}/></svg><span>${esc(s.label)}</span></button>`).join('')+'<button class="open-probes" data-open-probes>+ Sonde / misure</button>'+ (this.doc.components.some(c=>c.type==='C')?'<button class="rc-launch" data-open-rc>Misura τ</button>':'');
+      this.plot.syncLegend();
       $('freeResultStatus').textContent=time?(this.result.data.some(d=>d.clipped)?'Uscita limitata · ':'')+this.result.count.toLocaleString('it-IT')+' punti · '+this.result.method:(this.result.reference==='input'?'OUT / IN':'OUT / riferimento '+(this.result.unit==='Ω'?'1 A':'1 V')+' ∠0')+' · piccolo segnale'+(this.result.unit==='Ω'?' · dB riferiti a 1 Ω':'');this.renderMeasures();
     }
     cursor(d,cursors){
@@ -275,7 +276,7 @@
         for(const t of plotted)rows.push([t.label+' A / B',F(a[t.key],unitFor(t),4)+' / '+F(b[t.key],unitFor(t),4)],['Δ '+t.label,F(b[t.key]-a[t.key],unitFor(t),4)]);
       }else rows=[[time?'Tempo':'Frequenza',F(d.x,time?'s':'Hz',4)],...plotted.map(t=>[t.label,F(d[t.key],unitFor(t),4)])];
       if(time&&!cursors&&unit==='V'&&this.plot.series.some(t=>t.key==='out'&&t.visible!==false)){const ref=window.LabMeasurements.reference(this.plot.data,'out',this.plot.config.pulse,this.doc.settings,this.plot.config.dcBaseline?.out,d.x);if(ref)rows.push([ref.label,F(ref.value,'V',4)],['OUT − baseline',F(d.out-ref.value,'V',4)]);}
-      $('freeReadout').innerHTML=rows.map(([l,v])=>`<div><span>${esc(l)}</span><strong>${esc(v)}</strong></div>`).join('');this.renderMeasures();
+      $('freeReadout').innerHTML=rows.map(([l,v])=>`<div${this.plot.readoutStyle(l)}><span>${esc(l)}</span><strong>${esc(v)}</strong></div>`).join('');this.renderMeasures();
     }
     renderMeasures(){
       const target=$('freeMeasurements');if(!target)return;

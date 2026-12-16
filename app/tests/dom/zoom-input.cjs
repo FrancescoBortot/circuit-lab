@@ -6,6 +6,11 @@ function send(el,type,values={}){const e=new env.Event(type,{bubbles:true,cancel
 function stage(){const box=document.createElement('div'),svg=document.createElementNS('http://www.w3.org/2000/svg','svg');box.append(svg);document.body.append(box);return svg;}
 (async()=>{
  await waitFor(()=>env.GuidedLab.plotSnapshot());
+ for(const board of [true,false]){
+  env.GuidedLab.breadboardColors(board);
+  assert.equal(document.querySelector('#plotLegend [data-trace="vin"]').dataset.axisTag,'CH1');
+  assert.equal(document.querySelector('#plotLegend [data-trace="out"]').dataset.axisTag,'CH2');
+ }
  const guidedSvg=stage(),freeSvg=stage(),plotSvg=stage();plotSvg.id='zoom-test-plot';let commits=0;
  const guided=new env.LabDiagram(guidedSvg,{layout:()=>commits++,select(){}}),free=new env.FreeCanvas(freeSvg,{move:()=>commits++,view(){}}),plot=new env.LabPlot(plotSvg,()=>{});
  const params=env.LabModel.defaults('rc'),doc=env.FreeModel.example('rc'),config=env.GuidedLab.plotSnapshot();guided.render(params);free.render(doc,null,'select',null);plot.set(config);
@@ -28,6 +33,41 @@ function stage(){const box=document.createElement('div'),svg=document.createElem
  assert.equal(plotSvg.querySelector('[data-y-axis="B"]').textContent,'CH2 · mV');
  const stepA=plot.geometry.verticalSteps.get('A'),stepB=plot.geometry.verticalSteps.get('B');
  assert.ok(stepB<stepA/50);
+ const liveSvg=stage(),legend=document.createElement('div');
+ liveSvg.id='reading-test-plot';
+ legend.innerHTML='<button data-trace="vin" aria-label="Nascondi ingresso"></button><button data-trace="out" aria-label="Nascondi uscita"></button>';
+ const live=new env.LabPlot(liveSvg,()=>{});
+ live.bindLegend(legend);live.set(transient);
+ const heading=side=>liveSvg.querySelector('[data-y-axis="'+side+'"]')?.textContent;
+ const value=side=>liveSvg.querySelector('[data-reading-axis="'+side+'"] text')?.textContent;
+ const changeSide=(key,side)=>{
+  const field=live.axisControls.querySelector('[data-trace-key="'+key+'"]');
+  field.value=side;send(field,'change');
+ };
+ assert.equal(heading('A'),'CH1 · Ingresso (V)');
+ assert.equal(heading('B'),'CH2 · Uscita (mV)');
+ assert.match(legend.lastElementChild.getAttribute('aria-label'),/CH2, scala destra/);
+ send(liveSvg,'keydown',{key:'Enter'});live.inspectSample(1);
+ assert.equal(value('A'),'0');assert.equal(value('B'),'12');
+ assert.match(liveSvg.querySelector('[data-reading-time]').textContent,/1 s/);
+ assert.equal(live.exportSVG(900,400,{}).querySelector('[data-scale-readings]'),null);
+ send(liveSvg,'keydown',{key:'Escape'});
+ assert.equal(value('B'),undefined);assert.equal(liveSvg.querySelector('.reading-covered'),null);
+ changeSide('out','A');
+ assert.equal(heading('B'),undefined);assert.match(heading('A'),/2 tracce/);
+ changeSide('vin','B');
+ assert.equal(heading('A'),'CH1 · Uscita (mV)');
+ assert.equal(legend.lastElementChild.dataset.axisTag,'CH1');
+ assert.equal(legend.firstElementChild.dataset.axisTag,'CH2');
+ live.splitButton.click();
+ assert.equal(heading('A'),'Scala comune (V)');assert.equal(legend.querySelector('[data-axis-tag]'),null);
+ live.set({...transient,scopeKey:'physical',physicalChannels:true});
+ assert.equal(legend.firstElementChild.dataset.axisTag,'SX');
+ assert.equal(legend.lastElementChild.dataset.axisTag,'DX');
+ assert.equal(heading('A'),'Ingresso (V)');
+ assert.equal(heading('B'),'Uscita (mV)');
+ live.destroy();
+ console.log('PASS channel headings, units and cursor readings follow axis reassignment without changing plot exports');
  const field=(key,tag)=>plot.scopeControls.querySelector('[data-division="'+key+'"] '+tag);
  function edit(key,unit,value){
   const select=field(key,'select'),input=field(key,'input');

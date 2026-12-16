@@ -14,7 +14,7 @@ Apri **Esperienze** e seleziona un circuito dal catalogo. Vicino al titolo trovi
 | --- | --- |
 | Seguire la prova passo per passo | Nella vista **Circuito** o **Entrambi**, apri **Guida → Assistente di laboratorio**. |
 | Vedere subito l’effetto di una modifica | Scegli **Entrambi** e cambia un valore in **Componenti** o **Segnali**. Usa **Fissa REF** per tenere visibile la curva di partenza. |
-| Leggere le curve | Sopra il grafico scegli l’analisi, per esempio **Transitorio** o **Bode**. Con **Punti notevoli** mostri o nascondi i valori di riferimento disponibili. In **Impostazioni grafico** regoli scale e tracce. Sotto la curva trovi **Misure del grafico**. |
+| Leggere le curve | In **Transitorio**, cerca in legenda il canale della traccia. **CH1** usa la scala a sinistra e **CH2** quella a destra. Tocca la curva per leggere tempo e valori. In **Impostazioni grafico** regoli le scale. Con **Punti notevoli** mostri o nascondi i riferimenti. |
 | Dare più spazio al circuito o alla curva | Scegli **Circuito** o **Grafico**. In **Entrambi** puoi trascinare il divisore. Il browser ricorda la vista scelta separatamente per schermi piccoli e grandi. |
 | Configurare il banco | In **Strumenti → Generatore e sonde**, scegli il montaggio reale per includere generatore, cavi e oscilloscopio. |
 | Ritrovare un comando | Premi **Ctrl + K** o **⌘ + K** e cerca, per esempio, «Bode» o «puntali». |

@@ -499,7 +499,7 @@
   });
   const colors={pre:'#bc7e2e',shaper:'#159e89',vin:'#16804d',vin2:'#9552cc',out:'#e36c16',source:'#b88bce',linear:'#b0bbc9',current:'#4264ef',db:'#4264ef',phase:'#4264ef',a:'#5375cd',b:'#a348a7',v2:'#5375cd',aux:'#a348a7',afterRi:'#5375cd',ch1:'#a58014',ch2:'#00879f',math:'#864b00',gate:'#7555a1',drain:'#3269a5'};
   Object.assign(colors,{carry:'#255ac4',and:'#835421',or:'#007a85',inverted:'#626c80'});
-  let guidedMeasureTraces=[],hoveredMeasurementTrace=null;
+  let guidedMeasureTraces=[];
   const guidedTraceVisibility=new Map();
   const guidedTraceId=key=>params().type+':'+key;
   const familyTasks=new window.CircuitTasks(),familyColors=['#8754b3','#168b71','#ae6144','#5968bc','#127e98','#9a4771'];
@@ -589,14 +589,6 @@
     for(const marker of $('realSchematic').querySelectorAll('[data-measure-traces]')){
       marker.classList.toggle('measurement-highlight',marker.dataset.measureTraces.split(' ').some(key=>keys.includes(key)));
     }
-    for(const curve of $('plot').querySelectorAll('[data-measure-curve]')){
-      curve.classList.toggle('measurement-highlight',curve.dataset.measureCurve===trace?.key);
-    }
-  }
-  function syncMeasurementHighlight(){
-    const legend=$('plotLegend');
-    const focused=legend.contains(document.activeElement)?document.activeElement:null;
-    highlightMeasurement(hoveredMeasurementTrace||focused?.dataset.trace);
   }
   function renderLegend(){
     const legend=$('plotLegend'),focused=legend.contains(document.activeElement)?document.activeElement.dataset.trace:null;
@@ -645,7 +637,6 @@
        detail:label+' ΔV = '+format(data[i].out-metrics.baseline,'V',4)}));
   }
   async function calculate(){
-    hoveredMeasurementTrace=null;
     probeTasks.cancel();probeSamples=null;if(guidedProbe.enabled&&!supportsGuidedProbe(params()))guidedProbe.enable(false);
     clearFamily();$('guidedMosFamily').hidden=project.analysis!=='mosOutput';
     $('guidedCompareValues').hidden=project.analysis!=='time'||!(params().type==='half-wave-rc'||['pz-shaper','detector-chain'].includes(params().type)&&params().pzEnabled);
@@ -654,7 +645,7 @@
       const result=await tasks.run('guidedResult',{params:p,analysis,stages:!$('guidedBodeStageControl').hidden&&$('guidedBodeStages').checked},fraction=>{if(revision===calculationRevision){const message='Calcolo locale · '+(Math.floor(Math.max(0,Math.min(1,fraction))*20)*5)+'%';if($('calculationStatus').textContent!==message)$('calculationStatus').textContent=message;}});if(revision!==calculationRevision)return;lastSimulationResult=result;data=result.data;calculating=false;calculationReady=true;derivedMetrics=S.is(p)?S.metrics(p,analysis,result.values,format):M.metrics(p,analysis==='time'?null:p.bodeInput);if(M.usesNetwork(p)&&analysis==='bode')derivedMetrics.push(...M.curveMetrics(data));
       quantityControls();renderLegend();
       const characteristic=S.characteristic(analysis),xy=analysis==='xy';
-      plot.set({data:xy?data.slice().sort((a,b)=>a.x-b.x):data,parametric:xy,scope:analysis==='time',defaultSplitY:p.type!=='half-adder',namedMeasurementPoints:guidedMeasureTraces.length>0,scopeKey:projectEpoch+':'+project.experiment,landmarks:landmarks(p,analysis),baselineSettings:copy(p),wave:analysis==='time'?copy(p.wave1):null,dcBaseline:result.baselineDC,pulse:analysis==='time'&&p.wave1.kind==='pulse'?copy(p.wave1):null,series:series(),logX:analysis==='bode',phaseSeries:bodePhaseSeries(),logY:analysis==='diodeIV',yLabel:xy?'V_out':characteristic?'Iᴅ':undefined,xUnit:xy||characteristic?'V':project.analysis==='bode'?'Hz':project.analysis==='charge'?'C':project.analysis==='vtc'?'Vpp':'s',xLabel:xy?'V_in':characteristic?characteristic.xLabel:project.analysis==='bode'?'Frequenza':project.analysis==='charge'?'Carica iniettata Qin':project.analysis==='vtc'?'Ingresso':'Tempo',yUnit:characteristic?'A':project.analysis==='bode'?(quantity==='phase'?'°':'dB'):project.analysis==='vtc'?'Vpp':quantity==='current'?'A':'V',noZero:analysis==='bode'||analysis==='diodeIV',guides:plotGuides(p,analysis)});
+      plot.set({data:xy?data.slice().sort((a,b)=>a.x-b.x):data,parametric:xy,scope:analysis==='time',defaultSplitY:p.type!=='half-adder',namedMeasurementPoints:guidedMeasureTraces.length>0,physicalChannels:analysis==='time'&&M.real(p),scopeKey:projectEpoch+':'+project.experiment,landmarks:landmarks(p,analysis),baselineSettings:copy(p),wave:analysis==='time'?copy(p.wave1):null,dcBaseline:result.baselineDC,pulse:analysis==='time'&&p.wave1.kind==='pulse'?copy(p.wave1):null,series:series(),logX:analysis==='bode',phaseSeries:bodePhaseSeries(),logY:analysis==='diodeIV',yLabel:xy?'V_out':characteristic?'Iᴅ':undefined,xUnit:xy||characteristic?'V':project.analysis==='bode'?'Hz':project.analysis==='charge'?'C':project.analysis==='vtc'?'Vpp':'s',xLabel:xy?'V_in':characteristic?characteristic.xLabel:project.analysis==='bode'?'Frequenza':project.analysis==='charge'?'Carica iniettata Qin':project.analysis==='vtc'?'Ingresso':'Tempo',yUnit:characteristic?'A':project.analysis==='bode'?(quantity==='phase'?'°':'dB'):project.analysis==='vtc'?'Vpp':quantity==='current'?'A':'V',noZero:analysis==='bode'||analysis==='diodeIV',guides:plotGuides(p,analysis)});
       drawDiagram(p);measurements();if(guidedProbe.enabled)loadProbeSamples();
       $('timeline').hidden=project.analysis!=='time';
       $('calculationStatus').textContent=xy?'V_out rispetto a V_in':project.analysis==='bode'?'Piccolo segnale':project.analysis==='charge'?'Linearità in carica · '+data.length+' impulsi':project.analysis==='vtc'?'Vpp a regime · '+data.length+' ampiezze':characteristic?characteristic.status:S.is(p)?'Transitorio · '+data.length.toLocaleString('it-IT')+' punti':(p.type==='rc'?'Rete RC':'Operazionale '+(p.opamp==='ideal'?'ideale':'a polo dominante'))+' · '+data.length.toLocaleString('it-IT')+' punti';
@@ -740,7 +731,7 @@
     else if(!rows)rows=[['Ingresso',format(d.x,'V',4)+'pp'],['Uscita',format(d.out,'V',4)+'pp','primary-value'],['Risposta lineare',format(d.linear,'V',4)+'pp']];
     if(cursors){const {a,b}=cursors,u=project.analysis==='time'?'s':project.analysis==='bode'?'Hz':project.analysis==='charge'?'C':S.isCharacteristic(project.analysis)||project.analysis==='xy'?'V':'Vpp';rows=[['A',format(a.x,u,4)],['B',format(b.x,u,4)],['Δ'+(project.analysis==='time'?'t':project.analysis==='bode'?'f':project.analysis==='charge'?'Q':'IN'),format(b.x-a.x,u,4)],...[...plot.series,...(plot.config.phaseSeries||[])].flatMap(t=>{const unit=project.analysis==='bode'?(/phase$/i.test(t.key)?'°':'dB'):quantity==='current'||S.isCharacteristic(project.analysis)?'A':'V';return[[t.label+' A / B',format(a[t.key],unit,4)+' / '+format(b[t.key],unit,4)],['Δ '+t.label,format(b[t.key]-a[t.key],unit,4)]];})];}
     guidedProbe.update();windowStatistics();
-    $('readout').innerHTML=rows.map(([label,value,cls=''])=>`<div class="${cls}"><span>${esc(label)}</span><strong>${value}</strong></div>`).join('');
+    $('readout').innerHTML=rows.map(([label,value,cls=''])=>`<div class="${cls}"${plot.readoutStyle(label)}><span>${esc(label)}</span><strong>${value}</strong></div>`).join('');
   }
   function presetCandidate(key,base=project){
     const next=copy(base);let p=copy(next.circuits[M.CATALOG.find(c=>c.id===next.experiment).type]);const w=p.wave1;
@@ -863,7 +854,7 @@
     if(mosTable.hidden)mosTable.open=false;
     const id=p.type==='rc'&&selected==='R'?'R1':p.type==='rc'&&selected==='C'?'C1':selected;
     realDiagram.render(d,id?{kind:'component',id}:null,'select',null,false);
-    syncMeasurementHighlight();
+    plot.highlightTrace();
     if(wasHidden)requestAnimationFrame(()=>realDiagram.fit());
   }
   const activeDiagram=()=>$('realSchematic').hasAttribute('hidden')?diagram:realDiagram;
@@ -922,6 +913,7 @@
   document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.defaultPrevented||window.circuitEditor?.active||e.target.closest('select,dialog')||document.querySelector('dialog[open]:not(.student-tool)'))return;clearSelection();});
   let lastContinuousReadout=0;
   const plot=new window.LabPlot($('plot'),cursor);
+  plot.bindLegend($('plotLegend'),highlightMeasurement);
   const probeTasks=new window.CircuitTasks();
   let probeDocument=null,probeSamples=null;
   const guidedProbe=new window.SchematicProbe($('guidedSchematicProbe'),realDiagram,{
@@ -1057,19 +1049,6 @@
       plot.set({...plot.config,yUnit:quantity==='phase'?'°':'dB',series:series(),phaseSeries:bodePhaseSeries(),landmarks:landmarks(params(),'bode')});
     }else calculate();
   });
-  $('plotLegend').addEventListener('pointerover',event=>{
-    if(event.pointerType!=='mouse')return;
-    hoveredMeasurementTrace=event.target.closest('[data-trace]')?.dataset.trace;
-    syncMeasurementHighlight();
-  });
-  $('plotLegend').addEventListener('pointerout',event=>{
-    if(event.pointerType!=='mouse')return;
-    const button=event.target.closest('[data-trace]');
-    if(button?.contains(event.relatedTarget))return;
-    hoveredMeasurementTrace=null;syncMeasurementHighlight();
-  });
-  $('plotLegend').addEventListener('focusin',()=>{hoveredMeasurementTrace=null;syncMeasurementHighlight();});
-  $('plotLegend').addEventListener('focusout',()=>requestAnimationFrame(syncMeasurementHighlight));
   $('plotLegend').addEventListener('click',e=>{
     const button=e.target.closest('[data-trace]');if(!button)return;
     stopPlayback();
@@ -1078,7 +1057,7 @@
     if(trace.visible&&traces.filter(d=>d.visible).length===1){toast('Mantieni visibile almeno una traccia.');return;}
     if(trace.locations)guidedTraceVisibility.set(guidedTraceId(key),!trace.visible);
     else visible[key]=!trace.visible;
-    renderLegend();if(project.analysis==='bode')plot.set({...plot.config,series:series(),phaseSeries:bodePhaseSeries()});else plot.updateSeries(series());syncMeasurementHighlight();
+    renderLegend();if(project.analysis==='bode')plot.set({...plot.config,series:series(),phaseSeries:bodePhaseSeries()});else plot.updateSeries(series());
   });
   function seekReading(fraction){
     holdReading();const [from,to]=readingRange();moveReading(from+fraction*(to-from));
@@ -1159,7 +1138,7 @@
     persist();
     return true;
   }
-  function breadboardColors(enabled){Object.assign(colors,enabled?{vin:'#16804d',vin2:'#9552cc',out:'#e36c16',source:'#6b7a8c'}:{vin:'#16804d',vin2:'#9552cc',out:'#e36c16',source:'#b88bce'});if(calculationReady&&!calculating){plot.updateSeries(series());renderLegend();}}
+  function breadboardColors(enabled){Object.assign(colors,enabled?{vin:'#16804d',vin2:'#9552cc',out:'#e36c16',source:'#6b7a8c'}:{vin:'#16804d',vin2:'#9552cc',out:'#e36c16',source:'#b88bce'});if(calculationReady&&!calculating){renderLegend();plot.updateSeries(series());}}
   function updateStudies(update){
     const checked=M.parse(M.serialize({...project,...update}));
     const packagingChanged=checked.assemblyStudy?.sectionsPerChip!==project.assemblyStudy?.sectionsPerChip;

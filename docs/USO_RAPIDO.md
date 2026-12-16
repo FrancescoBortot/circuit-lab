@@ -88,6 +88,12 @@ In **Inizia montaggio** ogni Avanti mostra un pezzo o un collegamento alla volta
 
 ## Leggere le curve con calma
 
+Nel **Transitorio**, cerca il canale in legenda e leggi l’unità sopra la scala corrispondente. **CH1** usa la scala di sinistra, **CH2** quella di destra. Per esempio, nell’amplificatore invertente l’ingresso può essere in **mV** e l’uscita in **V**. Quando le tracce identificano punti di misura o canali fisici, **SX** e **DX** indicano il lato del grafico indipendentemente dal collegamento sul banco.
+
+Tocca un punto del grafico oppure premi **Invio** e sposta il cursore con le frecce. Leggi il tempo in basso e, per ogni scala con una sola traccia visibile, il valore sul lato della curva. Con più tracce sulla stessa scala trovi i valori sotto il grafico. Passa sulla legenda con il mouse o raggiungila con **Tab** per evidenziare una curva. Premi il suo nome per nasconderla o mostrarla.
+
+Per confrontare le ampiezze sulla stessa scala, apri **Impostazioni grafico → Assi delle tracce** e disattiva **Scale Y separate**. Riattiva l’opzione per assegnare ciascuna traccia a un asse. **Auto** ripristina le scale e le assegnazioni iniziali.
+
 In **Bode**, **Modulo e fase** mostra due pannelli con frequenze, zoom e cursori condivisi. Nella **Catena completa**, puoi aggiungere PRE e SHAPER allo stesso riferimento AC di OUT. Con **Punti notevoli** puoi mostrare o nascondere le etichette numeriche sopra la curva, tra cui τ e il taglio del circuito RC, il punto di lavoro del MOS e gli estremi degli impulsi rispetto alla baseline. Seleziona un indicatore circolare per portare il cursore al campione più vicino e fissare l’etichetta nell’esportazione SVG o PNG.
 
 Nel **Transitorio guidato**, attiva **Due cursori** e apri **Misure tra A e B**. Scegli la traccia per leggere media, RMS, picco-picco e integrale. Se è disponibile una baseline dell’uscita, puoi riferirvi l’area. **Sonda virtuale** nell’editor libero e negli schemi guidati del derivatore, del ponte e del Common Source legge il punto o il ramo selezionato al cursore.

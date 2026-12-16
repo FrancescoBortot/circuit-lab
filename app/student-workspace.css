@@ -240,8 +240,8 @@ body[data-student-contrast=high]{--muted:#263c59;--line:#6c7f99;--soft:#fff;back
 .sheet-preset-menu>summary::-webkit-details-marker{display:none}
 .sheet-preset-menu>summary::after{content:"";grid-column:2;grid-row:1 / span 2;width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 2px 4px auto}
 .sheet-preset-menu[open]>summary::after{transform:rotate(225deg);margin-bottom:0}
-.sheet-preset-menu>summary>span:first-child{font-weight:700}
-#sheetPresetLabel{color:#455e88;overflow-wrap:anywhere}
+.sheet-preset-menu>summary>span:first-child{font-weight:500;font-size:.78rem;color:#506485}
+#sheetPresetLabel{color:#193354;font-size:.94rem;font-weight:700;overflow-wrap:anywhere}
 .sheet-preset-list{
  margin-top:5px;padding:4px;border:1px solid #becdf1;border-radius:8px;background:#fff
 }
@@ -839,7 +839,35 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
 .inspector-references summary{cursor:pointer;color:#36547b;font-weight:650;font-size:12px}
 .inspector-references[open]>summary{margin-bottom:7px}
 .student-workbench .inspector-scroll>.inspector-summary{margin:0;padding:0;border:0}
-.student-workbench .summary-item strong{overflow-wrap:anywhere;text-align:right}
+.student-workbench .summary-item{align-items:baseline;gap:8px;line-height:1.55}
+.student-workbench .summary-item span{font-size:13px;color:#364f70;overflow-wrap:anywhere}
+.student-workbench .summary-item strong{font-size:14px;font-weight:650;color:#1c3659;overflow-wrap:anywhere;text-align:right;font-variant-numeric:tabular-nums}
+.student-workbench .inspector-estimates .summary-lead{padding:6px 9px;margin-bottom:7px;border-left:3px solid #4160df;border-radius:4px;background:#e8efff}
+.summary-lead>div:first-child{font-size:12px;color:#40577c;line-height:1.4;margin-bottom:2px}
+.student-workbench .summary-lead .summary-item{background:none;box-shadow:none;border:0;padding:0;flex-wrap:wrap;gap:1px 5px}
+.student-workbench .summary-lead .summary-item span{max-width:none;font-size:14px;font-weight:600;color:#193454}
+.student-workbench .summary-lead .summary-item strong{margin-left:auto;font-size:18px;line-height:1.35;color:#2146b9;font-weight:700}
+.student-workbench .summary-lead .summary-item:is(:hover,:focus-visible)[role=button] span{text-decoration:underline;text-underline-offset:3px}
+.student-workbench .outdated .estimate-warning{font-weight:650;color:#8b4202}
+.student-workbench .outdated .summary-lead{background:#f1f3f6;border-color:#8191a6}
+.student-workbench .outdated .summary-lead strong{color:#46556e}
+.student-workbench .outdated .field-hint:not(.estimate-warning){display:none}
+.student-workbench .input-unit input:not(:disabled),.bb-input-unit input:not(:disabled){color:#193454;font-weight:650;font-variant-numeric:tabular-nums}
+.student-workbench .input-unit :is(select:not(:disabled),span),.bb-input-unit span{color:#304f75;font-weight:550;font-size:14px}
+.student-workbench .field:not(.invalid) label{color:#385275}
+.student-workbench :is(.inspector-tabs,.analysis-tabs) button:enabled:not([aria-disabled=true]){color:#445b79}
+.student-workbench :is(.inspector-tabs,.analysis-tabs) button[aria-pressed=true]:enabled{color:#2446cc;font-weight:700}
+.student-workbench :is(.inspector-tabs,.analysis-tabs) button:is(:disabled,[aria-disabled=true]){color:#8694a8;opacity:.72}
+#schematic .component-editable-value{font-size:22px;font-weight:650;fill:#244ac1}
+#schematic .component-name{font-weight:600;fill:#304b70}
+#realSchematic .part-value,#freeCanvas .part-value{font-size:15px;font-weight:650;fill:#244ac1}
+#plotQuantity{color:#405a80;max-width:145px}
+.student-workbench .plot-area .plot-value rect{fill:#f4f7ff;stroke:#b7c8f5}
+.student-workbench .plot-area .plot-value text{fill:#1e407d;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}
+.student-workbench .plot-area .plot-landmark:focus-visible circle{stroke:#132555;stroke-width:3}
+@media(max-width:760px){
+ .student-workbench .input-unit select:not(:disabled){font-size:16px}
+}
 .measurement-guide-current{padding:7px 10px;margin-block:8px;border-left:3px solid #3157a0;background:#f5f8fe}
 .measurement-guide-current [data-measure-mode]{font-weight:650;margin-top:0}
 .measurement-guide-current [data-measure-detail]{color:#2c466c}
@@ -1083,12 +1111,12 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
 .lab-capture-dialog .capture-row-scales input{width:auto;min-height:auto;margin:0}
 
 /* The selected view is a display preference, independent of the experiment. */
-#activeTrial{padding:3px 0;border:0;background:transparent;color:#3057b2;cursor:pointer;font-size:.81rem;text-align:left;line-height:1.3}
+#activeTrial{padding:3px 0;border:0;background:transparent;color:#2747bf;font-weight:680;cursor:pointer;font-size:.81rem;text-align:left;line-height:1.3}
 #activeTrial::after{content:" ▾"}
 #activeTrial:hover{text-decoration:underline}
 .workspace-views{display:flex;justify-self:end;align-items:stretch;padding:3px;background:#edf2fa;border:1px solid #d5e0f0;border-radius:9px}
 .workspace-views button{min-height:34px;padding:4px 10px;background:transparent;color:#415a77;border:0;border-radius:6px;cursor:pointer;font-size:.82rem;font-weight:600}
-.workspace-views button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #142b5026;color:#214db3}
+.workspace-views button[aria-pressed=true]{font-weight:700;background:white;box-shadow:0 1px 3px #142b5026;color:#214db3}
 .workspace-views button:hover{color:#102d72;background:#f8faff}
 .breadboard-guided-active .workspace-views{display:none}
 .student-workbench .workbench[data-workbench-view=both] .schematic-stage{height:var(--guided-height,clamp(170px,calc(100dvh - 596px),440px));min-height:156px}
@@ -1116,7 +1144,16 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
 [data-capture-limits]{padding:9px 12px;border-left:3px solid #ac5a07;background:#fff5e3;color:#763809}
 .capture-meter-options summary{padding:8px 0}
 .capture-instrument-toggle{display:none}
-.capture-table-scroll tbody tr:focus-within{background:#edf4ff!important}
+.capture-table-scroll tbody tr:focus-within{background:#edf4ff!important;box-shadow:inset 3px 0 #395af1}
+.capture-table-scroll [data-capture-table] tbody input[data-col="0"]{font-variant-numeric:tabular-nums;font-weight:600}
+.capture-table-scroll [data-capture-table] tbody tr:focus-within th,
+.capture-table-scroll [data-capture-table] tr:focus-within select[data-unit],
+.capture-table-scroll [data-capture-table] th.capture-current :is(select,small),
+.capture-table-scroll [data-capture-table] th.capture-current{color:#163473;font-weight:720}
+.capture-table-scroll [data-capture-table] th.capture-current{background:#dce7ff;box-shadow:inset 0 -3px #395af1}
+.capture-table-scroll [data-capture-table] td:focus-within input{font-weight:650}
+.capture-table-scroll [data-capture-table] .capture-instrument-toggle{font-weight:450;color:#415c83}
+.capture-table-scroll [data-capture-table] .capture-instrument-toggle[aria-expanded=true]{font-weight:600;color:#2446b0}
 .capture-table-scroll :is(input,select){scroll-margin-block:85px 12px}
 .paste-preview{box-sizing:border-box;width:min(620px,96vw);max-height:90dvh;padding:20px;overflow:auto}
 .paste-preview h2,.paste-preview p{margin:0 0 12px}
@@ -1129,11 +1166,18 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
 .paste-preview .flow-actions{position:sticky;bottom:0;background:#fff;padding:6px 0;justify-content:flex-end}
 .paste-preview [role=status]{color:#884300}
 [data-study-journey]{margin-block:12px;padding:12px;background:#f3f7fd;border:1px solid #d4dfef;border-radius:10px}
+.study-assistant .journey-next{display:grid;gap:3px;margin-bottom:12px;color:#425b7d;font-size:13px;overflow-wrap:anywhere}
+.study-assistant .journey-next strong{font-size:1.1rem;line-height:1.3;color:#142f53;font-weight:700}
 .journey-actions{display:flex;flex-wrap:wrap;gap:5px}
+.study-assistant .journey-actions button[aria-current=step]{background:#3355df;border-color:#3355df;color:#fff;font-weight:680}
+.study-assistant .journey-actions button[aria-current=step]:hover{background:#2746bf}
+.study-assistant [data-study-journey] details{margin-top:11px;padding-top:9px}
+.study-assistant [data-study-journey] summary{font-size:13px;font-weight:550;color:#254885}
+.study-assistant .dialog-heading [data-study-close]{font:inherit;color:#294a83;background:#fff;border:1px solid #bcd1f6;border-radius:6px;padding:8px 11px}
 .journey-actions button{flex:1;white-space:nowrap;min-height:36px}
 [data-study-journey] summary{font-weight:600;cursor:pointer;color:#285092}
 [data-study-journey] details button{display:flex;width:100%;justify-content:space-between;gap:8px;text-align:left;margin-top:6px}
-[data-study-journey] strong{font-size:.8rem;color:#285b58}
+[data-study-journey] details strong{font-size:.8rem;color:#285b58;flex-shrink:0}
 @media(max-width:620px){
  .lab-capture-dialog .dialog-heading,.capture-context,.capture-body{padding-block:9px}
  .capture-table-title p{font-size:.8rem}
@@ -1143,7 +1187,8 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
  .capture-singles thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
  .capture-singles tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(84px,34%);gap:6px 8px;padding:10px;border-bottom:1px solid #dae4f1}
  .capture-table-scroll .capture-singles tbody :is(th,td){min-width:0;padding:0;border:0}
- .capture-singles tbody th{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:5px;overflow-wrap:normal}
+ .lab-capture-dialog .capture-singles tbody :is(input,select){font-size:16px}
+ .capture-singles tbody th{font-size:14px;grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:5px;overflow-wrap:normal}
  .capture-instrument-toggle{display:inline-block;border:0;background:transparent;cursor:pointer;color:#2854a2;font-size:.78rem;min-height:32px;text-align:right}
  .capture-instrument-toggle::after{content:" ▾"}
  .capture-instrument-toggle[aria-expanded=true]::after{content:" ▴"}
@@ -1180,7 +1225,20 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
  #guidedSchematicPane :is(#diagramIn,#diagramOut,#diagramFit){min-width:34px;min-height:38px}
  #guidedSchematicPane #diagramZoom{font-size:.77rem}
  .study-assistant .dialog-heading{flex-wrap:wrap;gap:6px}
- .study-assistant .dialog-heading h2{flex-basis:100%;line-height:1.25}
+ .study-assistant .dialog-heading>div:first-child{flex-basis:100%}
+ .study-assistant .study-tabs{gap:4px;margin:6px 0;padding-bottom:7px}
+ .study-assistant .study-tabs button{flex:1 1 0;min-width:0;padding:6px 4px;line-height:1.25;overflow-wrap:anywhere}
+ .study-assistant [data-study-journey]{margin-block:8px;padding:9px}
+ .study-assistant .journey-next{margin-bottom:8px}
+ .study-assistant [data-study-panel] .journey-actions button{padding-inline:5px;min-height:40px}
+ .study-assistant .journey-actions{gap:4px}
+ .study-assistant .dialog-heading h2{line-height:1.25}
+ .study-assistant .dialog-heading [data-study-context]{margin:4px 0}
+ .student-workbench #guidedPlotPane .analysis-toolbar{height:auto;flex-wrap:wrap}
+ .student-workbench #guidedPlotPane .analysis-actions{margin-left:auto}
+ .student-workbench #guidedPlotPane #plotQuantity:has(option[value="both"]){min-width:118px}
+ .student-workbench #guidedPlotPane .plot-bottom .readout{gap:14px}
+ .student-workbench #guidedPlotPane .plot-bottom .readout strong{font-size:14px}
  .student-workbench .workbench[data-workbench-view=both] .plot-meta{order:5}
  .student-workbench .workbench[data-workbench-view=both] .cursor-toolbar{order:6}
 }
@@ -1195,4 +1253,6 @@ dialog.diode-comparison{width:min(740px,calc(100% - 24px));max-height:85dvh;over
  .lab-capture-dialog .capture-meter-options summary{padding-block:5px}
  .lab-capture-dialog .capture-context{gap:4px;padding-block:6px}
  .lab-capture-dialog .dialog-heading h2{line-height:1.2}
+ .study-assistant .journey-next span{font-size:12px}
+ .study-assistant [data-study-panel] .journey-actions button{font-size:12px}
 }

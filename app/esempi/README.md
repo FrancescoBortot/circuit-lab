@@ -1,6 +1,9 @@
 # Esempi per Circuit Lab
 
-Per riaprire un progetto `.json`, scaricalo e usa **Apri** nella barra in alto. Per confrontare un file `.csv` con il modello di un’esperienza, apri il circuito corrispondente e premi **Importa e confronta misure** (oppure **I miei dati ↔ modello** in vista Breadboard). Per i fit specifici della RC puoi usare anche **Misura τ**. Tutti i file `.csv` contengono dati sintetici dimostrativi.
+- **Progetto JSON** — Scarica il file e aprilo con **File → Apri un file…**.
+- **Misure CSV** — Seleziona l’esperienza corrispondente e apri **Confronta misure → Importa**. Carica il file, scegli **Verifica colonne**, controlla le unità e premi **Salva e confronta**. Per il fit della scarica RC puoi usare anche **Misura τ → Dati sperimentali**.
+
+Tutti i file CSV contengono dati sintetici per esercitarsi.
 
 | Giornata | File | Esercizio |
 | --- | --- | --- |

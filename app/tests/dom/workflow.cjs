@@ -73,13 +73,28 @@ async function waitFor(fn){for(let i=0;i<200;i++){await flush();if(fn())return;a
   const key=new window.Event('keydown',{bubbles:true,cancelable:true});key.key='Enter';q('#studioSearchInput').dispatchEvent(key);
   await waitFor(()=>env.GuidedLab.document().analysis==='bode'&&env.GuidedLab.plotSnapshot());
   assert.equal(q('.workspace-search-dialog').open,false);
+  assert.match(q('#summary .summary-lead').textContent,/Taglio.*Hz/);
+  assert.match(q('#plot .plot-value').textContent,/Hz/);
   click('#appLayout [data-analysis="time"]');await waitFor(()=>env.GuidedLab.document().analysis==='time'&&env.GuidedLab.plotSnapshot());
   click('#appLayout [data-panel="components"]');env.GuidedLab.selectComponent('R');
   assert.equal(q('#inspectorTitle').textContent,'Resistenza R');
   assert.equal(q('#inspectorContent').firstElementChild,q('#param-R').closest('.inspector-selected-field'));
   assert.equal(q('#inspectorContent').firstElementChild.nextElementSibling,q('#summary'));
   assert.equal(q('#guidedBenchMode').closest('[data-inspector-group]').dataset.inspectorGroup,'general');
-  assert.match(q('#summary .inspector-estimates').textContent,/Parametri stimati.*Dalla simulazione/);
+  assert.equal(q('#summary .inspector-estimates h3').textContent,'Parametri stimati');
+  assert.match(q('#summary .summary-lead').textContent,/Riferimento del modello.*τ.*470 µs/);
+  assert.match(q('#summary .inspector-estimates .field-hint:not([hidden])').textContent,/Dalla simulazione/);
+  assert.equal(q('#param-C').value,'4,7');
+  assert.equal(q('#summary .inspector-references').textContent.includes('Costante di tempo'),false);
+  const immutable=env.GuidedLab.snapshot();
+  const labels='#appLayout .workspace-plot-toolbar button[aria-controls="plot"]';
+  assert.match(q('#plot .plot-value').textContent,/τ = 470 µs/);
+  click(labels);
+  assert.equal(document.querySelector('#plot .plot-value'),null);
+  assert.equal(q(labels).getAttribute('aria-pressed'),'false');
+  click(labels);
+  assert.equal(q(labels).getAttribute('aria-pressed'),'true');
+  assert.equal(env.GuidedLab.snapshot(),immutable,'plot annotations do not change the document');
   const toolbar=q('#appLayout .workspace-plot-toolbar');
   assert.equal(toolbar.querySelectorAll('[data-time-zoom]').length,0);
   const scope=toolbar.querySelector('details');
@@ -118,7 +133,14 @@ async function waitFor(fn){for(let i=0;i<200;i++){await flush();if(fn())return;a
 
  {const before=env.GuidedLab.snapshot();q('#appLayout .circuit-guide-menu').open=true;click('#appLayout .schematic-help-button');assert.ok(q('.schematic-help-dialog').textContent.includes('Il primo clic attiva'));assert.equal(document.querySelector('.schematic-help-dialog a'),null);click('[data-close-schema-help]');assert.equal(document.activeElement.className,'schematic-help-button');assert.equal(env.GuidedLab.snapshot(),before);assert.equal(document.querySelector('.model-info-panels'),null);assert.equal(document.querySelector('.student-lesson'),null);assert.equal(document.querySelectorAll('.guided-view-tools :is([data-study-open],#openMeasureGuide)').length,2);assert.equal(document.querySelector('#inspector :is([data-study-open],#openMeasureGuide)'),null);assert.equal(q('#realSchematic').nextElementSibling.hidden,true,'hidden drawings must not leave a visible activation hint');assert.equal(document.querySelectorAll('#appLayout [data-study-open]').length,1);click('#appLayout [data-study-open="plan"]');click('[data-study-tab="model"]');assert.ok(q('[data-study-reference]').textContent.includes('Tempo caratteristico'));const modifiedTab=new window.Event('keydown',{bubbles:true,cancelable:true});modifiedTab.key='ArrowRight';modifiedTab.altKey=true;q('.study-tabs').dispatchEvent(modifiedTab);assert.equal(q('[data-study-tab="model"]').getAttribute('aria-selected'),'true');change('[data-study-factor]','0.5');assert.match(q('[data-study-whatif]').textContent,/non viene modificato/);assert.equal(env.GuidedLab.snapshot(),before);click('[data-study-tab="precision"]');click('[data-quality-check]');await waitFor(()=>q('[data-quality-result]').textContent.includes('Confronto completato'));assert.ok(q('[data-quality-result] table'));click('[data-study-tab="plan"]');assert.ok(q('[data-study-plan]').textContent.includes('Mostra R1'));click('[data-study-focus]');await flush();assert.equal(env.GuidedLab.selectedComponent(),'R');assert.ok(q('.study-assistant').classList.contains('student-minimized'));click('#appLayout [data-study-open="plan"]');assert.equal(q('.study-assistant').classList.contains('student-minimized'),false);click('[data-study-close]');env.GuidedLab.setWorkspaceView('both');console.log('PASS local schematic guide, read-only teaching references and actual precision comparison');}
 
- fill('#param-R','22k');await waitFor(()=>env.GuidedLab.parameters().R===22000&&env.GuidedLab.plotSnapshot());click('#appLayout [data-study-open="plan"]');click('[data-study-tab="precision"]');assert.match(q('[data-quality-result]').textContent,/superato/);click('[data-study-close]');assert.equal(q('#param-R').value,'22');env.GuidedLab.focusPanel('signals');click('.student-quantity-feedback button');await waitFor(()=>env.GuidedLab.parameters().R===100000&&env.GuidedLab.plotSnapshot());assert.ok(document.getElementById('param-R'));console.log('PASS engineering input, current result and undo across panels');
+ fill('#param-R','-1');
+ assert.equal(env.GuidedLab.calculationState().valid,false);
+ assert.equal(q('#summary .estimate-warning').hidden,false);
+ assert.equal(q('.student-quantity-feedback').hidden,true);
+ fill('#param-R','22k');await waitFor(()=>env.GuidedLab.parameters().R===22000&&env.GuidedLab.plotSnapshot());click('#appLayout [data-study-open="plan"]');click('[data-study-tab="precision"]');assert.match(q('[data-quality-result]').textContent,/superato/);click('[data-study-close]');assert.equal(q('#param-R').value,'22');
+ assert.match(q('.student-quantity-feedback span').textContent,/22 kΩ/);
+ assert.equal(q('#summary .estimate-warning').hidden,true);
+ env.GuidedLab.focusPanel('signals');click('.student-quantity-feedback button');await waitFor(()=>env.GuidedLab.parameters().R===100000&&env.GuidedLab.plotSnapshot());assert.ok(document.getElementById('param-R'));console.log('PASS engineering input, current result and undo across panels');
  click('[data-experiment="inverting"]');await waitFor(()=>env.GuidedLab.plotSnapshot());
  env.LabWorkflow.go(2);click('[data-measure-action="opamp"]');
  assert.equal(q('#opG0Field').hidden,true);

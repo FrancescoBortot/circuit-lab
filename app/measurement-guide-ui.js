@@ -173,7 +173,7 @@
    if(value!==null&&unit.options.length){
     const sameUnit=[...unit.options].find(option=>option.textContent===saved.units[row]);
     if(sameUnit)unit.value=sameUnit.value;
-    reading.value=String(Number((value/Number(unit.value)).toPrecision(12)));
+    reading.value=window.StudentTools.displayQuantity(value/Number(unit.value));
    }else reading.value='';
   }
   saveButton.textContent=Number.isInteger(row)?'Registra lettura':'Aggiungi alle note';

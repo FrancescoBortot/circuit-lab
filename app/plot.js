@@ -31,6 +31,27 @@
     }
     return chosen;
   }
+  // Reserve a strip above the traces. Even at a phone's width, close markers
+  // must not obscure one another, the channel units, or a peak on the curve.
+  function labelPositions(points,x,left,right){
+    const labels=new Map(),rows=[];
+    for(const mark of points.filter(m=>m.detail&&x(m.x)>=left&&x(m.x)<=right).sort((a,b)=>a.x-b.x)){
+      const width=Math.min(right-left,12+mark.detail.length*6.8);
+      let row=rows.at(-1);
+      if(!row||row.used+width>right-left){row={used:0,items:[]};rows.push(row);}
+      const slot={width,y:1+(rows.length-1)*21,start:Math.max(left+row.used,x(mark.x)-width/2)};
+      row.items.push(slot);row.used+=width+5;
+      labels.set(mark,slot);
+    }
+    for(const row of rows){
+      let edge=right;
+      for(const slot of row.items.reverse()){
+        slot.start=Math.min(slot.start,edge-slot.width);
+        edge=slot.start-5;
+      }
+    }
+    return labels;
+  }
   class LabPlot{
     constructor(svg,onCursor,onStateChange){this.svg=svg;this.onCursor=onCursor;this.onStateChange=onStateChange;this.series=[];this.data=[];this.pointers=new Map();this.dual=false;this.activeCursor='a';
       this.splitY=true;this.traceAxes=new Map();this.verticalSteps={};this.referenceTrace=null;
@@ -91,7 +112,10 @@
       });
       this.landmarkButton=document.createElement('button');this.landmarkButton.type='button';
       this.landmarkButton.textContent='Punti notevoli';
-      this.landmarkButton.hidden=true;this.landmarkButton.setAttribute('aria-pressed','false');
+      this.showLandmarks=true;
+      this.landmarkButton.hidden=true;this.landmarkButton.setAttribute('aria-pressed','true');
+      this.landmarkButton.setAttribute('aria-controls',svg.id);
+      this.landmarkButton.title='Mostra o nascondi i valori dei punti notevoli sul grafico';
       this.controls.append(this.landmarkButton);
       this.landmarkButton.addEventListener('click',()=>{
         this.showLandmarks=!this.showLandmarks;
@@ -342,7 +366,7 @@
       const same=old&&(!config.scope||sameScope)&&old.logX===config.logX&&old.xUnit===config.xUnit&&oldData?.[0]?.x===config.data[0]?.x&&oldData?.at(-1)?.x===config.data.at(-1)?.x,ax=this.cursorA?.x,bx=this.cursorB?.x;
       if(!sameScope&&config.scope){this.splitY=config.defaultSplitY!==false;this.verticalSteps={};this.traceAxes.clear();this.resetDivisionInputs();}
       if(old?.landmarks!==config.landmarks)this.pinnedLandmark=null;
-      if(this.landmarkButton)this.landmarkButton.hidden=!config.landmarks?.length;
+      if(this.landmarkButton)this.landmarkButton.hidden=!config.landmarks?.length&&!config.guides?.some(g=>g.detail);
       this.config=config;this.data=config.data;this.series=config.series.filter(s=>s.visible!==false);this.toDomain=config.logX?x=>Math.log10(x):x=>x;this.fromDomain=config.logX?x=>10**x:x=>x;
       this.trajectory=config.parametric?this.data.slice().sort((a,b)=>a.time-b.time):null;
       this.domain=(config.xRange??[this.data[0].x,this.data.at(-1).x]).map(this.toDomain);if(this.domain[0]===this.domain[1]){const gap=config.logX?.1:Math.max(Math.abs(this.domain[0])*.05,1e-9);this.domain=[this.domain[0]-gap,this.domain[1]+gap];}if(!same||(config.xRange&&(this.view[0]<this.domain[0]||this.view[1]>this.domain[1])))this.view=[...this.domain];
@@ -457,17 +481,20 @@
       const widescreen=Boolean(exportView&&w>=1400),style=exportView?.profile;
       const left=style?(exportView.compactReport?120:widescreen?122:102):widescreen?102:split?68:60;
       const right=groups.some(g=>g.axis==='B')?left:style?36:widescreen?44:24;
-      const top=style?(split?33:15):widescreen?32:21;
+      const view=exportView?.view??this.view,bands=exportView?.bands;
+      const x=value=>left+(this.toDomain(value)-view[0])/(view[1]-view[0])*(w-left-right);
+      const points=exportView||!this.showLandmarks?[]:[...(this.config.guides||[]),
+        ...(this.config.landmarks||[]).filter(mark=>series.some(s=>s.key===mark.key))];
+      const labels=labelPositions(points,x,left,w-right);
+      const top=style?(split?33:15):widescreen?32:Math.max(21,...[...labels.values()].map(slot=>slot.y+25));
       const bottom=style?(exportView.hideX?14:widescreen?64:57):widescreen?56:35;
       const pw=w-left-right,ph=h-top-bottom,styleTick=widescreen?10:7;
       const rootStyle=style==='root';
       const readableLength=(value,space,size)=>String(value??'').length*size*.66>space?
         ` textLength="${Math.max(1,space)}" lengthAdjust="spacingAndGlyphs"`:'';
       const axisFont=style?(exportView.compactReport?25:widescreen?23:18):11;
-      const view=exportView?.view??this.view,bands=exportView?.bands;
       const previewBudget=this.config.densePreview&&(!exportView||exportView.preview)?Math.max(320,Math.round(pw*1.35)):Infinity;
       let shown=0;
-      const x=value=>left+(this.toDomain(value)-view[0])/(view[1]-view[0])*pw;
       const logY=this.config.logY,domainY=logY?Math.log10:v=>v;
       const validY=v=>Number.isFinite(v)&&(!logY||v>0);
       const visible=this.data.filter(d=>this.toDomain(d.x)>=view[0]&&this.toDomain(d.x)<=view[1]);
@@ -577,7 +604,26 @@
       const xLabel=(exportView?.xLabel||this.config.xLabel)+(this.config.logX||!timeScale.unit?'':rootStyle?' ['+timeScale.unit+']':' ('+timeScale.unit+')');
       if(!exportView?.hideX)html+=`<text x="${style&&!rootStyle?left+pw/2:w-right}" y="${h-(style?6:widescreen?4:2)}" text-anchor="${style&&!rootStyle?'middle':'end'}" class="axis-unit"${readableLength(xLabel,pw-8,axisFont)}>${escapePlot(xLabel)}</text>`;
       html+=`<g clip-path="url(#${this.svg.id}-clip)">`;
-      for(const guide of (exportView?.includeGuides===false?[]:this.config.guides)||[]){if(this.toDomain(guide.x)>view[0]&&this.toDomain(guide.x)<view[1])html+=`<path d="M${x(guide.x)},${top+13}V${h-bottom}" stroke="#bcc9e5" stroke-dasharray="3 5"/><text x="${x(guide.x)+5}" y="${top+10}" class="guide-text">${guide.label}</text>`;}
+      const badges=[];
+      const badge=(mark,py)=>{
+        const slot=labels.get(mark);
+        if(!slot)return;
+        const {start,width,y}=slot,px=x(mark.x),text=mark.detail,mid=start+width/2;
+        const anchor=clamp(px,start+5,start+width-5);
+        badges.push(`<g class="plot-value" pointer-events="none">
+          <path d="M${anchor},${y+19}L${px},${top}V${py}" stroke="#819bce" stroke-dasharray="3 3" fill="none"/>
+          <rect x="${start}" y="${y}" width="${width}" height="19" rx="4"/>
+          <text x="${mid}" y="${y+13.5}" text-anchor="middle"${readableLength(text,width-9,11)}>${escapePlot(text)}</text>
+        </g>`);
+      };
+      for(const guide of (exportView?.includeGuides===false?[]:this.config.guides)||[]){
+        const domain=this.toDomain(guide.x);
+        if(domain<view[0]||domain>view[1])continue;
+        const px=x(guide.x),detail=!exportView&&this.showLandmarks&&guide.detail;
+        html+=`<path d="M${px},${top+(detail?0:13)}V${h-bottom}" stroke="#aabede" stroke-dasharray="3 5"/>`;
+        if(detail)badge(guide,top);
+        else html+=`<text x="${px+5}" y="${top+10}" class="guide-text">${escapePlot(guide.label)}</text>`;
+      }
       if(activeRef&&traceY.has('__ref__')){
         const yRef=traceY.get('__ref__'),samples=activeRef.points;let refPath='',started=false;
         for(let i=0;i<samples.length;i++){
@@ -629,10 +675,11 @@
         const px=x(mark.x),py=y(mark.y);
         if(py<top||py>h-bottom)continue;
         const label=mark.label.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        if(!exportView&&mark.detail)badge(mark,Math.max(top,py-7));
         const labelX=Math.min(px+9,w-right),anchor=px>w-right-115?'end':'start';
-        html+=`<g class="plot-landmark"${exportView?'':` data-plot-landmark="${i}" role="button" tabindex="0" aria-label="${label}" aria-pressed="${fixed}"`}><title>${label}</title><circle cx="${px}" cy="${py}" r="6" fill="${fixed?'#4264ef':'white'}" stroke="#4264ef" stroke-width="2"/>${fixed?`<text x="${anchor==='end'?px-9:labelX}" y="${py<top+22?py+18:py-9}" text-anchor="${anchor}" fill="#243359" stroke="white" paint-order="stroke" stroke-width="3" font-size="12">${label}</text>`:''}</g>`;
+        html+=`<g class="plot-landmark"${exportView?'':` data-plot-landmark="${i}" role="button" tabindex="0" aria-label="${label}" aria-pressed="${fixed}"`}><title>${label}</title><circle cx="${px}" cy="${py}" r="6" fill="${fixed?'#4264ef':'white'}" stroke="#4264ef" stroke-width="2"/>${fixed&&(exportView||!mark.detail)?`<text x="${anchor==='end'?px-9:labelX}" y="${py<top+22?py+18:py-9}" text-anchor="${anchor}" fill="#243359" stroke="white" paint-order="stroke" stroke-width="3" font-size="12">${label}</text>`:''}</g>`;
       }
-      html+=`<g id="${this.svg.id}-cursor"></g></g>`;
+      html+=`<g id="${this.svg.id}-cursor"></g></g>${badges.join('')}`;
       const target=exportView?.target??this.svg;
       target.setAttribute('viewBox',`0 0 ${w} ${h}`);target.innerHTML=html;
       if(exportView)return;

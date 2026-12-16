@@ -22,7 +22,7 @@ Incolla da Excel dalla prima cella includendo intestazioni e unità. Controlla l
 
 ## Interfaccia per lo studio
 
-Apri **Esperienze** per scegliere il circuito. Sopra lo schema usa **Schema**, **Entrambi** oppure **Grafico**. Cambia analisi o premi **Ricalcola** sopra il grafico. La scheda dell’esperienza indica obiettivo, parametro da variare e grandezze da tenere fisse. Scegli una voce in **Prova attiva** per applicarla al circuito.
+Apri **Esperienze** per scegliere il circuito. Scegli **Circuito**, **Entrambi** oppure **Grafico**. Nel circuito puoi passare da **Schema** a **Breadboard**. Cambia analisi o premi **Ricalcola** sopra il grafico. La scheda dell’esperienza indica obiettivo, parametro da variare e grandezze da tenere fisse. Scegli una voce in **Prova attiva** per applicarla al circuito.
 
 La lente nella barra superiore apre **Ricerca rapida**. Puoi usare anche **Ctrl/⌘ K**, digitare il nome di un’esperienza o di un comando e premere **Invio**. Sul grafico trovi cursori, zoom e **Scarica**. **Impostazioni grafico** apre scale e tracce sopra l’area di lavoro senza ridimensionare il grafico. Le scale valide si applicano mentre le modifichi. Da lì puoi anche aprire i parametri dell’intervallo e della risoluzione. Sotto il grafico, **Misure del grafico** mostra le letture dell’intera curva calcolata. Nel transitorio, apri **Evoluzione temporale** per scorrere con il cursore nell’intervallo visibile o riprodurlo a passi o in modo continuo.
 
@@ -88,7 +88,7 @@ In **Inizia montaggio** ogni Avanti mostra un pezzo o un collegamento alla volta
 
 ## Leggere le curve con calma
 
-In **Bode**, **Modulo e fase** mostra due pannelli con frequenze, zoom e cursori condivisi. Nella **Catena completa**, puoi aggiungere PRE e SHAPER allo stesso riferimento AC di OUT. **Punti notevoli** mostra i riferimenti disponibili per la prova; seleziona un punto per portare lì il cursore e fissarne l’etichetta nell’esportazione SVG o PNG.
+In **Bode**, **Modulo e fase** mostra due pannelli con frequenze, zoom e cursori condivisi. Nella **Catena completa**, puoi aggiungere PRE e SHAPER allo stesso riferimento AC di OUT. Con **Punti notevoli** puoi mostrare o nascondere le etichette numeriche sopra la curva, tra cui τ e il taglio del circuito RC, il punto di lavoro del MOS e gli estremi degli impulsi rispetto alla baseline. Seleziona un indicatore circolare per portare il cursore al campione più vicino e fissare l’etichetta nell’esportazione SVG o PNG.
 
 Nel **Transitorio guidato**, attiva **Due cursori** e apri **Misure tra A e B**. Scegli la traccia per leggere media, RMS, picco-picco e integrale. Se è disponibile una baseline dell’uscita, puoi riferirvi l’area. **Sonda virtuale** nell’editor libero e negli schemi guidati del derivatore, del ponte e del Common Source legge il punto o il ramo selezionato al cursore.
 

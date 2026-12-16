@@ -239,6 +239,17 @@
   showCheckMessage(document.activeElement);
  }
  checkButton.addEventListener('click',()=>{checking=!checking;reviewReadings(checking);});
+ // In a multi-column log the quantity and unit belong to the column header.
+ let activeColumn;
+ table.addEventListener('focusin',event=>{
+  if(table.classList.contains('capture-singles'))return;
+  const cell=event.target.closest('td,th');
+  if(!cell)return;
+  activeColumn?.classList.remove('capture-current');
+  activeColumn=table.querySelector('thead tr')?.children[Array.from(cell.parentElement.children).indexOf(cell)];
+  activeColumn?.classList.add('capture-current');
+ });
+ table.addEventListener('focusout',()=>{activeColumn?.classList.remove('capture-current');activeColumn=null;});
  dialog.addEventListener('focusin',event=>{if(checking)showCheckMessage(event.target);});
  function updateConditions(){
   const limits=A.sheetLimits(entry.id,section,state);

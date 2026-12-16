@@ -13,6 +13,8 @@
  const same=(a,b)=>Number.isFinite(a)&&Math.abs(a-b)<=Math.max(1e-24,Math.abs(b)*1e-11);
  document.addEventListener('focusin',e=>{
   const input=e.target;if(!input.matches(selector))return;
+  // Refocusing a rejected draft must not make it the next undo target.
+  if(before.has(input)&&input.getAttribute('aria-invalid')==='true')return;
   before.set(input,{value:T.readQuantity(input),context:key(),panel:document.getElementById('inspectorContent').dataset.panel,
    bb:input.matches('[data-bb-field]')?{id:window.BreadboardWorkbench.editOwner(input),key:input.dataset.bbField,context:window.BreadboardWorkbench.contextId()}:null,
    free:input.matches('[data-free-field]')?{id:window.circuitEditor.selection?.id,scope:input.dataset.scope,path:input.dataset.freeField}:null});
@@ -32,23 +34,34 @@
   if(!target?.isConnected&&edit.panel){if(!window.GuidedLab.focusPanel(edit.panel))throw Error('Correggi il campo evidenziato prima di annullare.');target=edit.id?document.getElementById(edit.id):edit.element;}
   if(!target?.isConnected)throw Error('Riapri il pannello con il campo originale per annullare.');
   const unit=target.parentElement.querySelector('select'),scale=unit?Number(unit.value):Number(target.dataset.factor||1);
-  target.value=String(edit.value/scale);target.dispatchEvent(new Event('input',{bubbles:true}));target.dispatchEvent(new Event('change',{bubbles:true}));
+  target.value=T.displayQuantity(edit.value/scale);target.dispatchEvent(new Event('input',{bubbles:true}));target.dispatchEvent(new Event('change',{bubbles:true}));
  }
  undo.addEventListener('click',()=>{if(!last)return;restoring=true;try{const edit=last;restore(edit);clear();const field=document.getElementById(edit.id)||edit.element;if(field?.isConnected)field.focus({preventScroll:true});}catch(error){message.textContent=error.message;}finally{restoring=false;}});
  dismiss.addEventListener('click',()=>{const field=last&&(document.getElementById(last.id)||last.element);clear();if(field?.isConnected)field.focus({preventScroll:true});});
+ // Normalize in capture, then publish feedback only after the field controller
+ // has validated this very change. A microtask can run between native listeners.
+ const pending=new WeakMap();
  document.addEventListener('change',e=>{
-  const input=e.target;if(restoring||!input.matches(selector))return;const n=T.readQuantity(input);if(!Number.isFinite(n))return;
+  const input=e.target;if(restoring||!input.matches(selector))return;
+  const n=T.readQuantity(input);
+  if(!Number.isFinite(n)){clear();return;}
   const select=input.parentElement.querySelector('select'),factor=select?Number(select.value):Number(input.dataset.factor||1),label=select?.selectedOptions?.[0]?.textContent||input.parentElement.querySelector('span')?.textContent||'';
-  const prior=before.get(input),value=String(Number((n/factor).toPrecision(12)));
-  const title=input.labels?.[0]?.textContent.trim()||input.getAttribute('aria-label')||'Valore';
+  const prior=before.get(input),value=T.displayQuantity(n/factor);
+  const title=input.labels?.[0]?.firstChild?.textContent.trim()||input.getAttribute('aria-label')||'Valore';
   input.value=value;
   const edit={id:input.id,element:input,value:prior?.value,after:n,bb:prior?.bb,free:prior?.free,panel:prior?.panel,context:prior?.context||key()};
-  Promise.resolve().then(()=>{
-   if(edit.context!==key()||same(edit.value,n))return;
-   if(input.matches('[data-bb-field]')?input.dataset.bbAccepted!=='true':input.matches('[data-free-field]')?window.circuitEditor.fieldError:!window.GuidedLab.calculationState().valid)return;
-   last=edit;message.textContent=title+' = '+value+' '+label;undo.hidden=!Number.isFinite(edit.value);feedback.hidden=false;
-  });
+  pending.set(e,{edit,text:title+' = '+value+' '+label});
  },true);
+ document.addEventListener('change',e=>{
+  const change=pending.get(e);if(!change)return;
+  const {edit,text}=change,input=edit.element;
+  if(edit.context!==key())return;
+  const rejected=input.matches('[data-bb-field]')?input.dataset.bbAccepted!=='true':
+   input.matches('[data-free-field]')?window.circuitEditor.fieldError:!window.GuidedLab.calculationState().valid;
+  if(rejected){clear();return;}
+  if(same(edit.value,edit.after))return;
+  last=edit;message.textContent=text;undo.hidden=!Number.isFinite(edit.value);feedback.hidden=false;
+ });
  document.addEventListener('student-context-updated',()=>{if(last&&last.context!==key())clear();});
  document.addEventListener('circuit-lab-mode',clear);
  document.addEventListener('click',e=>{if(e.target.closest('#openProject,#newCircuit,#freeBlank,[data-experiment]'))clear();},true);

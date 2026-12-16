@@ -42,12 +42,20 @@
    items.find(item=>!item.optional&&!item.count);
   const target=next||items[0],registered=items.filter(item=>item.count).length;
   const stage=c.doc.assemblyStudy?.records?.['guided:'+id];
-  const tip=next?'Prossima misura suggerita · '+next.section.name+
-   (next.blank>=0?' · '+next.section.fields[next.blank].label:''):'Confronta le curve del banco con il modello e controlla le eventuali letture parziali.';
+  const mounting=stage?.guideStatus==='progress'&&!registered;
+  const action=mounting?'mount':next?'measure':'compare';
+  const field=next?.section.fields?.[next.blank]?.label;
+  const title=mounting?'Riprendi il montaggio guidato':!next?'Confronta le curve del banco con il modello':
+   !field?next.section.name:field==='Condensatore'?'Misura la capacità del condensatore':
+   field==='Resistenza'?'Misura la resistenza':'Registra la lettura · '+field;
+  const detail=mounting?'Continua dall’ultimo passaggio salvato.':!next?'Controlla anche le letture parziali.':
+   (field?next.section.name+' · ':'')+next.status;
   const expanded=host.querySelector('details')?.open;
-  const content='<div class="journey-actions">'+[['prepare','Prepara'],['mount','Monta'],['measure','Misura'],['compare','Confronta'],['export','Esporta']]
-   .map(([key,title],i)=>'<button type="button" data-journey="'+key+'">'+(i+1)+' · '+title+'</button>').join('')+'</div>'+
-   '<p>'+esc(tip)+'</p><details><summary>Misure registrate in '+registered+' sezioni su '+items.length+
+  const content='<div class="journey-next"><span>'+(action==='measure'?'Prossima misura suggerita':'Prossimo passo suggerito')+
+   '</span><strong>'+esc(title)+'</strong><span>'+esc(detail)+'</span></div>'+
+   '<div class="journey-actions">'+[['prepare','Prepara'],['mount','Monta'],['measure','Misura'],['compare','Confronta'],['export','Esporta']]
+   .map(([key,title],i)=>'<button type="button" data-journey="'+key+'"'+(key===action?' aria-current="step"':'')+'>'+(i+1)+' · '+title+'</button>').join('')+'</div>'+
+   '<details><summary>Riepilogo misure · '+registered+(registered===1?' sezione avviata':' sezioni avviate')+' su '+items.length+
    (stage?.guideStatus==='complete'?' · montaggio guidato completato':'')+'</summary>'+
    items.map(({section,status,blank})=>'<button type="button" data-journey="measure" data-section="'+esc(section.id)+'" data-blank="'+(blank??-1)+'"><span>'+
     esc(section.name)+'</span><strong>'+esc(status)+'</strong></button>').join('')+'</details>';

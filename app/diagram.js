@@ -25,7 +25,7 @@
       });
     }
     definitions(p){
-      const fmt=(v,u)=>M.format(v,u),source=(id,x,y,w)=>({id,x,y,kind:'source',name:id==='V1'?'V₁':'V₂',value:['charge','cycle','dc'].includes(w.kind)?fmt(w.level,'V'):w.kind==='discharge'||w.kind==='ground'?'0 V':fmt(w.vpp,'V')+'pp'});
+      const fmt=(v,u)=>M.format(v,u,6),source=(id,x,y,w)=>({id,x,y,kind:'source',name:id==='V1'?'V₁':'V₂',value:['charge','cycle','dc'].includes(w.kind)?fmt(w.level,'V'):w.kind==='discharge'||w.kind==='ground'?'0 V':fmt(w.vpp,'V')+'pp'});
       if(p.type==='rc'){
         const c={V1:source('V1',100,166,p.wave1),R:{x:354,y:88,kind:'resistor',name:'R',value:fmt(p.R,'Ω')},C:{x:595,y:177,rotation:90,kind:'capacitor',name:'C',value:fmt(p.C,'F')}};
         const ins=M.instrument(p);

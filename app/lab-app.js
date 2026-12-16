@@ -113,7 +113,7 @@
     const value=override??get(params(),path)??M.physical(params())[path]??(path==='sweepPoints'?41:0),options=unitSets[unit];let factor=1;
     if(options){if(units[path]&&options.some(o=>o[0]===units[path]))factor=units[path];else{factor=options[0][0];for(const[f]of options)if(Math.abs(value)>=f)factor=f;units[path]=factor;}}
     const id='param-'+path.replaceAll('.','-'),chosen=selected===path||(selected==='Rg'&&path==='rg');
-    return `<div class="field ${chosen?'selected':''}" data-key="${path}"><label for="${id}">${label}</label><div class="input-unit"><input id="${id}" data-field="${path}" type="text" inputmode="decimal" value="${Number((value/factor).toPrecision(12))}" ${override!==undefined?'data-relative-pulse':''} ${disabled?'disabled':''} aria-describedby="error-${id}">${options?`<select data-unit="${path}" data-previous="${factor}" aria-label="Unità: ${label}" ${disabled?'disabled':''}>${options.map(([f,l])=>`<option value="${f}" ${f===factor?'selected':''}>${l}</option>`).join('')}</select>`:`<span>${unit}</span>`}</div>${hint?`<p class="field-hint">${hint}</p>`:''}<p class="field-error" id="error-${id}"></p></div>`;
+    return `<div class="field ${chosen?'selected':''}" data-key="${path}"><label for="${id}">${label}</label><div class="input-unit"><input id="${id}" data-field="${path}" type="text" inputmode="decimal" value="${window.StudentTools.displayQuantity(value/factor)}" ${override!==undefined?'data-relative-pulse':''} ${disabled?'disabled':''} aria-describedby="error-${id}">${options?`<select data-unit="${path}" data-previous="${factor}" aria-label="Unità: ${label}" ${disabled?'disabled':''}>${options.map(([f,l])=>`<option value="${f}" ${f===factor?'selected':''}>${l}</option>`).join('')}</select>`:`<span>${unit}</span>`}</div>${hint?`<p class="field-hint">${hint}</p>`:''}<p class="field-error" id="error-${id}"></p></div>`;
   }
   const select=(path,label,options,hint='')=>`<div class="field" data-key="${path}"><label for="select-${path}">${label}</label><select class="form-select" id="select-${path}" data-select="${path}">${options.map(([v,l])=>`<option value="${v}" ${get(params(),path)===v?'selected':''}>${l}</option>`).join('')}</select>${hint?`<p class="field-hint">${hint}</p>`:''}<p class="field-error"></p></div>`;
   function sourceFields(channel,label){
@@ -278,8 +278,11 @@
     valid=!Object.keys(errors).length;$('saveProject').disabled=!valid;$('exportCSV').disabled=!valid||calculating||!calculationReady;$('exportSVG').disabled=!valid||calculating||!calculationReady;$('guidedCancel').disabled=!valid;
     $$('#inspectorContent .field').forEach(el=>{const text=errors[el.dataset.key]||'';el.classList.toggle('invalid',Boolean(text));el.querySelector('.field-error').textContent=text;el.querySelector('input')?.setAttribute('aria-invalid',String(Boolean(text)));});
     if(!valid){tasks.cancel();calculationRevision++;calculating=false;calculationReady=false;$('guidedCancel').textContent='Ricalcola';$('timeline').hidden=true;stopPlayback();$('resultNotice').textContent=Object.values(errors)[0]+' Il grafico conserva l’ultimo circuito valido.';$('resultNotice').hidden=false;$('calculationStatus').textContent='Correggi i valori';
-      const estimates=$('summary').querySelector('.inspector-estimates>.field-hint');
-      if(estimates)estimates.textContent=estimates.nextElementSibling?'Ultima simulazione valida · correggi i valori per aggiornare.':'Correggi i valori per calcolare le stime.';
+      const estimates=$('summary').querySelector('.estimate-warning');
+      if(estimates){
+        estimates.hidden=false;estimates.textContent='Ultimi valori validi · correggi i campi per aggiornare.';
+        estimates.parentElement.classList.add('outdated');
+      }
     }
   }
 
@@ -328,7 +331,7 @@
     const item=measuredParameters().get(key),input=$('inspectorContent').querySelector('[data-field="'+key+'"]');
     if(!item||!input)return;
     const factor=Number(input.parentElement.querySelector('[data-unit]')?.value||1);
-    input.value=String(item.value/factor);
+    input.value=window.StudentTools.displayQuantity(item.value/factor);
     input.dispatchEvent(new Event('change',{bubbles:true}));input.focus();
   });
   function updateCapture(id,section,state,update={},editedRows=new Set()){
@@ -359,7 +362,7 @@
   }
   function applyFields(rebuild=false,changed=null){
     clearTimeout(debounce);let candidate=copy(params());
-    $$('#inspectorContent [data-field]').forEach(input=>{const unit=input.parentElement.querySelector('[data-unit]'),factor=unit?Number(unit.value):1,old=get(candidate,input.dataset.field);if(!input.hasAttribute('data-relative-pulse')&&Number.isFinite(old)&&input.value.trim()===String(Number((old/factor).toPrecision(12))))return;set(candidate,input.dataset.field,globalThis.StudentTools?globalThis.StudentTools.readQuantity(input):input.value.trim()===''?NaN:Number(input.value)*(unit?Number(unit.value):1));});
+    $$('#inspectorContent [data-field]').forEach(input=>{const unit=input.parentElement.querySelector('[data-unit]'),factor=unit?Number(unit.value):1,old=get(candidate,input.dataset.field);if(!input.hasAttribute('data-relative-pulse')&&Number.isFinite(old)&&input.value.trim()===window.StudentTools.displayQuantity(old/factor))return;set(candidate,input.dataset.field,globalThis.StudentTools?globalThis.StudentTools.readQuantity(input):input.value.trim()===''?NaN:Number(input.value)*(unit?Number(unit.value):1));});
     $$('#inspectorContent [data-relative-pulse]').forEach(input=>{const k=input.dataset.field.split('.')[0];candidate[k].level+=candidate[k].low;});
     $$('#inspectorContent [data-select]').forEach(s=>{if(s.dataset.select==='baselineMode'&&s.value==='auto'&&candidate.baselineMode===undefined)return;set(candidate,s.dataset.select,s.value);});
     if(changed==='baselineMode'){
@@ -380,12 +383,57 @@
     project.circuits[current().type]=candidate;
     if(changedParameters||!calculationReady&&!calculating)calculate();if(rebuild)renderInspector();else {syncAutomaticFields();showMeasuredValues();}persist();return true;
   }
-  function syncAutomaticFields(){for(const path of ['duration','switchTime']){const input=$('inspectorContent').querySelector(`[data-field="${path}"]`);if(input&&input.disabled){const factor=Number(input.parentElement.querySelector('[data-unit]').value);input.value=Number((get(params(),path)/factor).toPrecision(12));}}}
-  const primaryMetric=r=>r.primary||/CMRR|taglio|Taglio|Banda|Costante di tempo|Guadagno/.test(r.label);
-  function measurements(){const p=params(),rows=[...derivedMetrics,...(M.isRadiation(p)&&project.analysis==='time'?M.radiation.timeMetrics(p,data,format,lastSimulationResult?.baselineDC):[])];if(project.analysis==='charge'&&data.length)rows.push({label:'Pendenza fit simulato',value:format(data[0].slope*1e-12,'V/pC'),primary:true},{label:'Intercetta fit simulato',value:format(data[0].intercept,'V')});if(project.analysis==='time'&&data.length){const pp=key=>{let min=Infinity,max=-Infinity;for(const d of data){min=Math.min(min,d[key]);max=Math.max(max,d[key]);}return max-min;};rows.push({label:'V₁ picco-picco',value:format(pp('vin'),'V')});if(secondInput(p))rows.push({label:'V₂ picco-picco',value:format(pp('vin2'),'V')});rows.push({label:'OUT picco-picco',value:format(pp('out'),'V')});}
+  function syncAutomaticFields(){for(const path of ['duration','switchTime']){const input=$('inspectorContent').querySelector(`[data-field="${path}"]`);if(input&&input.disabled){const factor=Number(input.parentElement.querySelector('[data-unit]').value);input.value=window.StudentTools.displayQuantity(get(params(),path)/factor);}}}
+  const primaryMetric=r=>r.primary||/CMRR|taglio|banda|costante di tempo|guadagno/i.test(r.label);
+  // Keep the source of each result explicit. Never infer numbers from rounded labels.
+  const biasName=row=>/^(Vɢₛ|Vᴅₛ|Iᴅ) al punto di lavoro$/.exec(row.label)?.[1];
+  const curveCut=row=>row.label.endsWith('−3 dB');
+  function leadingMetrics(p,rows,references){
+    if(!calculationReady||!valid||!data.length)return [];
+    const select=pattern=>references.filter(row=>pattern.test(row.label)).slice(0,1);
+    if(project.analysis==='bode'){
+      const cuts=rows.filter(row=>curveCut(row)&&row.value!=='Fuori intervallo');
+      if(cuts.length)return cuts;
+      const band=select(/^(Frequenza di taglio|Taglio della rete|Banda del modello)/);
+      if(band.length)return band;
+    }
+    if(p.type==='rc'&&project.analysis==='time')return select(/^(Costante di tempo|τ nominale)/);
+    const bias=rows.filter(biasName);
+    if(bias.length)return bias;
+    const common=p.type==='difference'&&project.analysis==='bode'&&p.bodeInput==='common';
+    const gain=select(common?/^Guadagno di modo comune/:/^Guadagno/);
+    if(gain.length&&(!M.isRadiation(p)||p.type==='noninverting'))return gain;
+    return rows.filter(row=>row.primary).slice(0,1);
+  }
+  function measurements(){
+    const p=params(),rows=[...derivedMetrics];
+    if(M.isRadiation(p)&&project.analysis==='time')rows.push(...M.radiation.timeMetrics(p,data,format,lastSimulationResult?.baselineDC));
+    if(project.analysis==='charge'&&data.length)rows.push({label:'Pendenza fit simulato',value:format(data[0].slope*1e-12,'V/pC'),primary:true},{label:'Intercetta fit simulato',value:format(data[0].intercept,'V')});
+    if(project.analysis==='time'&&data.length){
+      const pp=key=>{let min=Infinity,max=-Infinity;for(const d of data){min=Math.min(min,d[key]);max=Math.max(max,d[key]);}return max-min;};
+      rows.push({label:'V₁ picco-picco',value:format(pp('vin'),'V')});
+      if(secondInput(p))rows.push({label:'V₂ picco-picco',value:format(pp('vin2'),'V')});
+      rows.push({label:'OUT picco-picco',value:format(pp('out'),'V')});
+    }
     const summary=$('summary'),referencesOpen=summary.querySelector('details')?.open;
-    const metrics=values=>values.sort((a,b)=>Number(Boolean(primaryMetric(b)))-Number(Boolean(primaryMetric(a)))).map(r=>`<div class="summary-item ${primaryMetric(r)?'metric':''}" ${r.note?'title="'+esc(r.note)+'"':''}><span>${esc(r.label)}</span><strong>${esc(r.value)}</strong></div>`).join('');
-    summary.innerHTML=`<section class="inspector-card inspector-estimates"><h3>Parametri stimati</h3>${rows.length?'<p class="field-hint">Dalla simulazione attuale</p>'+metrics(rows):'<p class="field-hint">'+(calculating?'Calcolo in corso.':'Nessuna stima disponibile per l’analisi attuale.')+'</p>'}${rows.length&&M.real(p)&&project.analysis==='bode'?'<p class="field-hint metric-note">I tagli a −3 dB sono riferiti al massimo della curva nell’intervallo visualizzato.</p>':''}</section><details class="inspector-card inspector-references"${referencesOpen?' open':''}><summary>Riferimenti del modello</summary>${metrics(M.summary(p))}</details>`;
+    const references=M.summary(p),lead=leadingMetrics(p,rows,references);
+    // Keep the precision of the RC reference consistent with the guide on the plot.
+    if(p.type==='rc'&&lead.length&&references.includes(lead[0])){
+      const rc=M.rcSummary(p);
+      lead[0].value=project.analysis==='time'?format(rc.tau,'s',4):format(rc.cutoff,'Hz',4);
+    }
+    const metric=(r,label=r.label)=>`<div class="summary-item${primaryMetric(r)?' metric':''}"${r.note?' title="'+esc(r.note)+'"':''}><span>${esc(label)}</span> <strong>${esc(r.value)}</strong></div>`;
+    const list=values=>values.filter(r=>!lead.includes(r)).sort((a,b)=>Number(Boolean(primaryMetric(b)))-Number(Boolean(primaryMetric(a)))).map(r=>metric(r)).join('');
+    const fromModel=references.includes(lead[0]),bias=lead.length&&biasName(lead[0]);
+    const heading=fromModel?'Riferimento del modello':bias?'Punto di lavoro simulato':'Dalla simulazione attuale';
+    const title=r=>biasName(r)||({'Costante di tempo':'Costante di tempo τ','Frequenza di taglio Vout/V1':'Taglio Vout/V₁'}[r.label]||r.label);
+    const featured=lead.length?`<div class="summary-lead"><div>${heading}</div>${lead.map(r=>metric(r,title(r))).join('')}</div>`:'';
+    const other=list(rows),details=list(references);
+    const caption=other?(fromModel||bias||!lead.length?'Dalla simulazione attuale':''):(lead.length?'':calculating?'Calcolo in corso.':'Nessuna stima disponibile per l’analisi attuale.');
+    summary.innerHTML=`<section class="inspector-card inspector-estimates"><h3>Parametri stimati</h3>
+      <p class="field-hint estimate-warning" hidden></p>${featured}${caption?'<p class="field-hint">'+caption+'</p>':''}${other}
+      ${rows.some(curveCut)?'<p class="field-hint metric-note">Tagli a −3 dB rispetto al massimo della curva sull’intervallo calcolato.</p>':''}</section>
+      ${details?'<details class="inspector-card inspector-references"'+(referencesOpen?' open':'')+'><summary>Riferimenti del modello</summary>'+details+'</details>':''}`;
     const table=$('guidedTruthTable'),truth=lastSimulationResult?.values?.truth;
     table.hidden=!truth;table.innerHTML=truthTable(p,truth);
   }
@@ -483,7 +531,7 @@
     $('mosFamilyClear').hidden=!family;
     if(!calculationReady||project.analysis!=='mosOutput')return;
     renderLegend();
-    plot.set({...plot.config,data:family?familyRows():data,series:series()});
+    plot.set({...plot.config,data:family?familyRows():data,series:series(),landmarks:landmarks(params(),project.analysis)});
   }
   function clearFamily(status=''){
     familyTasks.cancel();family=null;
@@ -567,18 +615,34 @@
     if(project.analysis==='bode'&&!['both','db','phase'].includes(quantity))quantity='both';if(project.analysis==='time'&&!['voltage','current'].includes(quantity))quantity='voltage';
     select.value=quantity;select.hidden=S.isCharacteristic(project.analysis)||['vtc','charge','xy'].includes(project.analysis)||(project.analysis==='time'&&p.type!=='rc');
   }
+  function plotGuides(p,analysis){
+    if(analysis!=='time'||p.type!=='rc')return [];
+    const {tau,nominal}=M.rcSummary(p);
+    const guides=[{x:tau,label:nominal?'τ nom.':'τ',detail:(nominal?'τ nom.':'τ')+' = '+format(tau,'s',4)}];
+    if(p.wave1.kind==='cycle')guides.push({x:p.switchTime,label:'scarica',detail:'Scarica · '+format(p.switchTime,'s',4)});
+    return guides;
+  }
   function landmarks(p,analysis){
+    if(analysis==='mosOutput'||analysis==='mosTransfer'){
+      const bias=lastSimulationResult?.values,transfer=analysis==='mosTransfer';
+      const x=family?family.point?.x:transfer?bias?.vgs:bias?.vds;
+      const y=family?family.point?.current:bias?.id;
+      if(!Number.isFinite(x)||!Number.isFinite(y)||x<data[0].x||x>data.at(-1).x)return [];
+      const detail='Q · '+format(x,'V',4)+' · '+format(y,'A',4);
+      return [{x,y,key:family?'loadPoint':'out',detail,label:'Punto di lavoro '+detail}];
+    }
     if(analysis==='bode'&&p.type==='rc'&&!M.real(p)){
       const cutoff=M.rcSummary(p).cutoff;
       if(cutoff<data[0].x||cutoff>data.at(-1).x)return [];
       const value=M.response(p,cutoff),key=quantity==='phase'?'phase':'db';
-      return [{x:cutoff,y:value[key],key,label:'Taglio RC · '+format(cutoff,'Hz',4)}];
+      return [{x:cutoff,y:value[key],key,label:'Taglio RC · '+format(cutoff,'Hz',4),detail:'Taglio · '+format(cutoff,'Hz',4)}];
     }
     if(analysis!=='time'||!M.isRadiation(p)||p.wave1.kind!=='pulse')return [];
     const metrics=M.radiation.pulseSummary(p,data);
     if(!metrics)return [];
     return [[metrics.maxIndex,'Picco'],[metrics.minIndex,'Minimo']].filter(([i],j,rows)=>i>=0&&(j===0||i!==rows[0][0])).map(([i,label])=>(
-      {x:data[i].x,y:data[i].out,key:'out',label:label+' · '+format(data[i].out-metrics.baseline,'V',4)+' dalla baseline'}));
+      {x:data[i].x,y:data[i].out,key:'out',label:label+' · '+format(data[i].out-metrics.baseline,'V',4)+' dalla baseline',
+       detail:label+' ΔV = '+format(data[i].out-metrics.baseline,'V',4)}));
   }
   async function calculate(){
     hoveredMeasurementTrace=null;
@@ -590,7 +654,7 @@
       const result=await tasks.run('guidedResult',{params:p,analysis,stages:!$('guidedBodeStageControl').hidden&&$('guidedBodeStages').checked},fraction=>{if(revision===calculationRevision){const message='Calcolo locale · '+(Math.floor(Math.max(0,Math.min(1,fraction))*20)*5)+'%';if($('calculationStatus').textContent!==message)$('calculationStatus').textContent=message;}});if(revision!==calculationRevision)return;lastSimulationResult=result;data=result.data;calculating=false;calculationReady=true;derivedMetrics=S.is(p)?S.metrics(p,analysis,result.values,format):M.metrics(p,analysis==='time'?null:p.bodeInput);if(M.usesNetwork(p)&&analysis==='bode')derivedMetrics.push(...M.curveMetrics(data));
       quantityControls();renderLegend();
       const characteristic=S.characteristic(analysis),xy=analysis==='xy';
-      plot.set({data:xy?data.slice().sort((a,b)=>a.x-b.x):data,parametric:xy,scope:analysis==='time',defaultSplitY:p.type!=='half-adder',namedMeasurementPoints:guidedMeasureTraces.length>0,scopeKey:projectEpoch+':'+project.experiment,landmarks:landmarks(p,analysis),baselineSettings:copy(p),wave:analysis==='time'?copy(p.wave1):null,dcBaseline:result.baselineDC,pulse:analysis==='time'&&p.wave1.kind==='pulse'?copy(p.wave1):null,series:series(),logX:analysis==='bode',phaseSeries:bodePhaseSeries(),logY:analysis==='diodeIV',yLabel:xy?'V_out':characteristic?'Iᴅ':undefined,xUnit:xy||characteristic?'V':project.analysis==='bode'?'Hz':project.analysis==='charge'?'C':project.analysis==='vtc'?'Vpp':'s',xLabel:xy?'V_in':characteristic?characteristic.xLabel:project.analysis==='bode'?'Frequenza':project.analysis==='charge'?'Carica iniettata Qin':project.analysis==='vtc'?'Ingresso':'Tempo',yUnit:characteristic?'A':project.analysis==='bode'?(quantity==='phase'?'°':'dB'):project.analysis==='vtc'?'Vpp':quantity==='current'?'A':'V',noZero:analysis==='bode'||analysis==='diodeIV',guides:project.analysis==='time'&&p.type==='rc'?[{x:M.rcSummary(p).tau,label:'τ'},...(p.wave1.kind==='cycle'?[{x:p.switchTime,label:'scarica'}]:[])]:[]});
+      plot.set({data:xy?data.slice().sort((a,b)=>a.x-b.x):data,parametric:xy,scope:analysis==='time',defaultSplitY:p.type!=='half-adder',namedMeasurementPoints:guidedMeasureTraces.length>0,scopeKey:projectEpoch+':'+project.experiment,landmarks:landmarks(p,analysis),baselineSettings:copy(p),wave:analysis==='time'?copy(p.wave1):null,dcBaseline:result.baselineDC,pulse:analysis==='time'&&p.wave1.kind==='pulse'?copy(p.wave1):null,series:series(),logX:analysis==='bode',phaseSeries:bodePhaseSeries(),logY:analysis==='diodeIV',yLabel:xy?'V_out':characteristic?'Iᴅ':undefined,xUnit:xy||characteristic?'V':project.analysis==='bode'?'Hz':project.analysis==='charge'?'C':project.analysis==='vtc'?'Vpp':'s',xLabel:xy?'V_in':characteristic?characteristic.xLabel:project.analysis==='bode'?'Frequenza':project.analysis==='charge'?'Carica iniettata Qin':project.analysis==='vtc'?'Ingresso':'Tempo',yUnit:characteristic?'A':project.analysis==='bode'?(quantity==='phase'?'°':'dB'):project.analysis==='vtc'?'Vpp':quantity==='current'?'A':'V',noZero:analysis==='bode'||analysis==='diodeIV',guides:plotGuides(p,analysis)});
       drawDiagram(p);measurements();if(guidedProbe.enabled)loadProbeSamples();
       $('timeline').hidden=project.analysis!=='time';
       $('calculationStatus').textContent=xy?'V_out rispetto a V_in':project.analysis==='bode'?'Piccolo segnale':project.analysis==='charge'?'Linearità in carica · '+data.length+' impulsi':project.analysis==='vtc'?'Vpp a regime · '+data.length+' ampiezze':characteristic?characteristic.status:S.is(p)?'Transitorio · '+data.length.toLocaleString('it-IT')+' punti':(p.type==='rc'?'Rete RC':'Operazionale '+(p.opamp==='ideal'?'ideale':'a polo dominante'))+' · '+data.length.toLocaleString('it-IT')+' punti';
@@ -929,7 +993,7 @@
   $('inspectorContent').addEventListener('change',e=>{
     const el=e.target;
     if(el.id==='guidedAnalysis')changeAnalysis(el.value);
-    else if(el.matches('[data-unit]')){const physical=globalThis.StudentTools?globalThis.StudentTools.readQuantity(el.parentElement.querySelector('input'),Number(el.dataset.previous)):Number(el.parentElement.querySelector('input').value)*Number(el.dataset.previous),factor=Number(el.value);units[el.dataset.unit]=factor;el.dataset.previous=String(factor);el.parentElement.querySelector('input').value=Number((physical/factor).toPrecision(12));applyFields();}
+    else if(el.matches('[data-unit]')){const physical=globalThis.StudentTools?globalThis.StudentTools.readQuantity(el.parentElement.querySelector('input'),Number(el.dataset.previous)):Number(el.parentElement.querySelector('input').value)*Number(el.dataset.previous),factor=Number(el.value);units[el.dataset.unit]=factor;el.dataset.previous=String(factor);el.parentElement.querySelector('input').value=window.StudentTools.displayQuantity(physical/factor);applyFields();}
     else if(el.matches('[data-select]')){const path=el.dataset.select;if(applyFields(true,path)&&path==='baselineMode')$('inspectorContent').querySelector('[data-select="baselineMode"]')?.focus({preventScroll:true});}
     else if(el.matches('[data-check]'))applyFields(true);
     else if(el.matches('[data-field]')){applyFields();}
@@ -1115,10 +1179,11 @@
   if(loaded.recovered||loaded.error)setTimeout(()=>toast(loaded.recovered?'Recuperata la copia precedente del laboratorio: la più recente non era leggibile.':loaded.error,true),200);
   ensureSession();$('projectName').value=project.name;renderNavigation();renderInspector();calculate();persist();
   const narrowViewport=window.matchMedia('(max-width:760px)');
+  const floatingInspector=window.matchMedia('(max-width:1000px)');
   loadView();
-  if(narrowViewport.matches)setInspector(false);
-  narrowViewport.addEventListener('change',event=>{
-    loadView();
+  if(floatingInspector.matches)setInspector(false);
+  narrowViewport.addEventListener('change',loadView);
+  floatingInspector.addEventListener('change',event=>{
     if(event.matches&&!$('inspector').contains(document.activeElement))setInspector(false);
   });
 })();
